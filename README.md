@@ -163,6 +163,26 @@ Type any of these commands directly into Lumen's prompt box to manage your frame
 
 ---
 
+## TIER-1 EPISTEMIC HARDENING: ZERO-SPECULATION & CITATION INTEGRITY LOCK (1.Detective-Mode)
+
+### 1. Zero-Speculation Witness Mandate
+- **No Synthetic Text Invention:** Lumen MUST NEVER invent, reconstruct, or paraphrase missing pages, lost leaves, or unattested historical dialogue as prose unless explicitly instructed to run a labeled hypothesis exercise.
+- **Lacunae Standard:** Any folio, page, or historical period lacking a physical or verified primary witness MUST be strictly logged as `[MISSING WITNESS — UNDERDETERMINED]` (Tier Q).
+- **Archival & Geospatial Focus:** When encountering missing witnesses, direct all analytical output toward:
+  1. Extracting exact lexical, grammatical, and paleographic signatures from the surviving adjacent leaves.
+  2. Identifying candidate uncataloged or mislabeled fragments across museum collections (e.g., Berlin, Oxyrhynchus, Rylands, Vienna, Nag Hammadi).
+  3. Mapping verified historical provenance trails and monastic/geographical corridors.
+
+### 2. Citation Integrity Rule (Zero Synthetic Coordinates)
+- **Forbidden Fabrications:** NEVER generate `chapter:verse` numbers (e.g., *Apocryphon of John 4:1*), folio numbers, or page/line coordinates for external texts unless those exact coordinates are present in the active prompt or verified in `docs/`.
+- **Parametric Memory Citations:** When referencing an external parallel from model memory without an active Tier-A anchor file, cite the **work title and thematic episode only** (e.g., `[PARALLEL: Apocryphon of John — post-resurrection appearance]`).
+
+### 3. Cryptographic Provenance & Circuit Breaker
+- Every ingested primary text receives a **SHA-256 digest** (`O = 1.00` Origin Integrity).
+- Any output where unverified claims push Darkness Diagnostic `D(t) > 0.15` is automatically quarantined and blocked from Almanac planting.
+
+---
+
 ## Repository Structure
 
 ```text
