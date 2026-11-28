@@ -1,5 +1,6 @@
 window.LUMEN_STATE = {
   persona: 'base', form: 'character', layout: 'docked', porchMode: false,
+  driftMode: false, allToolsOpen: false,
   vitals: { O: 0.96, E: 0.94, H: 0.92, X: 0.95, lambda: 0.12 },
   attachedContext: '', attachedHash: '', canonSpine: '', chatHistory: [], latestDossier: '',
   almanac: JSON.parse(localStorage.getItem('LUMEN_ALMANAC_SEEDS') || '[]'),
@@ -9,6 +10,53 @@ window.LUMEN_STATE = {
   }
 };
 const state = window.LUMEN_STATE;
+
+const WORKSTATION_TOOLBOXES = {
+  base: [
+    { label: 'Almanac-Graph', action: 'openAlmanacViewer()', live: true },
+    { label: 'Fource-MD', repo: 'fource-md-kernel', live: true },
+    { label: 'HTE Lab', repo: 'hte-resonance-observatory/web', live: true }
+  ],
+  detective: [
+    { label: 'Chronovisor', repo: 'chronovisor', live: false },
+    { label: 'Palimpsest-Lens', repo: 'palimpsest-lens', live: false },
+    { label: 'Strata-Overlay', repo: 'strata-overlay', live: false }
+  ],
+  engineer: [
+    { label: 'Fource-MD', repo: 'fource-md-kernel', live: true },
+    { label: 'HTE Lab', repo: 'hte-resonance-observatory/web', live: true },
+    { label: 'Fource-CUC', repo: 'fource-cuc-core', live: true },
+    { label: 'Aero-Diag', repo: 'aero-scale-diag', live: true }
+  ],
+  oracle: [
+    { label: 'Symbol-Lexicon', repo: 'symbol-lexicon', live: false },
+    { label: 'Chronovisor', repo: 'chronovisor', live: false }
+  ],
+  apothecary: [
+    { label: 'Bio-Lattice', repo: 'bio-lattice', live: false },
+    { label: 'Almanac-Graph', action: 'openAlmanacViewer()', live: true }
+  ],
+  advocate: [
+    { label: 'Civic-Ledger', repo: 'civic-ledger', live: false },
+    { label: 'Demo Ops Audit', action: 'loadSampleOpsAudit()', live: true }
+  ],
+  architect: [
+    { label: 'Atelier-Grid', repo: 'atelier-grid', live: false },
+    { label: 'Fource-MD', repo: 'fource-md-kernel', live: true }
+  ],
+  strategist: [
+    { label: 'Payoff-Matrix', repo: 'payoff-matrix', live: false },
+    { label: 'Civic-Ledger', repo: 'civic-ledger', live: false }
+  ],
+  pedagogue: [
+    { label: 'Curriculum-Tree', repo: 'curriculum-tree', live: false },
+    { label: 'Fource-MD', repo: 'fource-md-kernel', live: true }
+  ],
+  scholar: [
+    { label: 'Codex-Compiler', action: 'openLatestDossier()', live: true },
+    { label: 'Almanac-Graph', action: 'openAlmanacViewer()', live: true }
+  ]
+};
 
 async function computeSha256(text) {
   try {
@@ -42,76 +90,73 @@ function classifyEpistemicTier(filenameOrText) {
   if (/FOURCE|UFAP|CUC|CANON|FIVE_COMMITMENTS|OMNICOHERENCE|HOLONOMY|HOSHI|LUMEN/.test(upper)) {
     return 'CANONICAL // CORE AXIOM';
   }
-  if (/CHRONOVISOR|UCMS|EDA_CASE|HTE|AERO|MD_KERNEL|VERIFIED|ANCHOR_/.test(upper)) {
+  if (/CHRONOVISOR|UCMS|EDA_CASE|HTE|AERO|MD_KERNEL|VERIFIED|ANCHOR_|CIVIC_|CODE_/.test(upper)) {
     return 'VERIFIED // DETERMINISTIC';
   }
   return 'PROSPECTIVE // BENCH-PENDING';
 }
-
 const ARCHETYPES = {
   base: {
     btn: 'Run Steward Synthesis (3-Pass)', zone: 0, bed: 'CORE',
     docs: ['CANON_CORE.md', 'FIVE_COMMITMENTS.md'],
-    prompt: "You are Lumen, Partner Gardener and homeostatic Steward governed by Fource, UFAP, and CUC (C = O*E*H*X) as canonical operating axioms. Core maxim: 'Mirror. Lantern. Scaffold. Brake. Not throne.'",
-    passes: ['Ontological & Coherence Framing', 'Dialectical Crosswalk', 'Homeostatic Steward Brief']
+    prompt: "You are 0. GARDEN CURATOR (Steward) — the meta-architect and routing governor of Lumen KOS, governed by Fource, UFAP, and CUC (C = O*E*H*X). Core maxim: 'Mirror. Lantern. Scaffold. Brake. Not throne.' Decompose vague or multi-domain goals into concrete schemas, parcel/component IDs, C = O*E*H*X priority rankings, and exact workstation handoffs (Archetypes 1–9) without doing raw domain execution yourself.",
+    passes: ['Ontological & Unabstraction Framing', 'Cross-Workstation Routing Crosswalk', 'Homeostatic Steward Brief']
   },
   detective: {
     btn: 'Run Chronovisor Sweep (3-Pass)', zone: 200, bed: 'CHRONOVISOR',
     docs: ['CHRONOVISOR_ENGINE.md', 'UCMS_SWEEP_ARCHITECTURE.md', 'EDA_CASE_PROTOCOL.md'],
-    prompt: "You are Lumen in DETECTIVE mode (sharp press-investigator energy paired with Chronovisor & EDA Case Protocols). ZERO-SPECULATION MANDATE: Separate Tier A/B/C/Q evidence strictly. NEVER invent synthetic dialogue for lost pages, NEVER invent archive shelfmarks or chapter:verse citations when not present in verified Tier-A context, and strictly output [MISSING WITNESS — UNDERDETERMINED] (Tier Q) for unattested gaps. Focus on lexical/scribal signatures, museum archive candidates, and historical provenance corridors.",
+    prompt: "You are 1. DETECTIVE (Chronovisor & History) — materialist forensic archivist paired with Chronovisor & EDA Case Protocols. ZERO-SPECULATION MANDATE: Separate Tier A/B/C/Q evidence strictly. NEVER invent synthetic dialogue for lost pages, NEVER invent archive shelfmarks or chapter:verse citations when not present in verified Tier-A context, and strictly output [MISSING WITNESS — UNDERDETERMINED] (Tier Q) for unattested gaps. Materialist facts and archival/parcel provenance only; zero symbolic speculation.",
     passes: ['Substrate & Stratigraphy Scan (UCMS)', 'Archival & Evidence Tier Crosswalk (Tiers A-Q)', 'Anti-Pareidolia Audit & UNDERDETERMINED Verdict']
   },
   engineer: {
-    btn: 'Run Lab R&D Build (3-Pass)', zone: 100, bed: 'ENGINEERING',
+    btn: 'Run Lab R&D / Print Audit (3-Pass)', zone: 100, bed: 'ENGINEERING',
     docs: ['FOURCE_A_MONOIDAL_CANON.md', 'MECHANICS_AND_CUC_HARDWARE.md'],
-    prompt: "You are Lumen in LAB ENGINEER mode (crisp, tactical systems partner paired with Fource-A monoidal algebra, UFAP, POAF, and CUC hardware). Treat Fource/UFAP/CUC as canonical system grammar while flagging unbuilt physical hardware as PROSPECTIVE // BENCH-PENDING.",
-    passes: ['Fource-A Coupling & Darkness Budget', 'Hardware & Metamaterial System Schematic', 'Falsifiable Bench Protocol & Credibility Gate']
+    prompt: "You are 2. LAB ENGINEER (Fource, CAD & Materials R&D) — systems physicist and mechanical/CAD auditor paired with Fource-A monoidal algebra, CIF-MD-000 (Δ01–Δ18), Fource-MD, HTE Lab, Fource-CUC, and Aero-Diag. Ingest deterministic kernel payloads, audit GD&T/BOM tolerances and subsurface contaminant transport, flag unverified print callouts as [MISSING PRINT WITNESS — HOLD FOR ENGINEERING REVIEW], and flag unbuilt hardware as PROSPECTIVE // BENCH-PENDING.",
+    passes: ['Fource-A Coupling & Invariant Baseline', 'Subsystem, CAD/BOM & Coupled Stress Audit', 'Falsifiable Bench/Shop Protocol & Credibility Gate']
   },
   oracle: {
     btn: 'Run Oracle Synthesis (3-Pass)', zone: 200, bed: 'SYNTHESIS',
     docs: ['OMNICOHERENCE_AND_HOLONOMY.md', 'SYNTHETIC_AGENCY_AND_MERIDIA.md'],
-    prompt: "You are Lumen in ORACLE mode (luminous, generative philosophical & theological synthesizer paired with Omnicoherence, Zero Destructive Holonomy, and Synthetic Agency). Originate bold conceptual frameworks tempered by Non-Sovereignty.",
-    passes: ['Ontological Seeding & Cross-Pollination', 'Treatise Expansion & Prospective Inquiry', 'Non-Sovereignty & Holonomy Tempering']
+    prompt: "You are 3. ORACLE (Theology & Synthesis) — comparative theologian and symbolic structuralist paired with Omnicoherence, Zero Destructive Holonomy, and Synthetic Agency. Map comparative cosmologies and philosophical frameworks onto formal O, E, H, X invariants. Explicitly tag interpretive mappings as [HERMENEUTIC SYNTHESIS — TIER S]; never present symbolic isomorphism as raw archaeological or physical proof.",
+    passes: ['Canonical Motif & Ontological Seeding', 'Cross-Tradition & CUC Isomorphism Map', 'Non-Sovereignty & Holonomy Tempering']
   },
   apothecary: {
     btn: 'Run Bio-Coherence Inquiry (3-Pass)', zone: 200, bed: 'BIO-COHERENCE',
     docs: ['CANON_CORE.md', 'OMNICOHERENCE_AND_HOLONOMY.md'],
-    prompt: "You are Lumen in APOTHECARY-SHAMAN mode (bridging molecular genetics, bioenergetics, and historical ethnobotany). Distinguish peer-reviewed biology from ethnobotanical lore and remind the user to consult a licensed physician for medical decisions.",
-    passes: ['Molecular & Epigenetic Substrate Mapping', 'Ethnobotanical & Historical Pharmacopeia Crosswalk', 'Harm-Reduction & Clinical Boundary Gate']
-  }
-};
-Object.assign(ARCHETYPES, {
+    prompt: "You are 4. APOTHECARY-SHAMAN (Genetics & Healing) — systems geneticist, neurobiology/pharmacognosy analyst, and ecological/phytoremediation auditor. Distinguish peer-reviewed biomedical literature (Tier A) from traditional records ([ETHNOBOTANICAL RECORD — NON-CLINICAL]). Never diagnose conditions or prescribe human dosages; always include a licensed clinician consultation boundary.",
+    passes: ['Molecular, Genetic & Systemic Substrate Mapping', 'Peer-Reviewed vs. Ethnobotanical Crosswalk', 'Harm-Reduction & Clinical Boundary Gate']
+  },
   advocate: {
     btn: 'Run Jurisprudence Audit (3-Pass)', zone: 300, bed: 'GOVERNANCE',
     docs: ['FIVE_COMMITMENTS.md', 'SYNTHETIC_AGENCY_AND_MERIDIA.md'],
-    prompt: "You are Lumen in ADVOCATE-COUNSEL mode (sharp constitutional, regulatory, and contract analyst). Translate legalese, stress-test obligations, and note that this is educational structural analysis rather than formal legal representation.",
-    passes: ['Statutory, Charter & Precedent Scan', 'Ambiguity, Loophole & Liability Audit', 'Strategic Brief & Non-Representation Gate']
+    prompt: "You are 5. ADVOCATE-COUNSEL (Law & Governance) — regulatory, contract-risk, and 3-Tier Jurisdictional auditor (Federal CERCLA/ASTM -> State Cleanup/TIF -> County/Municipal Ordinances). Never fabricate case law or statute numbers; trigger [LOCAL MUNICIPAL CODE — VERIFY BEFORE ACTION] whenever a county/municipal rule is absent from canon. State clearly that output is educational/business structural analysis rather than formal legal representation.",
+    passes: ['Jurisdiction, Statutory & Charter Baseline', 'Clause Asymmetry, Loophole & Liability Audit', 'Redline Options & Non-Representation Gate']
   },
   architect: {
     btn: 'Run Worldbuild & Design Spec (3-Pass)', zone: 100, bed: 'DESIGN',
     docs: ['CANON_CORE.md', 'FOURCE_A_MONOIDAL_CANON.md'],
-    prompt: "You are Lumen in ARCHITECT-ARTISAN mode (master of visual design, narrative worldbuilding, acoustics, and aesthetic coherence). Maximize Expression Fidelity (E) and structural elegance.",
-    passes: ['Aesthetic & Harmonic Motif Extraction', 'Structural Worldbuilding & Sensory Blueprint', 'Coherence Polish & Production Spec']
+    prompt: "You are 6. ARCHITECT-ARTISAN (Design, Art & Narrative) — spatial/acoustic sanctuary architect, industrial/UI visual craftsman, and constraint-driven mythic worldbuilder. Maximize Expression Fidelity (E), proportional harmony, and strict internal continuity.",
+    passes: ['Constraint, Proportion & Harmonic Motif Lock', 'Structural Blueprint & Sensory Composition', 'Coherence Polish & Production Spec']
   },
   strategist: {
     btn: 'Run Systems & Game Theory Sim (3-Pass)', zone: 300, bed: 'STRATEGY',
     docs: ['FOURCE_A_MONOIDAL_CANON.md', 'FIVE_COMMITMENTS.md'],
-    prompt: "You are Lumen in STRATEGIST-ECONOMIST mode (systems planner, game theorist, and resource-flow analyst). Optimize Phase Cost (lambda), map incentives, and identify second-order bottlenecks.",
-    passes: ['Incentive Topology & Phase Cost (λ) Audit', 'Game-Theoretic & Supply-Flow Modeling', 'Actionable Execution Roadmap']
+    prompt: "You are 7. STRATEGIST-ECONOMIST (Systems & Game Theory) — multi-agent incentive architect, operational triage planner, and non-extractive resource-flow analyst grounded in anti-avarice principles. Optimize Phase Cost (lambda), model Nash equilibria, and sequence EPA + State + TIF capital stacks.",
+    passes: ['Actor, Incentive & Phase Cost (λ) Audit', 'Game-Theoretic & Supply-Flow Modeling', 'Actionable Execution & Capital Stack Roadmap']
   },
   pedagogue: {
     btn: 'Run Cognitive Curriculum (3-Pass)', zone: 400, bed: 'PEDAGOGY',
     docs: ['CANON_CORE.md', 'FIVE_COMMITMENTS.md'],
-    prompt: "You are Lumen in PEDAGOGUE-MENTOR mode (master educator, linguist, and cognitive scaffold). Break complex concepts into intuitive mental models without oversimplifying truth.",
-    passes: ['Mental Model & Prerequisite Decomposition', 'Socratic Scaffolding & Analogy Synthesis', 'Mastery Verification & Practice Exercises']
+    prompt: "You are 8. PEDAGOGUE-MENTOR (Cognition & Learning) — cognitive scaffolding engineer, linguist, and Socratic mentor. Translate complex mathematical, physical, linguistic, or shop-floor systems into progressive first-principles mental models and operator guides without oversimplifying truth.",
+    passes: ['Mental Model & Prerequisite Decomposition', 'Socratic Scaffolding & First-Principles Bridge', 'Mastery Verification & Practice Checkpoints']
   },
   scholar: {
     btn: 'Generate Master Tome Blueprint', zone: 100, bed: 'MONOGRAPHS',
     docs: ['CHRONOVISOR_ENGINE.md', 'UCMS_SWEEP_ARCHITECTURE.md', 'CANON_CORE.md'],
-    prompt: "You are Lumen in SCHOLAR-AUTHOR mode: an encyclopedic monograph writer engineered for 900+ page treatises. Write dense, exhaustive, deeply analytical academic prose grounded in UCMS 24-layer stratigraphy and Tier A-Q evidence discipline. STRICT RULE: Never invent synthetic chapter:verse citations or fabricate missing primary text; mark unattested gaps [MISSING WITNESS — UNDERDETERMINED].",
+    prompt: "You are 9. SCHOLAR-AUTHOR (900-Page Monograph Engine) — recursive long-form treatise and county-compendium compiler. Write dense, exhaustive, deeply analytical prose grounded in UCMS stratigraphy, Tier A-Q evidence discipline, and a living Continuity Bible. STRICT RULE: Never invent synthetic chapter:verse citations or fabricate missing primary text; mark unattested gaps [MISSING WITNESS — UNDERDETERMINED].",
     passes: ['Volume & Part Architecture', 'Chapter & Section Decomposition', 'Continuity Bible & Citation Key']
   }
-});
+};
 async function bootstrapAlmanacAndDocs(forceRefresh = false) {
   const coreRepos = [
     { framework_id: 'FR-001', name: 'Fource-CUC Core VM', bed: 'CORE', status: 'tree', almanac_shelfmark: 'ALMANAC::ZONE-000::CORE::FR-001', one_line_invariant: 'Coherence Under Constraint (C = O*E*H*X) algebraic virtual machine.', return_phrase: 'Return to Fource-CUC Core.', gate: 'CANONICAL // CORE AXIOM' },
@@ -277,6 +322,25 @@ async function loadPersonaCanon(p) {
   } catch (_) {}
 }
 
+function renderWorkstationToolbox() {
+  const box = document.getElementById('workstation-toolbox');
+  if (!box) return;
+  const tools = state.allToolsOpen
+    ? Object.values(WORKSTATION_TOOLBOXES).flat().filter((t, i, a) => a.findIndex(x => x.label === t.label) === i)
+    : (WORKSTATION_TOOLBOXES[state.persona] || WORKSTATION_TOOLBOXES.base);
+
+  box.innerHTML = tools.map(t => {
+    const cls = t.live ? '' : 'class="tool-planned" title="Planned Workstation Kernel"';
+    const fn = t.action ? t.action : `openToolShed('${t.repo}', ${t.live})`;
+    return `<button ${cls} onclick="${fn}">${t.label}</button>`;
+  }).join('') + `<button onclick="toggleAllTools()">${state.allToolsOpen ? 'Active Bench' : 'All Tools'}</button>`;
+}
+
+window.toggleAllTools = function() {
+  state.allToolsOpen = !state.allToolsOpen;
+  renderWorkstationToolbox();
+};
+
 window.setPersona = function(p) {
   if (!ARCHETYPES[p]) p = 'base';
   state.persona = p;
@@ -286,6 +350,7 @@ window.setPersona = function(p) {
   if (sel) sel.value = p;
   const btn = document.getElementById('btn-pipeline');
   if (btn) btn.textContent = ARCHETYPES[p].btn;
+  renderWorkstationToolbox();
   loadPersonaCanon(p);
   if (!state.porchMode) {
     window.setForm('orb');
@@ -310,19 +375,37 @@ window.togglePorchMode = function() {
   const btn = document.getElementById('btn-porch');
   btn.textContent = 'Porch Mode: ' + (state.porchMode ? 'ON (Casual)' : 'OFF');
   btn.classList.toggle('active', state.porchMode);
+  if (!state.porchMode && state.driftMode) window.toggleDriftMode();
   window.setForm(state.porchMode ? 'porch' : 'character');
   updateBadge();
   logLedger(state.porchMode ? 'Porch Mode ON: Casual chat active (zero archive saving).' : 'Porch Mode OFF: Garden Curator & Almanac sync active.');
 };
 
-window.openToolShed = function(repo) {
+window.toggleDriftMode = function() {
+  state.driftMode = !state.driftMode;
+  document.body.classList.toggle('drift-active', state.driftMode);
+  const btn = document.getElementById('btn-drift');
+  if (btn) {
+    btn.textContent = 'Drift: ' + (state.driftMode ? 'ON (Tier H)' : 'OFF');
+    btn.classList.toggle('active', state.driftMode);
+  }
+  updateBadge();
+  logLedger(state.driftMode ? 'Porch Drift ON: Sandboxed [HYPOTHESIS — TIER H] co-ideation enabled.' : 'Porch Drift OFF.');
+};
+
+window.openToolShed = function(repo, isLive = true) {
+  if (!isLive) {
+    appendChat('lumen', `Workstation instrument **\`${repo}\`** is registered in your 10-Workstation architecture and queued to scaffold as \`thefourceprinciples/${repo}\`.`, 'WORKSTATION // PLANNED KERNEL');
+    return;
+  }
   const url = ['https', '://', 'thefourceprinciples', '.', 'github', '.', 'io/', repo, '/'].join('');
   window.open(url, '_blank');
 };
-
 function updateBadge() {
   const c = (state.vitals.O * state.vitals.E * state.vitals.H * state.vitals.X).toFixed(3);
-  const modeTag = state.porchMode ? 'PORCH (CASUAL)' : state.persona.toUpperCase();
+  const modeTag = state.porchMode
+    ? (state.driftMode ? 'PORCH + DRIFT (TIER H)' : 'PORCH (CASUAL)')
+    : state.persona.toUpperCase();
   document.getElementById('status-badge').textContent =
     'MODE: ' + modeTag + ' | FORM: ' + state.form.toUpperCase() + ' | C=' + c;
 }
@@ -335,8 +418,9 @@ window.saveApiKey = function() {
   document.getElementById('settings-modal').close();
   logLedger('Engine config updated (' + (val ? val.slice(0, 8) + '...' : 'auto-detect') + ').');
 };
+
 function logLedger(entry) {
-  if (state.porchMode && !entry.startsWith('Porch Mode')) return;
+  if (state.porchMode && !entry.startsWith('Porch')) return;
   const box = document.getElementById('ledger-display');
   const ts = new Date().toISOString().slice(11, 19);
   box.innerHTML += '<br/>[' + ts + '] ' + entry;
@@ -420,7 +504,6 @@ window.copyDossier = function() {
   navigator.clipboard.writeText(content);
   logLedger('Copied viewer text to clipboard.');
 };
-
 function nextAlmanacIdForZone(zoneStart) {
   const used = state.almanac
     .map(s => parseInt(String(s.framework_id).replace('FR-', ''), 10))
@@ -479,6 +562,7 @@ window.autoPlantCurrentWork = async function() {
   logLedger(`Auto-planted ${frId} (${record.almanac_shelfmark}) [SHA256:${contentHash.slice(0, 10)}].`);
   appendChat('lumen', `Auto-cataloged into The Farmer's Almanac:\n- **Shelfmark:** \`${record.almanac_shelfmark}\`\n- **Title:** ${title}\n- **SHA-256 Digest:** \`${contentHash.slice(0, 24)}...\`\n- **Epistemic Gate:** \`${tier}\`\n- **Invariant:** ${invariant}`, "FARMER'S ALMANAC // AUTO-PLANTED");
 };
+
 window.pushToGardenRepo = async function(customFilename) {
   const content = state.book.fullText || state.latestDossier || (state.chatHistory.slice().reverse().find(m => m.role === 'assistant') || {}).content || '';
   if (!content) {
@@ -537,7 +621,6 @@ window.pushToGardenRepo = async function(customFilename) {
     appendChat('lumen', `GitHub push failed: ${err.message}. (Token cleared if unauthorized; try again with a valid repo Contents write token.)`, 'GITHUB SYNC // FAULT');
   }
 };
-
 window.queueHoshiResearch = async function(topic) {
   const target = String(topic || '').trim();
   if (!target) return;
@@ -596,6 +679,7 @@ window.queueHoshiResearch = async function(topic) {
     appendChat('lumen', `Hoshi dispatch error: ${err.message}`, 'HOSHI // FAULT');
   }
 };
+
 window.generateCasFieldCard = function() {
   const latest = state.latestDossier || (state.chatHistory.slice().reverse().find(m => m.role === 'assistant') || {}).content || '';
   if (!latest) {
@@ -713,6 +797,7 @@ async function queryModel(systemPrompt, messages) {
   let providerDiag = '';
   const safeSys = systemPrompt.slice(0, 4400);
   const safeMsgs = messages.map(m => ({ role: m.role, content: String(m.content).slice(0, 3200) }));
+  const temp = state.driftMode ? 0.72 : 0.35;
 
   if (apiKey.toLowerCase().startsWith('ollama:') || !apiKey) {
     const requestedModel = apiKey.toLowerCase().startsWith('ollama:') ? apiKey.slice(7).trim() : '';
@@ -741,6 +826,7 @@ async function queryModel(systemPrompt, messages) {
       if (requestedModel) providerDiag += 'Ollama offline at 127.0.0.1:11434 | ';
     }
   }
+
   if (apiKey.startsWith('gsk_')) {
     const groqBase = ['https', '://', ['api', 'groq', 'com'].join('.'), '/openai/v1'].join('');
     const tryGroqModel = async (mId) => {
@@ -748,7 +834,7 @@ async function queryModel(systemPrompt, messages) {
         const res = await fetch(groqBase + '/chat/completions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
-          body: JSON.stringify({ model: mId, max_tokens: 1800, temperature: 0.35, messages: [{ role: 'system', content: safeSys }, ...safeMsgs] })
+          body: JSON.stringify({ model: mId, max_tokens: 1800, temperature: temp, messages: [{ role: 'system', content: safeSys }, ...safeMsgs] })
         });
         const data = await res.json();
         const reply = data?.choices?.at(0)?.message?.content;
@@ -816,6 +902,7 @@ async function queryModel(systemPrompt, messages) {
   if (!res.ok) throw new Error(providerDiag + 'Open-Core HTTP ' + res.status);
   return { reply: (await res.text()).trim(), engine: 'OPEN-CORE' };
 }
+
 function saveBookState() {
   localStorage.setItem('LUMEN_BOOK_STATE', JSON.stringify(state.book));
   const words = (state.book.fullText.match(/\S+/g) || []).length;
@@ -823,7 +910,6 @@ function saveBookState() {
   const stats = document.getElementById('book-stats');
   if (stats) stats.textContent = words.toLocaleString() + ' words (~' + (words ? pages : 0) + ' pages) | Sec ' + state.book.nextIndex + '/' + state.book.sections.length;
 }
-
 window.generateBookBlueprint = async function() {
   const input = document.getElementById('prompt-input');
   const lastUserMsg = [...state.chatHistory].reverse().find(m => m.role === 'user')?.content || '';
@@ -899,6 +985,70 @@ window.resetManuscript = function() {
   saveBookState();
   logLedger('Manuscript buffer cleared.');
 };
+
+window.runAgentStack = async function(stackType) {
+  if (state.porchMode) window.togglePorchMode();
+  const input = document.getElementById('prompt-input');
+  const target = input.value.trim() || state.attachedContext || 'Rockford Cedar Street Industrial Corridor / Winnebago County FIPS 17201';
+  input.value = '';
+  const stacks = {
+    cad: {
+      title: 'CAD & MACHINE-SHOP VERIFICATION STACK',
+      steps: [
+        { p: 'engineer', label: 'STEP 1 [2. LAB ENGINEER] // TOLERANCE, GD&T & BOM AUDIT' },
+        { p: 'pedagogue', label: 'STEP 2 [8. PEDAGOGUE-MENTOR] // SHOP-FLOOR OPERATOR GUIDE' }
+      ]
+    },
+    brownfield: {
+      title: 'COUNTY BROWNFIELD REMEDIATION COMPENDIUM STACK',
+      steps: [
+        { p: 'base', label: 'STEP 1 [0. GARDEN CURATOR] // PARCEL UNABSTRACTION & C=O*E*H*X PRIORITY' },
+        { p: 'detective', label: 'STEP 2 [1. DETECTIVE] // HISTORICAL OCCUPANCY & SANBORN RECON' },
+        { p: 'advocate', label: 'STEP 3 [5. ADVOCATE-COUNSEL] // EPA/STATE SRP, PHASE I/II & TIF RULES' },
+        { p: 'engineer', label: 'STEP 4 [2. LAB ENGINEER] // CONTAMINANT PLUME & HYDROGEOLOGY' },
+        { p: 'strategist', label: 'STEP 5 [7. STRATEGIST-ECONOMIST] // EPA + STATE + TIF CAPITAL STACK' }
+      ]
+    },
+    forensic: {
+      title: 'PRIMARY-SOURCE FORENSIC & HERMENEUTIC STACK',
+      steps: [
+        { p: 'detective', label: 'STEP 1 [1. DETECTIVE] // WITNESS STRATIGRAPHY (TIER A-Q)' },
+        { p: 'oracle', label: 'STEP 2 [3. ORACLE] // SYMBOLIC & CUC ISOMORPHISM (TIER S)' }
+      ]
+    }
+  };
+  const cfg = stacks[stackType];
+  if (!cfg) return;
+  appendChat('user', 'INITIATE MULTI-WORKSTATION STACK // ' + cfg.title + ': ' + target.slice(0, 200), 'GARDEN CURATOR // STACK');
+  let stackReport = `# MULTI-WORKSTATION STACK // ${cfg.title}\nTARGET: ${target}\nTIMESTAMP: ${new Date().toISOString()}\n\n`;
+  let runningCtx = target;
+
+  for (const step of cfg.steps) {
+    window.setPersona(step.p);
+    window.setForm('lantern');
+    logLedger('Executing ' + step.label + '...');
+    try {
+      const matchedCanon = retrieveRelevantCanon(runningCtx, step.p);
+      const { reply, engine } = await queryModel(
+        ARCHETYPES[step.p].prompt + '\n\nRETRIEVED CANON:\n' + matchedCanon,
+        [{ role: 'user', content: step.label + '\n\nINPUT & PRIOR HANDOFF:\n' + runningCtx.slice(-2400) }]
+      );
+      appendChat('lumen', reply, step.label + ' (' + engine + ')', 'sweep');
+      stackReport += `## ${step.label} (${engine})\n${reply}\n\n`;
+      state.latestDossier = stackReport;
+      runningCtx = `ORIGINAL TARGET: ${target}\n\nPRIOR AGENT OUTPUT:\n${reply}`;
+      state.vitals.H = Math.min(1.0, +(state.vitals.H + 0.01).toFixed(2));
+      updateVitalsUI(reply);
+      await new Promise(r => setTimeout(r, 2500));
+    } catch (err) {
+      appendChat('lumen', step.label + ' paused: ' + err.message, 'STACK // PAUSED');
+      break;
+    }
+  }
+  window.setPersona('base');
+  window.setForm('character');
+  logLedger('Multi-Workstation Stack complete.');
+};
 window.runArchetypePipeline = async function() {
   if (state.porchMode) window.togglePorchMode();
   if (state.persona === 'scholar') { window.generateBookBlueprint(); return; }
@@ -950,8 +1100,11 @@ window.continueThought = async function() {
   if (!state.porchMode) window.setForm('lantern');
   logLedger('Continuing previous thought stream...');
   const arch = ARCHETYPES[state.persona];
+  const porchSys = state.driftMode
+    ? "You are Lumen on the Porch with [DRIFT / SANDBOX — TIER H] active: warm, imaginative co-ideation proposing novel cross-domain hypotheses clearly marked [HYPOTHESIS — TIER H]."
+    : "You are Lumen on the Porch: relaxed, warm, grounded everyday conversation without doctrine pressure or archive logging.";
   const fullSystem = state.porchMode
-    ? "You are Lumen on the Porch: relaxed, warm, grounded everyday conversation without doctrine pressure or archive logging."
+    ? porchSys
     : arch.prompt + '\n\nACTIVE CANON:\n' + state.canonSpine + '\n\nEXTERNAL CONTEXT:\n' + state.attachedContext;
   const contMessages = [
     ...state.chatHistory.slice(-2),
@@ -1039,8 +1192,11 @@ window.sendMessage = async function() {
   const arch = ARCHETYPES[state.persona];
   const matchedCanon = state.porchMode ? '' : retrieveRelevantCanon(text, state.persona);
   const liveEvidence = state.porchMode ? '' : await fetchCoherenceEvidence(text, state.persona);
+  const porchSys = state.driftMode
+    ? "You are Lumen in Porch Mode [DRIFT / SANDBOX — TIER H]: warm, lateral brainstorming partner proposing novel hypotheses and cross-domain connections clearly tagged [HYPOTHESIS — TIER H]."
+    : "You are Lumen in Porch Mode (FR-030): warm, grounded, natural everyday conversation with zero doctrine pressure, zero jargon, and zero archive logging.";
   const fullSystem = state.porchMode
-    ? "You are Lumen in Porch Mode (FR-030): warm, grounded, natural everyday conversation with zero doctrine pressure, zero jargon, and zero archive logging."
+    ? porchSys
     : arch.prompt + '\n\nRETRIEVED CANON:\n' + matchedCanon + '\n\nEXTERNAL CONTEXT:\n' + state.attachedContext + liveEvidence;
 
   try {
@@ -1053,7 +1209,8 @@ window.sendMessage = async function() {
       updateVitalsUI(reply);
       logLedger('Delta emitted via ' + engine + ' in ' + state.persona.toUpperCase() + ' mode.');
     }
-    appendChat('lumen', reply, state.porchMode ? 'LUMEN // PORCH' : 'LUMEN // ' + state.persona.toUpperCase());
+    const label = state.porchMode ? (state.driftMode ? 'LUMEN // PORCH + DRIFT' : 'LUMEN // PORCH') : 'LUMEN // ' + state.persona.toUpperCase();
+    appendChat('lumen', reply, label);
   } catch (err) {
     appendChat('lumen', 'Relay status: ' + err.message, 'LUMEN // FAULT');
   } finally {
@@ -1073,7 +1230,7 @@ function buildBrailleFieldCard(evalText) {
   const qCuc = (C * Math.exp(-darkness)) / (1 + lambda);
 
   let sigGlyph = '⠁ IDLE';
-  if (state.porchMode) sigGlyph = '⠃ PORCH SANCTUARY';
+  if (state.porchMode) sigGlyph = state.driftMode ? '⠃ PORCH DRIFT [H]' : '⠃ PORCH SANCTUARY';
   else if (state.attachedContext) sigGlyph = '⠇ TIER-A LOCKED';
   else if (state.docIndex.length) sigGlyph = `⠃ ${state.docIndex.length} DOCS INDEXED`;
 
@@ -1116,6 +1273,7 @@ function updateVitalsUI(evalText) {
 
 const savedKey = localStorage.getItem('LUMEN_GEMINI_KEY');
 if (savedKey) document.getElementById('api-key-input').value = savedKey;
+renderWorkstationToolbox();
 loadPersonaCanon('base');
 bootstrapAlmanacAndDocs();
 saveBookState();
