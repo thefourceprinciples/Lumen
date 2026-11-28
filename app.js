@@ -26,13 +26,13 @@ async function computeSha256(text) {
 function evaluateDarknessDiagnostic(text) {
   const { O, E, H, X, lambda } = state.vitals;
   const C = O * E * H * X;
-  const interfaceMismatch = state.attachedContext ? 0.02 : 0.0;
+  const interfaceMismatch = state.attachedContext ? 0.01 : 0.0;
   let unverifiedPenalty = 0.0;
   if (text) {
     const str = String(text);
-    const underdeterminedHits = (str.match(/UNDERDETERMINED|UNVERIFIED|QUARANTINE|MISSING WITNESS/gi) || []).length;
     const fakeVerseHits = (str.match(/\b(Apocryphon|Sophia|Dialogue|Gospel of Mary|Gospel of Thomas)\s+\d+:\d+/gi) || []).length;
-    unverifiedPenalty = Math.min(0.25, underdeterminedHits * 0.02 + fakeVerseHits * 0.08);
+    const rawUnverified = (str.match(/\b(UNVERIFIED|SPECULATIVE|FABRICATED)\b/gi) || []).length;
+    unverifiedPenalty = Math.min(0.25, rawUnverified * 0.03 + fakeVerseHits * 0.08);
   }
   return Math.max(0, 0.25 * (1 - C) + 0.25 * lambda + 0.25 * interfaceMismatch + unverifiedPenalty);
 }
@@ -127,53 +127,84 @@ async function bootstrapAlmanacAndDocs(forceRefresh = false) {
     state.almanac = [...coreRepos, ...existingCustom];
   }
   if (state.docIndex.length >= 10 && !forceRefresh) return;
+
+  const indexed = [];
+  const newSeeds = [];
+
   try {
-    const apiUrl = ['https', '://', 'api', '.', 'github', '.', 'com/repos/thefourceprinciples/Lumen/contents/docs'].join('');
-    const dirRes = await fetch(apiUrl);
-    if (!dirRes.ok) return;
-    const files = (await dirRes.json()).filter(f => f.name && f.name.endsWith('.md'));
+    const lumenDocsUrl = ['https', '://', 'api', '.', 'github', '.', 'com/repos/thefourceprinciples/Lumen/contents/docs'].join('');
+    const dirRes = await fetch(lumenDocsUrl);
+    if (dirRes.ok) {
+      const files = (await dirRes.json()).filter(f => f.name && f.name.endsWith('.md'));
+      for (let i = 0; i < files.length; i++) {
+        const f = files.at(i);
+        try {
+          const txt = await fetch('./docs/' + f.name).then(r => (r.ok ? r.text() : ''));
+          if (!txt) continue;
+          const sha = await computeSha256(txt);
+          const lines = txt.split('\n').map(l => l.trim()).filter(Boolean);
+          const titleLine = (lines.find(l => l.startsWith('#')) || f.name.replace('.md', '')).replace(/^#+\s*/, '');
+          const summaryLine = (lines.find(l => !l.startsWith('#') && !l.startsWith('|') && l.length > 30) || titleLine).slice(0, 180);
+          const tier = classifyEpistemicTier(f.name + ' ' + titleLine);
+          const frId = 'FR-' + String(7 + newSeeds.length).padStart(3, '0');
+          const zone = tier.startsWith('CANONICAL') ? 'ZONE-000::CORE' : 'ZONE-200::MODELS';
 
-    const indexed = [];
-    const newSeeds = [];
-    for (let i = 0; i < files.length; i++) {
-      const f = files.at(i);
-      try {
-        const txt = await fetch('./docs/' + f.name).then(r => (r.ok ? r.text() : ''));
-        if (!txt) continue;
-        const sha = await computeSha256(txt);
-        const lines = txt.split('\n').map(l => l.trim()).filter(Boolean);
-        const titleLine = (lines.find(l => l.startsWith('#')) || f.name.replace('.md', '')).replace(/^#+\s*/, '');
-        const summaryLine = (lines.find(l => !l.startsWith('#') && !l.startsWith('|') && l.length > 30) || titleLine).slice(0, 180);
-        const tier = classifyEpistemicTier(f.name + ' ' + titleLine);
-        const frNum = String(7 + i).padStart(3, '0');
-        const frId = 'FR-' + frNum;
-        const zone = tier.startsWith('CANONICAL') ? 'ZONE-000::CORE' : 'ZONE-200::MODELS';
-
-        indexed.push({
-          file: f.name, title: titleLine, tier, sha256: sha,
-          keywords: (f.name + ' ' + titleLine + ' ' + summaryLine).toLowerCase(),
-          excerpt: `[${f.name} | ${tier} | SHA256:${sha.slice(0, 12)}]\n${txt.slice(0, 1100)}`
-        });
-
-        newSeeds.push({
-          framework_id: frId, name: titleLine.slice(0, 64),
-          bed: tier.startsWith('CANONICAL') ? 'CANON' : 'MODELS', status: 'rooted',
-          almanac_shelfmark: `ALMANAC::${zone}::${frId}`,
-          one_line_invariant: summaryLine, sha256: sha,
-          return_phrase: `Return to ${titleLine.slice(0, 40)}.`, gate: tier
-        });
-      } catch (_) {}
-    }
-
-    if (indexed.length) {
-      state.docIndex = indexed;
-      localStorage.setItem('LUMEN_DOC_INDEX_V1', JSON.stringify(indexed));
-      const customSeeds = state.almanac.filter(s => parseInt(s.framework_id.replace('FR-', ''), 10) > 60);
-      state.almanac = [...coreRepos, ...newSeeds, ...customSeeds];
-      localStorage.setItem('LUMEN_ALMANAC_SEEDS', JSON.stringify(state.almanac));
-      logLedger(`Auto-indexed ${indexed.length} SHA-256 verified docs into Farmer's Almanac.`);
+          indexed.push({
+            file: f.name, title: titleLine, tier, sha256: sha,
+            keywords: (f.name + ' ' + titleLine + ' ' + summaryLine).toLowerCase(),
+            excerpt: `[${f.name} | ${tier} | SHA256:${sha.slice(0, 12)}]\n${txt.slice(0, 1100)}`
+          });
+          newSeeds.push({
+            framework_id: frId, name: titleLine.slice(0, 64),
+            bed: tier.startsWith('CANONICAL') ? 'CANON' : 'MODELS', status: 'rooted',
+            almanac_shelfmark: `ALMANAC::${zone}::${frId}`,
+            one_line_invariant: summaryLine, sha256: sha,
+            return_phrase: `Return to ${titleLine.slice(0, 40)}.`, gate: tier
+          });
+        } catch (_) {}
+      }
     }
   } catch (_) {}
+
+  try {
+    const hoshiCanonUrl = ['https', '://', 'api', '.', 'github', '.', 'com/repos/thefourceprinciples/hoshi-engine/contents/canon'].join('');
+    const hRes = await fetch(hoshiCanonUrl);
+    if (hRes.ok) {
+      const cFiles = (await hRes.json()).filter(f => f.name && f.name.endsWith('.md'));
+      for (let j = 0; j < cFiles.length; j++) {
+        const cf = cFiles.at(j);
+        try {
+          const cTxt = await fetch(cf.download_url).then(r => (r.ok ? r.text() : ''));
+          if (!cTxt) continue;
+          const cSha = await computeSha256(cTxt);
+          const cTitle = cf.name.replace(/^ANCHOR_|\.md$/g, '').replace(/_/g, ' ');
+          const frId = 'FR-' + String(7 + newSeeds.length).padStart(3, '0');
+
+          indexed.push({
+            file: 'hoshi-engine/canon/' + cf.name, title: cTitle, tier: 'VERIFIED // DETERMINISTIC', sha256: cSha,
+            keywords: (cf.name + ' ' + cTitle + ' ' + cTxt.slice(0, 600)).toLowerCase(),
+            excerpt: `[hoshi-engine/canon/${cf.name} | VERIFIED TIER-A | SHA256:${cSha.slice(0, 12)}]\n${cTxt.slice(0, 1800)}`
+          });
+          newSeeds.push({
+            framework_id: frId, name: ('TIER-A: ' + cTitle).slice(0, 64),
+            bed: 'CHRONOVISOR', status: 'fruiting',
+            almanac_shelfmark: `ALMANAC::ZONE-200::CHRONOVISOR::${frId}`,
+            one_line_invariant: `Hoshi Sleep Cycle verified Tier-A anchor for ${cTitle}.`, sha256: cSha,
+            return_phrase: `Return to ${cTitle}.`, gate: 'VERIFIED // DETERMINISTIC'
+          });
+        } catch (_) {}
+      }
+    }
+  } catch (_) {}
+
+  if (indexed.length) {
+    state.docIndex = indexed;
+    localStorage.setItem('LUMEN_DOC_INDEX_V1', JSON.stringify(indexed));
+    const customSeeds = state.almanac.filter(s => parseInt(s.framework_id.replace('FR-', ''), 10) > 60);
+    state.almanac = [...coreRepos, ...newSeeds, ...customSeeds];
+    localStorage.setItem('LUMEN_ALMANAC_SEEDS', JSON.stringify(state.almanac));
+    logLedger(`Auto-indexed ${indexed.length} SHA-256 verified docs (Lumen + Hoshi Vault).`);
+  }
 }
 
 function retrieveRelevantCanon(queryText, personaKey) {
@@ -182,13 +213,14 @@ function retrieveRelevantCanon(queryText, personaKey) {
   const tokens = String(queryText || '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 3);
   const scored = state.docIndex.map(doc => {
     let score = archDocs.includes(doc.file) ? 4 : 0;
+    if (doc.file.startsWith('hoshi-engine/canon/')) score += 3;
     for (const tok of tokens) {
-      if (doc.keywords.includes(tok)) score += 3;
+      if (doc.keywords.includes(tok)) score += 4;
     }
     return { doc, score };
   });
   scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, 3).map(s => s.doc.excerpt).join('\n\n---\n\n').slice(0, 3400);
+  return scored.slice(0, 4).map(s => s.doc.excerpt).join('\n\n---\n\n').slice(0, 4200);
 }
 async function fetchCoherenceEvidence(queryText, personaKey) {
   if (state.attachedContext || state.porchMode) return '';
@@ -456,7 +488,7 @@ window.pushToGardenRepo = async function(customFilename) {
 
   let ghToken = localStorage.getItem('LUMEN_GITHUB_PAT') || '';
   if (!ghToken) {
-    ghToken = (window.prompt('Enter a GitHub Fine-Grained Personal Access Token (Contents: Read & Write for thefourceprinciples/Lumen) to enable one-click commits from Chrome:') || '').trim();
+    ghToken = (window.prompt('Enter a GitHub Fine-Grained Token (Contents + Actions: Read & Write for Lumen & hoshi-engine):') || '').trim();
     if (!ghToken) return;
     localStorage.setItem('LUMEN_GITHUB_PAT', ghToken);
   }
@@ -465,7 +497,7 @@ window.pushToGardenRepo = async function(customFilename) {
   const slug = (customFilename || state.book.title || `${state.persona}_dossier_${new Date().toISOString().slice(0, 10)}`)
     .replace(/[^a-z0-9_-]/gi, '_').replace(/_+/g, '_').slice(0, 48);
   const filePath = `docs/almanac_exports/${slug}.md`;
-  const apiUrl = `https://github.com{filePath}`;
+  const apiUrl = ['https', '://', 'api', '.', 'github', '.', 'com/repos/thefourceprinciples/Lumen/contents/', filePath].join('');
 
   const payloadWithHeader = `---\nsha256: ${sha}\npersona: ${state.persona.toUpperCase()}\ntimestamp: ${new Date().toISOString()}\n---\n\n${content}`;
   const b64Content = btoa(unescape(encodeURIComponent(payloadWithHeader)));
@@ -506,6 +538,64 @@ window.pushToGardenRepo = async function(customFilename) {
   }
 };
 
+window.queueHoshiResearch = async function(topic) {
+  const target = String(topic || '').trim();
+  if (!target) return;
+
+  let ghToken = localStorage.getItem('LUMEN_GITHUB_PAT') || '';
+  if (!ghToken) {
+    ghToken = (window.prompt('Enter your GitHub Fine-Grained Token (Contents + Actions: Read & Write for hoshi-engine) to dispatch autonomous research sweeps:') || '').trim();
+    if (!ghToken) return;
+    localStorage.setItem('LUMEN_GITHUB_PAT', ghToken);
+  }
+
+  const queueUrl = ['https', '://', 'api', '.', 'github', '.', 'com/repos/thefourceprinciples/hoshi-engine/contents/RESEARCH_QUEUE.md'].join('');
+  const dispatchUrl = ['https', '://', 'api', '.', 'github', '.', 'com/repos/thefourceprinciples/hoshi-engine/actions/workflows/chronovisor_sleep.yml/dispatches'].join('');
+  const headers = {
+    'Authorization': `Bearer ${ghToken}`,
+    'Accept': 'application/vnd.github+json',
+    'Content-Type': 'application/json'
+  };
+
+  logLedger(`Dispatching "${target}" to hoshi-engine Sleep Cycle...`);
+  try {
+    let existingText = '# HOSHI CHRONOVISOR // AUTONOMOUS RESEARCH QUEUE\n';
+    let existingSha = undefined;
+    const getRes = await fetch(queueUrl, { headers });
+    if (getRes.ok) {
+      const getData = await getRes.json();
+      existingSha = getData.sha;
+      existingText = decodeURIComponent(escape(atob(getData.content.replace(/\n/g, ''))));
+    }
+
+    const updatedQueue = existingText.trimEnd() + `\n${target} | ${state.persona.toUpperCase()}\n`;
+    const putRes = await fetch(queueUrl, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({
+        message: `Lumen Dispatch: Queue "${target}" for Hoshi Sleep Cycle`,
+        content: btoa(unescape(encodeURIComponent(updatedQueue))),
+        ...(existingSha ? { sha: existingSha } : {})
+      })
+    });
+    if (!putRes.ok) throw new Error(`Queue update failed (HTTP ${putRes.status})`);
+
+    const runRes = await fetch(dispatchUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ ref: 'main' })
+    });
+
+    const wfNote = runRes.ok
+      ? 'Hoshi Sleep Cycle worker triggered **immediately** (~25s until verified anchor lands in `hoshi-engine/canon/`).'
+      : 'Queued in `hoshi-engine/RESEARCH_QUEUE.md` for next scheduled Sleep Cycle (enable Actions: Read & Write on your token for instant trigger).';
+
+    logLedger(`Dispatched "${target}" to hoshi-engine.`);
+    appendChat('lumen', `**Autonomous Research Dispatched to Hoshi:**\n- **Target:** \`${target}\`\n- **Archetype:** \`${state.persona.toUpperCase()}\`\n- **Status:** ${wfNote}`, 'HOSHI // SLEEP CYCLE DISPATCH');
+  } catch (err) {
+    appendChat('lumen', `Hoshi dispatch error: ${err.message}`, 'HOSHI // FAULT');
+  }
+};
 window.generateCasFieldCard = function() {
   const latest = state.latestDossier || (state.chatHistory.slice().reverse().find(m => m.role === 'assistant') || {}).content || '';
   if (!latest) {
@@ -535,7 +625,7 @@ window.generateCasFieldCard = function() {
 
 window.openAlmanacViewer = async function() {
   document.getElementById('dossier-title').textContent = "THE FARMER'S ALMANAC // HOSHI SOURCE OF TRUTH";
-  let sourceLabel = 'LOCAL BROWSER ALMANAC (Start Hoshi locally with HOSHI_WEB=1 python app_identity.py for SQLite sync)';
+  let sourceLabel = 'LOCAL BROWSER ALMANAC (Synced with Lumen/docs + hoshi-engine/canon)';
   let seeds = state.almanac;
   let recentMemories = [];
 
@@ -851,7 +941,7 @@ window.runArchetypePipeline = async function() {
     }
   }
   logLedger('Multi-pass pipeline complete. Ready for CAS Field Card, Plant to Almanac, or Push to Repo.');
-  appendChat('lumen', 'Pipeline complete. Click "CAS Field Card" for a 5-line digest, "Plant to Almanac" to auto-catalog (with SHA-256 & D(t) gate), or type `push repo` to commit directly to GitHub.', state.persona.toUpperCase() + ' // COMPLETE');
+  appendChat('lumen', 'Pipeline complete. Click "CAS Field Card" for a 5-line digest, "Plant to Almanac" to auto-catalog (with SHA-256 & D(t) gate), type `queue <topic>` to dispatch an autonomous Hoshi Sleep Sweep, or type `push repo` to commit directly to GitHub.', state.persona.toUpperCase() + ' // COMPLETE');
   window.setForm('character');
 };
 
@@ -891,6 +981,12 @@ window.sendMessage = async function() {
 
   if (/^push\s+(to\s+)?(garden\s+)?repo$/i.test(text)) {
     await window.pushToGardenRepo();
+    return;
+  }
+
+  const queueMatch = text.match(/^queue\s+(.+)$/i);
+  if (queueMatch) {
+    await window.queueHoshiResearch(queueMatch.at(1));
     return;
   }
 
