@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Lumen — Garden &amp; 10-Archetype Observatory</title>
+  <title>Lumen — Garden &amp; 10-Workstation Observatory</title>
   <style>
     :root {
       --bg-primary: #07100c;
@@ -31,6 +31,9 @@
       --text-main: #f5ebd6;
       --accent: #fbbf24;
     }
+    body.drift-active {
+      --border-glow: rgba(244, 114, 182, 0.65);
+    }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -56,6 +59,9 @@
     }
     select option { background: #0d1b15; color: #e6f2ec; }
     button:hover, button.active { background: var(--accent); color: #07100c; font-weight: 600; }
+    button.tool-planned { opacity: 0.72; border-style: dashed; }
+    #btn-drift { display: none; }
+    body.porch-mode #btn-drift { display: inline-block; }
     main {
       position: relative; flex: 1; display: grid;
       grid-template-columns: 305px 1fr 430px; gap: 14px; padding: 14px; overflow: hidden;
@@ -106,12 +112,13 @@
       padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);
       max-height: 150px; overflow-y: auto; line-height: 1.45;
     }
-    .scholar-bar {
+    .scholar-bar, .curator-bar {
       display: none; flex-wrap: wrap; gap: 6px; padding: 8px;
       background: rgba(52, 211, 153, 0.08); border: 1px solid var(--border-glow);
       border-radius: 8px; font-family: var(--font-mono); font-size: 0.74rem;
     }
     body.persona-scholar .scholar-bar { display: flex; }
+    body.persona-base .curator-bar { display: flex; }
     #chat-log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; }
     .msg { padding: 10px 12px; border-radius: 8px; font-size: 0.85rem; line-height: 1.5; white-space: pre-wrap; }
     .msg.user { background: rgba(255,255,255,0.07); align-self: flex-end; max-width: 88%; }
@@ -157,7 +164,7 @@
       <select id="persona-select" onchange="setPersona(this.value)">
         <option value="base">0. Garden Curator (Steward)</option>
         <option value="detective">1. Detective (Chronovisor &amp; History)</option>
-        <option value="engineer">2. Lab Engineer (Fource &amp; R&amp;D)</option>
+        <option value="engineer">2. Lab Engineer (Fource, CAD &amp; Materials)</option>
         <option value="oracle">3. Oracle (Theology &amp; Synthesis)</option>
         <option value="apothecary">4. Apothecary-Shaman (Genetics &amp; Healing)</option>
         <option value="advocate">5. Advocate-Counsel (Law &amp; Governance)</option>
@@ -167,11 +174,11 @@
         <option value="scholar">9. Scholar-Author (900-Page Monograph Engine)</option>
       </select>
     </div>
-    <div class="controls-group">
-      <button onclick="openToolShed('hte-resonance-observatory/web')">HTE Lab</button>
+    <div class="controls-group" id="workstation-toolbox">
+      <button onclick="openAlmanacViewer()">Almanac-Graph</button>
       <button onclick="openToolShed('fource-md-kernel')">Fource-MD</button>
-      <button onclick="openToolShed('fource-cuc-core')">Fource-CUC</button>
-      <button onclick="openToolShed('aero-scale-diag')">Aero-Diag</button>
+      <button onclick="openToolShed('hte-resonance-observatory/web')">HTE Lab</button>
+      <button onclick="toggleAllTools()">All Tools</button>
     </div>
     <div class="controls-group">
       <button onclick="setForm('character')">Hearth</button>
@@ -181,10 +188,10 @@
     <div class="controls-group">
       <button id="btn-layout" onclick="toggleLayout()">Layout: Docked</button>
       <button id="btn-porch" onclick="togglePorchMode()">Porch Mode: OFF</button>
+      <button id="btn-drift" onclick="toggleDriftMode()">Drift: OFF</button>
       <button onclick="document.getElementById('settings-modal').showModal()">API Key</button>
     </div>
   </header>
-
   <main>
     <section class="panel panel-left">
       <h2>CUC v0.2 Homeostatic Vitals</h2>
@@ -230,6 +237,16 @@
         <input type="file" id="file-input" accept=".txt,.md,.json,.csv" style="display:none" onchange="handleFileUpload(event)" />
       </div>
 
+      <div class="curator-bar" id="curator-stack-bar">
+        <div style="width:100%; display:flex; justify-content:space-between; color:var(--accent);">
+          <span>AGENT STACK PRESETS</span>
+          <span>MULTI-WORKSTATION</span>
+        </div>
+        <button onclick="runAgentStack('cad')">Stack: CAD &amp; Shop Audit</button>
+        <button onclick="runAgentStack('brownfield')">Stack: County Brownfield</button>
+        <button onclick="runAgentStack('forensic')">Stack: Primary Forensics</button>
+      </div>
+
       <div class="scholar-bar" id="scholar-controls">
         <div style="width:100%; display:flex; justify-content:space-between; color:var(--accent);">
           <span>MANUSCRIPT ENGINE</span>
@@ -244,8 +261,8 @@
 
       <div id="chat-log">
         <div class="msg lumen">
-          <div class="msg-meta">LUMEN // GARDEN CURATOR &amp; HOSHI KOS INTERFACE</div>
-          Welcome back to the Garden. Toggle <strong>Porch Mode</strong> anytime to step onto the porch by the fire (zero archive logging), select any archetype above, or click <strong>Farmer's Almanac</strong> to inspect verified records.
+          <div class="msg-meta">LUMEN // GARDEN CURATOR &amp; 10-WORKSTATION KOS</div>
+          Welcome back to the Garden. Each archetype now loads its dedicated <strong>Workstation Toolbox</strong> in the top bar. Toggle <strong>Porch Mode</strong> anytime for open conversation (plus optional <strong>Drift: ON</strong> for sandboxed hypothesis brainstorming), or launch a multi-agent stack above.
         </div>
       </div>
       <div class="input-row">
@@ -254,6 +271,7 @@
       </div>
     </section>
   </main>
+
   <dialog id="settings-modal">
     <h2 style="margin-bottom:10px;">Lumen Engine Connection</h2>
     <p style="font-size:0.80rem; color:#94a3b8; line-height:1.4;">
@@ -277,7 +295,7 @@
     </div>
   </dialog>
 
-  <script src="./app.js?v=310"></script>
+  <script src="./app.js?v=320"></script>
   <script>
     function loadAvatar3D() {
       if (!window.THREE) return;
