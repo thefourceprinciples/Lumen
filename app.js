@@ -18,9 +18,8 @@ const WORKSTATION_TOOLBOXES = {
     { label: 'HTE Lab', repo: 'hte-resonance-observatory/web', live: true }
   ],
   detective: [
-    { label: 'Chronovisor', repo: 'chronovisor', live: false },
-    { label: 'Palimpsest-Lens', repo: 'palimpsest-lens', live: false },
-    { label: 'Strata-Overlay', repo: 'strata-overlay', live: false }
+    { label: 'Chronovisor', repo: 'chronovisor', live: true },
+    { label: 'Almanac-Graph', action: 'openAlmanacViewer()', live: true }
   ],
   engineer: [
     { label: 'Fource-MD', repo: 'fource-md-kernel', live: true },
@@ -46,7 +45,7 @@ const WORKSTATION_TOOLBOXES = {
   ],
   strategist: [
     { label: 'Payoff-Matrix', repo: 'payoff-matrix', live: false },
-    { label: 'Civic-Ledger', repo: 'civic-ledger', live: false }
+    { label: 'Civic-Ledger', repo: 'civic-ledger', live: true }
   ],
   pedagogue: [
     { label: 'Curriculum-Tree', repo: 'curriculum-tree', live: false },
