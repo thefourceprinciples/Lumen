@@ -37,7 +37,7 @@ const WORKSTATION_TOOLBOXES = {
     { label: 'Almanac-Graph', action: 'openAlmanacViewer()', live: true }
   ],
   advocate: [
-    { label: 'Civic-Ledger', repo: 'civic-ledger', live: false },
+    { label: 'Civic-Ledger', repo: 'civic-ledger', live: true },
     { label: 'Demo Ops Audit', action: 'loadSampleOpsAudit()', live: true }
   ],
   architect: [
