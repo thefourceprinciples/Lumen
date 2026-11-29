@@ -589,7 +589,7 @@ window.autoPlantCurrentWork = async function() {
 
   const cmdText = `Plant ${frId} | ${title} | ${arch.bed} | ${invariant} [${gateEval.sig} | SHA256:${contentHash.slice(0, 12)}]`;
   try {
-    await fetch('http://127.0.0', {
+    await fetch('http://127.0.0.1:5001/api/command', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: cmdText })
     });
@@ -753,8 +753,8 @@ window.openAlmanacViewer = async function() {
 
   try {
     const [aRes, mRes] = await Promise.all([
-      fetch('http://127.0.0', { signal: AbortSignal.timeout(1200) }),
-      fetch('http://127.0.0', { signal: AbortSignal.timeout(1200) })
+      fetch('http://127.0.0.1:5001/api/almanac', { signal: AbortSignal.timeout(1200) }),
+      fetch('http://127.0.0.1:5001/api/memories', { signal: AbortSignal.timeout(1200) })
     ]);
     if (aRes.ok) {
       const remoteSeeds = await aRes.json();
@@ -1205,7 +1205,7 @@ window.sendMessage = async function() {
     }
 
     try {
-      const hRes = await fetch('http://127.0.0', {
+      const hRes = await fetch('http://127.0.0.1:5001/api/command', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text })
       });
