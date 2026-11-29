@@ -68,7 +68,7 @@ Rather than using one generic system prompt for everything, Lumen switches promp
 ## Quickstart: Running Lumen
 
 ### Option A: Instant Browser Use (Zero Installation)
-1. Open **[https://github.io](https://github.io)**.
+1. Open **[[https://github.io](https://github.io)](https://thefourceprinciples.github.io/Lumen/)**.
 2. Click **API Key** in the top-right corner and enter a **Groq** (`gsk_...`) or **OpenRouter** (`sk-or-...`) key—or leave it blank to use the built-in keyless fallback engine.
 3. Click **Demo Ops Audit** to load a sample commercial vendor contract, then click **Run Jurisprudence Audit (3-Pass)** to see a live multi-stage risk audit and generate a 5-line **CAS Executive Field Card**.
 
