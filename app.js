@@ -18,7 +18,7 @@ const WORKSTATION_TOOLBOXES = {
     { label: 'HTE Lab', repo: 'hte-resonance-observatory/web', live: true }
   ],
   detective: [
-    { label: 'Chronovisor', repo: 'chronovisor', live: true },
+    { label: 'Chronovisor', repo: 'Chronovisor', live: true },
     { label: 'Almanac-Graph', action: 'openAlmanacViewer()', live: true }
   ],
   engineer: [
@@ -29,7 +29,7 @@ const WORKSTATION_TOOLBOXES = {
   ],
   oracle: [
     { label: 'Symbol-Lexicon', repo: 'symbol-lexicon', live: false },
-    { label: 'Chronovisor', repo: 'chronovisor', live: false }
+    { label: 'Chronovisor', repo: 'Chronovisor', live: false }
   ],
   apothecary: [
     { label: 'Bio-Lattice', repo: 'bio-lattice', live: false },
@@ -45,7 +45,7 @@ const WORKSTATION_TOOLBOXES = {
   ],
   strategist: [
     { label: 'Payoff-Matrix', repo: 'payoff-matrix', live: false },
-    { label: 'Civic-Ledger', repo: 'civic-ledger', live: true }
+    { label: 'Civic-Ledger', repo: 'Civic-ledger', live: true }
   ],
   pedagogue: [
     { label: 'Curriculum-Tree', repo: 'curriculum-tree', live: false },
