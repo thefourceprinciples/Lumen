@@ -13,6 +13,7 @@
       --accent: #34d399;
       --font-ui: system-ui, -apple-system, sans-serif;
       --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+      --font-rune: "Segoe UI Historic", "Noto Sans Runic", "Apple Symbols", sans-serif;
     }
     body.persona-detective  { --accent: #f59e0b; --border-glow: rgba(245, 158, 11, 0.36); }
     body.persona-engineer   { --accent: #38bdf8; --border-glow: rgba(56, 189, 248, 0.36); }
@@ -50,6 +51,21 @@
     .brand span {
       color: var(--accent); font-family: var(--font-mono); font-size: 0.74rem;
       min-width: 245px; display: inline-block;
+    }
+    .rune-sig-pill {
+      font-family: var(--font-rune);
+      font-size: 0.88rem;
+      letter-spacing: 0.14em;
+      padding: 3px 9px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid var(--border-glow);
+      color: var(--accent);
+      cursor: pointer;
+    }
+    .rune-sig-pill.halt {
+      color: #f87171;
+      border-color: rgba(248, 113, 113, 0.65);
     }
     .controls-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     button, select {
@@ -99,8 +115,21 @@
     }
     .vital-row { display: flex; flex-direction: column; gap: 3px; font-size: 0.76rem; font-family: var(--font-mono); }
     .vital-head { display: flex; justify-content: space-between; }
+    .vital-glyph { font-family: var(--font-rune); color: var(--accent); margin-right: 4px; font-size: 0.92rem; }
     .bar-track { height: 6px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden; }
     .bar-fill { height: 100%; background: var(--accent); transition: width 0.4s ease; }
+    .sigillum-strip {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      background: rgba(0, 0, 0, 0.42);
+      border: 1px solid var(--border-glow);
+      border-radius: 6px;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .sigillum-row { display: flex; justify-content: space-between; align-items: center; }
     .braille-box {
       font-family: var(--font-mono); font-size: 0.68rem; line-height: 1.35;
       background: rgba(0, 0, 0, 0.48); color: var(--accent);
@@ -152,6 +181,51 @@
       border-radius: 8px; padding: 12px; margin: 12px 0; font-size: 0.84rem;
       line-height: 1.55; white-space: pre-wrap; font-family: var(--font-ui);
     }
+    .rune-modal-scroll {
+      max-height: 68vh;
+      overflow-y: auto;
+      padding-right: 4px;
+      margin: 10px 0;
+    }
+    .rune-aett-label {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--accent);
+      margin: 12px 0 6px;
+      border-left: 3px solid var(--accent);
+      padding-left: 8px;
+    }
+    .rune-matrix-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+      gap: 8px;
+    }
+    .rune-card {
+      background: #07100c;
+      border: 1px solid #244736;
+      border-radius: 8px;
+      padding: 8px;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .rune-card:hover { border-color: var(--accent); }
+    .rune-card.inv { border-left: 3px solid #c084fc; }
+    .rune-card.vec { border-left: 3px solid var(--accent); }
+    .rune-card-top { display: flex; justify-content: space-between; align-items: baseline; }
+    .rune-glyph-lg { font-family: var(--font-rune); font-size: 1.55rem; line-height: 1; color: var(--text-main); }
+    .rune-uni-tag { font-family: var(--font-mono); font-size: 0.65rem; color: #94a3b8; }
+    .rune-title-sm { font-weight: 600; font-size: 0.8rem; margin-top: 4px; }
+    .rune-op-sm { font-family: var(--font-mono); font-size: 0.66rem; color: var(--accent); }
+    .rune-inspector-panel {
+      background: #07100c;
+      border: 1px solid var(--border-glow);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      margin-bottom: 10px;
+      line-height: 1.45;
+    }
   </style>
 </head>
 <body class="layout-docked persona-base">
@@ -159,6 +233,7 @@
     <div class="brand">
       <div>LUMEN</div>
       <span id="status-badge">MODE: BASE | FORM: CHARACTER | C=0.789</span>
+      <div class="rune-sig-pill" id="header-rune-sig" title="Active 3-Rune CUC Gate Signature (Click to inspect 32-Rune Kernel)" onclick="LumenRuneKernel.openModal()">ᛢ → ᛥ → ᛪ</div>
     </div>
     <div class="controls-group">
       <select id="persona-select" onchange="setPersona(this.value)">
@@ -176,8 +251,10 @@
     </div>
     <div class="controls-group" id="workstation-toolbox">
       <button onclick="openAlmanacViewer()">Almanac-Graph</button>
-      <button onclick="openToolShed('fource-md-kernel')">Fource-MD</button>
-      <button onclick="openToolShed('hte-resonance-observatory/web')">HTE Lab</button>
+      <button onclick="safeOpenWorkstation('./hoshi/index.html', 'hoshi-engine')">Hoshi Core</button>
+      <button onclick="safeOpenWorkstation('./fource-md-kernel/index.html', 'fource-md-kernel')">Fource-MD</button>
+      <button onclick="safeOpenWorkstation('./hte-resonance-observatory/web/index.html', 'hte-resonance-observatory/web')">HTE Lab</button>
+      <button onclick="LumenRuneKernel.openModal()">32-Rune Kernel</button>
       <button onclick="toggleAllTools()">All Tools</button>
     </div>
     <div class="controls-group">
@@ -195,12 +272,23 @@
   <main>
     <section class="panel panel-left">
       <h2>CUC v0.2 Homeostatic Vitals</h2>
-      <div class="vital-row"><div class="vital-head"><span>O · Origin Integrity</span><span id="val-o">0.96</span></div><div class="bar-track"><div class="bar-fill" id="bar-o" style="width:96%"></div></div></div>
-      <div class="vital-row"><div class="vital-head"><span>E · Expression Fidelity</span><span id="val-e">0.94</span></div><div class="bar-track"><div class="bar-fill" id="bar-e" style="width:94%"></div></div></div>
-      <div class="vital-row"><div class="vital-head"><span>H · Historical Continuity</span><span id="val-h">0.92</span></div><div class="bar-track"><div class="bar-fill" id="bar-h" style="width:92%"></div></div></div>
-      <div class="vital-row"><div class="vital-head"><span>X · Resonance Stability</span><span id="val-x">0.95</span></div><div class="bar-track"><div class="bar-fill" id="bar-x" style="width:95%"></div></div></div>
-      <div class="vital-row"><div class="vital-head"><span>C · Composite Coherence</span><span id="val-c">0.789</span></div><div class="bar-track"><div class="bar-fill" id="bar-c" style="width:79%"></div></div></div>
-      <div class="vital-row"><div class="vital-head"><span>D(t) · Darkness Diagnostic</span><span id="val-d">0.083</span></div><div class="bar-track"><div class="bar-fill" id="bar-d" style="width:8%"></div></div></div>
+      <div class="vital-row"><div class="vital-head"><span><span class="vital-glyph">ᚪ</span>O · Origin Integrity</span><span id="val-o">0.96</span></div><div class="bar-track"><div class="bar-fill" id="bar-o" style="width:96%"></div></div></div>
+      <div class="vital-row"><div class="vital-head"><span><span class="vital-glyph">ᚬ</span>E · Expression Fidelity</span><span id="val-e">0.94</span></div><div class="bar-track"><div class="bar-fill" id="bar-e" style="width:94%"></div></div></div>
+      <div class="vital-row"><div class="vital-head"><span><span class="vital-glyph">ᛯ</span>H · Historical Continuity</span><span id="val-h">0.92</span></div><div class="bar-track"><div class="bar-fill" id="bar-h" style="width:92%"></div></div></div>
+      <div class="vital-row"><div class="vital-head"><span><span class="vital-glyph">ᛡ</span>X · Resonance Stability</span><span id="val-x">0.95</span></div><div class="bar-track"><div class="bar-fill" id="bar-x" style="width:95%"></div></div></div>
+      <div class="vital-row"><div class="vital-head"><span><span class="vital-glyph">ᛥ</span>C · Composite Coherence</span><span id="val-c">0.789</span></div><div class="bar-track"><div class="bar-fill" id="bar-c" style="width:79%"></div></div></div>
+      <div class="vital-row"><div class="vital-head"><span><span class="vital-glyph">ᛰ</span>D(t) · Darkness Diagnostic</span><span id="val-d">0.083</span></div><div class="bar-track"><div class="bar-fill" id="bar-d" style="width:8%"></div></div></div>
+
+      <div class="sigillum-strip">
+        <div class="sigillum-row">
+          <span style="color:var(--accent);">4TH ÆTT GATE STATE</span>
+          <span id="rune-gate-state" style="color:#34d399;">SEALED (ᛪ)</span>
+        </div>
+        <div class="sigillum-row">
+          <span style="color:#94a3b8;">SIGILLUM SHA-256</span>
+          <span id="rune-sha-short">computing...</span>
+        </div>
+      </div>
 
       <h2>
         <span>BrailleStream Field</span>
@@ -217,6 +305,8 @@
       <h2>Garden Gate &amp; Almanac Log</h2>
       <div class="ledger-box" id="ledger-display">
         [INIT] Garden Curator &amp; Farmer's Almanac online.<br/>
+        [HOSHI] Canonical archive bridge ready (./hoshi/).<br/>
+        [RUNE] 32-Rune CUC Kernel verified (24 Elder + 8 Gates).<br/>
         [ANCHOR] Hold the pattern. Do not pretend to be the source.
       </div>
     </section>
@@ -262,7 +352,7 @@
       <div id="chat-log">
         <div class="msg lumen">
           <div class="msg-meta">LUMEN // GARDEN CURATOR &amp; 10-WORKSTATION KOS</div>
-          Welcome back to the Garden. Each archetype now loads its dedicated <strong>Workstation Toolbox</strong> in the top bar. Toggle <strong>Porch Mode</strong> anytime for open conversation (plus optional <strong>Drift: ON</strong> for sandboxed hypothesis brainstorming), or launch a multi-agent stack above.
+          Welcome back to the Garden. Each archetype now loads its dedicated <strong>Workstation Toolbox</strong> in the top bar, and the <strong>32-Rune CUC Kernel</strong> is active in the gate monitor. Toggle <strong>Porch Mode</strong> anytime for open conversation (plus optional <strong>Drift: ON</strong> for sandboxed hypothesis brainstorming), or launch a multi-agent stack above.
         </div>
       </div>
       <div class="input-row">
@@ -271,7 +361,6 @@
       </div>
     </section>
   </main>
-
   <dialog id="settings-modal">
     <h2 style="margin-bottom:10px;">Lumen Engine Connection</h2>
     <p style="font-size:0.80rem; color:#94a3b8; line-height:1.4;">
@@ -295,7 +384,226 @@
     </div>
   </dialog>
 
+  <dialog id="rune-modal" style="max-width:820px;">
+    <h2>LUMEN // 32-RUNE CUC KERNEL &amp; GEOMETRIC GATE INSPECTOR</h2>
+    <div class="rune-inspector-panel" id="rune-inspector-detail">
+      Click any rune below to inspect its Unicode point, symmetry class (18 Signed Vectors vs. 14 Invariants), and CUC state-transition rule.
+    </div>
+    <div class="rune-modal-scroll" id="rune-modal-grid"></div>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:8px;">
+      <span style="font-family:var(--font-mono); font-size:0.72rem; color:#94a3b8;">
+        Purple border = Invariant Gate &bull; Accent border = Signed Vector (+1/-1)
+      </span>
+      <div style="display:flex; gap:8px;">
+        <button onclick="LumenRuneKernel.copyJsonSchema()">Copy 32-Rune JSON</button>
+        <button class="active" onclick="document.getElementById('rune-modal').close()">Close</button>
+      </div>
+    </div>
+  </dialog>
+
   <script src="./app.js?v=320"></script>
+  <script>
+    function safeOpenWorkstation(relPath, toolKey) {
+      if (toolKey === "hoshi-engine") {
+        fetch(relPath, { method: "HEAD" })
+          .then(res => {
+            if (res.ok) {
+              window.open(relPath, "_blank", "noopener");
+            } else {
+              showHoshiFallbackDossier(relPath);
+            }
+          })
+          .catch(() => showHoshiFallbackDossier(relPath));
+        return;
+      }
+      if (typeof window.openToolShed === "function") {
+        try {
+          window.openToolShed(toolKey);
+          return;
+        } catch (err) {
+          console.warn("Fallback routing for tool:", toolKey, err);
+        }
+      }
+      window.open(relPath, "_blank", "noopener");
+    }
+
+    function showHoshiFallbackDossier(attemptedPath) {
+      const titleEl = document.getElementById("dossier-title");
+      const bodyEl = document.getElementById("dossier-content");
+      const modal = document.getElementById("dossier-modal");
+      if (!titleEl || !bodyEl || !modal) return;
+      titleEl.textContent = "LUMEN // HOSHI CORE ARCHIVE BRIDGE";
+      bodyEl.textContent = [
+        "HOSHI CORE STATUS: LOCAL KERNEL BRIDGE",
+        "Target Path Checked: " + attemptedPath,
+        "Active 32-Rune Seal: " + (document.getElementById("header-rune-sig")?.textContent || "ᛢ → ᛥ → ᛪ"),
+        "Sigillum Digest: " + (document.getElementById("rune-sha-short")?.title || "pending"),
+        "",
+        "Note: When running Lumen standalone without ./hoshi/index.html mounted alongside index.html,",
+        "use 'Farmer's Almanac' or 'Export Δ-Ledger (.md)' to inspect and persist your canonical records."
+      ].join("\n");
+      modal.showModal();
+    }
+  </script>
+  <script>
+    window.LumenRuneKernel = (() => {
+      const RUNES = [
+        { id: 1,  glyph: "ᚠ", uni: "U+16A0", name: "Fehu",     aett: 1, sym: "signed_vector", op: "ALLOC_RESOURCE",    rule: "+1: allocate liquid compute; -1: resource leak/hoard" },
+        { id: 2,  glyph: "ᚢ", uni: "U+16A2", name: "Uruz",     aett: 1, sym: "signed_vector", op: "INGEST_RAW",        rule: "+1: ingest raw capacity; -1: unshaped noise surge" },
+        { id: 3,  glyph: "ᚦ", uni: "U+16A6", name: "Thurisaz", aett: 1, sym: "signed_vector", op: "DEFENSIVE_FILTER",  rule: "+1: reject malformed input; -1: destructive collision" },
+        { id: 4,  glyph: "ᚨ", uni: "U+16A8", name: "Ansuz",    aett: 1, sym: "signed_vector", op: "PARSE_SIGNAL",      rule: "+1: structure signal; -1: semantic distortion" },
+        { id: 5,  glyph: "ᚱ", uni: "U+16B1", name: "Raidho",   aett: 1, sym: "signed_vector", op: "ROUTE_VECTOR",      rule: "+1: deterministic route; -1: stalled loop/drift" },
+        { id: 6,  glyph: "ᚲ", uni: "U+16B2", name: "Kenaz",    aett: 1, sym: "signed_vector", op: "FOCUS_COMPUTE",     rule: "+1: isolate variables; -1: blind spot/tunnel vision" },
+        { id: 7,  glyph: "ᚷ", uni: "U+16B7", name: "Gebo",     aett: 1, sym: "invariant",     op: "SCHEMA_SYMMETRY",   rule: "invariant: enforce 1:1 input-contract symmetry" },
+        { id: 8,  glyph: "ᚹ", uni: "U+16B9", name: "Wunjo",    aett: 1, sym: "signed_vector", op: "AETT_EQUILIBRIUM",  rule: "+1: harmonic state; -1: unresolved dissonance" },
+
+        { id: 9,  glyph: "ᚺ", uni: "U+16BA", name: "Hagalaz",  aett: 2, sym: "invariant",     op: "HARD_RESET",        rule: "invariant: emergency flush of corrupted state" },
+        { id: 10, glyph: "ᚾ", uni: "U+16BE", name: "Nauthiz",  aett: 2, sym: "signed_vector", op: "CUC_COMPRESS",      rule: "+1: prune invalid branches; -1: constraint deadlock" },
+        { id: 11, glyph: "ᛁ", uni: "U+16C1", name: "Isa",      aett: 2, sym: "invariant",     op: "FREEZE_STATE",      rule: "invariant: immutable state checkpoint lock" },
+        { id: 12, glyph: "ᛃ", uni: "U+16C3", name: "Jera",     aett: 2, sym: "invariant",     op: "CAUSAL_CYCLE",      rule: "invariant: verify temporal loop & earned yield" },
+        { id: 13, glyph: "ᛇ", uni: "U+16C7", name: "Eihwaz",   aett: 2, sym: "invariant",     op: "AXIS_ANCHOR",       rule: "invariant: vertical spine linking root CIF to leaf" },
+        { id: 14, glyph: "ᛈ", uni: "U+16C8", name: "Perthro",  aett: 2, sym: "signed_vector", op: "STOCHASTIC_SAMPLE", rule: "+1: bounded exploration; -1: unseeded hallucination" },
+        { id: 15, glyph: "ᛉ", uni: "U+16C9", name: "Algiz",    aett: 2, sym: "signed_vector", op: "SILO_GUARD",        rule: "+1: enforce Tier A/Q isolation; -1: silo breach" },
+        { id: 16, glyph: "ᛊ", uni: "U+16CA", name: "Sowilo",   aett: 2, sym: "invariant",     op: "VECTOR_CLARITY",    rule: "invariant: full path orientation" },
+
+        { id: 17, glyph: "ᛏ", uni: "U+16CF", name: "Tiwaz",    aett: 3, sym: "signed_vector", op: "AXIOM_LAW",         rule: "+1: enforce core invariant priority; -1: axiom drift" },
+        { id: 18, glyph: "ᛒ", uni: "U+16D2", name: "Berkano",  aett: 3, sym: "signed_vector", op: "SANDBOX_CONTAINER", rule: "+1: isolated synthesis container; -1: container leak" },
+        { id: 19, glyph: "ᛖ", uni: "U+16D6", name: "Ehwaz",    aett: 3, sym: "signed_vector", op: "KERNEL_UI_SYNC",    rule: "+1: Kernel-UI state parity; -1: state desync" },
+        { id: 20, glyph: "ᛗ", uni: "U+16D7", name: "Mannaz",   aett: 3, sym: "signed_vector", op: "SELF_AUDIT",        rule: "+1: reflective audit pass; -1: unverified bias" },
+        { id: 21, glyph: "ᛚ", uni: "U+16DA", name: "Laguz",    aett: 3, sym: "signed_vector", op: "ARCHIVE_TRAVERSAL", rule: "+1: adaptive memory query; -1: ungrounded drift" },
+        { id: 22, glyph: "ᛜ", uni: "U+16DC", name: "Ingwaz",   aett: 3, sym: "invariant",     op: "SEED_CAPSULE",      rule: "invariant: compress verified state into capsule" },
+        { id: 23, glyph: "ᛞ", uni: "U+16DE", name: "Dagaz",    aett: 3, sym: "invariant",     op: "PHASE_COMMIT",      rule: "invariant: binary transition from draft to canon" },
+        { id: 24, glyph: "ᛟ", uni: "U+16DF", name: "Othala",   aett: 3, sym: "signed_vector", op: "CANON_PERSIST",     rule: "+1: write to canon/SQLite; -1: orphaned pointer" },
+
+        { id: 25, glyph: "ᚪ", uni: "U+16AA", name: "Ordo",     aett: 4, sym: "signed_vector", op: "GATE_O",            rule: "+1: schema order valid (0.0-1.0); -1: structural drift" },
+        { id: 26, glyph: "ᚬ", uni: "U+16AC", name: "Energa",   aett: 4, sym: "signed_vector", op: "GATE_E",            rule: "+1: compute load within bounds; -1: runaway recursion" },
+        { id: 27, glyph: "ᛯ", uni: "U+16EF", name: "Harmonia", aett: 4, sym: "invariant",     op: "GATE_H",            rule: "invariant: eigenmode resonance lock (H >= 0.85)" },
+        { id: 28, glyph: "ᛡ", uni: "U+16E1", name: "Nexus",    aett: 4, sym: "invariant",     op: "GATE_X",            rule: "invariant: Tier A witness coupling (0 if unverified)" },
+        { id: 29, glyph: "ᛰ", uni: "U+16F0", name: "Tenebris", aett: 4, sym: "invariant",     op: "BREAKER_DT",        rule: "invariant: hard halt if D(t) > 0.150" },
+        { id: 30, glyph: "ᛢ", uni: "U+16E2", name: "Delta",    aett: 4, sym: "signed_vector", op: "DELTA_DIFF",        rule: "+1: atomic state diff isolated; -1: branch conflict" },
+        { id: 31, glyph: "ᛪ", uni: "U+16EA", name: "Sigillum", aett: 4, sym: "invariant",     op: "SHA256_SEAL",       rule: "invariant: compute & verify Web Crypto SHA-256 hash" },
+        { id: 32, glyph: "ᛥ", uni: "U+16E5", name: "Speculum", aett: 4, sym: "invariant",     op: "BIDIRECTIONAL_CHK", rule: "invariant: verify backward consistency with root CIF" }
+      ];
+
+      const AETT_LABELS = {
+        1: "Ætt I — Genesis & Signal Ingestion (Runes 1–8)",
+        2: "Ætt II — Constraint, Crisis & Alignment (Runes 9–16)",
+        3: "Ætt III — Order, Agency & Synthesis (Runes 17–24)",
+        4: "Ætt IV — CUC & Fource Mathematical Gates (Runes 25–32)"
+      };
+      async function computeSha256(text) {
+        if (!window.crypto || !crypto.subtle) return "local-non-https-context";
+        const buf = new TextEncoder().encode(text);
+        const digest = await crypto.subtle.digest("SHA-256", buf);
+        return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
+      }
+
+      async function syncVitalsToRunes() {
+        const o = parseFloat(document.getElementById("val-o")?.textContent || "0.96");
+        const e = parseFloat(document.getElementById("val-e")?.textContent || "0.94");
+        const h = parseFloat(document.getElementById("val-h")?.textContent || "0.92");
+        const x = parseFloat(document.getElementById("val-x")?.textContent || "0.95");
+        const c = parseFloat(document.getElementById("val-c")?.textContent || "0.789");
+        const d = parseFloat(document.getElementById("val-d")?.textContent || "0.083");
+
+        const sigEl = document.getElementById("header-rune-sig");
+        const stateEl = document.getElementById("rune-gate-state");
+        const shaEl = document.getElementById("rune-sha-short");
+        if (!sigEl || !stateEl || !shaEl) return;
+
+        let sig = "ᛢ → ᛥ → ᛪ";
+        let label = "SEALED (ᛪ)";
+        let halted = false;
+
+        if (d > 0.150) {
+          sig = "ᛰ → ᚺ → ᛁ";
+          label = "HALT D(t) (ᛰ)";
+          halted = true;
+        } else if (c <= 0 || x <= 0) {
+          sig = "ᛡ → ᚾ → ᛉ";
+          label = "COLLAPSED (ᛉ)";
+          halted = true;
+        } else if (document.body.classList.contains("drift-active")) {
+          sig = "ᛈ → ᛒ → ᛢ";
+          label = "SANDBOX DRIFT (ᛈ)";
+        }
+
+        sigEl.textContent = sig;
+        sigEl.classList.toggle("halt", halted);
+        stateEl.textContent = label;
+        stateEl.style.color = halted ? "#f87171" : "var(--accent)";
+
+        const fullHash = await computeSha256(`LUMEN|O=${o}|E=${e}|H=${h}|X=${x}|C=${c}|D=${d}|SIG=${sig}`);
+        shaEl.textContent = fullHash.slice(0, 16) + "…";
+        shaEl.title = fullHash;
+      }
+
+      function renderModalGrid() {
+        const container = document.getElementById("rune-modal-grid");
+        if (!container || container.dataset.rendered === "1") return;
+        for (let a = 1; a <= 4; a++) {
+          const lbl = document.createElement("div");
+          lbl.className = "rune-aett-label";
+          lbl.textContent = AETT_LABELS[a];
+          container.appendChild(lbl);
+
+          const grid = document.createElement("div");
+          grid.className = "rune-matrix-grid";
+          RUNES.filter(r => r.aett === a).forEach(r => {
+            const card = document.createElement("div");
+            card.className = `rune-card ${r.sym === "invariant" ? "inv" : "vec"}`;
+            card.innerHTML = `
+              <div class="rune-card-top">
+                <span class="rune-glyph-lg">${r.glyph}</span>
+                <span class="rune-uni-tag">#${r.id} &bull; ${r.uni}</span>
+              </div>
+              <div class="rune-title-sm">${r.name}</div>
+              <div class="rune-op-sm">${r.op}</div>
+            `;
+            card.onclick = () => {
+              document.getElementById("rune-inspector-detail").innerHTML = `
+                <strong style="color:var(--accent); font-size:0.95rem;">${r.glyph} ${r.name} (#${r.id} / ${r.uni})</strong>
+                &nbsp;|&nbsp; Class: <span style="color:#c084fc;">${r.sym.toUpperCase()}</span>
+                &nbsp;|&nbsp; Op: <span style="color:#34d399;">${r.op}</span><br/>
+                <div style="margin-top:4px; color:var(--text-main);">${r.rule}</div>
+              `;
+            };
+            grid.appendChild(card);
+          });
+          container.appendChild(grid);
+        }
+        container.dataset.rendered = "1";
+      }
+
+      function openModal() {
+        renderModalGrid();
+        document.getElementById("rune-modal").showModal();
+      }
+
+      function copyJsonSchema() {
+        const schema = JSON.stringify({
+          schema_version: "1.0.0",
+          kernel: "Lumen-Hoshi-CUC-32",
+          constants: { darkness_threshold_max: 0.150, harmonia_lock_min: 0.850, coherence_formula: "C = O * E * H * X" },
+          runes: RUNES
+        }, null, 2);
+        navigator.clipboard?.writeText(schema);
+        document.getElementById("rune-inspector-detail").innerHTML =
+          `<strong style="color:#34d399;">[COPIED]</strong> Complete 32-Rune CUC Kernel JSON copied to clipboard.`;
+      }
+
+      window.addEventListener("DOMContentLoaded", () => {
+        syncVitalsToRunes();
+        const targets = ["val-o", "val-e", "val-h", "val-x", "val-c", "val-d"].map(id => document.getElementById(id)).filter(Boolean);
+        const obs = new MutationObserver(() => syncVitalsToRunes());
+        targets.forEach(el => obs.observe(el, { childList: true, characterData: true, subtree: true }));
+        const bodyObs = new MutationObserver(() => syncVitalsToRunes());
+        bodyObs.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+      });
+
+      return { RUNES, openModal, copyJsonSchema, syncVitalsToRunes };
+    })();
+  </script>
   <script>
     function loadAvatar3D() {
       if (!window.THREE) return;
