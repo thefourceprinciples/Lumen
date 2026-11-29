@@ -14,49 +14,61 @@ const state = window.LUMEN_STATE;
 const WORKSTATION_TOOLBOXES = {
   base: [
     { label: 'Almanac-Graph', action: 'openAlmanacViewer()', live: true },
+    { label: 'Hoshi Core', action: "safeOpenWorkstation('./hoshi/index.html', 'hoshi-engine')", live: true },
     { label: 'Fource-MD', repo: 'fource-md-kernel', live: true },
-    { label: 'HTE Lab', repo: 'hte-resonance-observatory/web', live: true }
+    { label: 'HTE Lab', repo: 'hte-resonance-observatory/web', live: true },
+    { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true }
   ],
   detective: [
     { label: 'Chronovisor', repo: 'Chronovisor', live: true },
-    { label: 'Almanac-Graph', action: 'openAlmanacViewer()', live: true }
+    { label: 'Almanac-Graph', action: 'openAlmanacViewer()', live: true },
+    { label: 'Hoshi Core', action: "safeOpenWorkstation('./hoshi/index.html', 'hoshi-engine')", live: true },
+    { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true }
   ],
   engineer: [
     { label: 'Fource-MD', repo: 'fource-md-kernel', live: true },
     { label: 'HTE Lab', repo: 'hte-resonance-observatory/web', live: true },
     { label: 'Fource-CUC', repo: 'fource-cuc-core', live: true },
-    { label: 'Aero-Diag', repo: 'aero-scale-diag', live: true }
+    { label: 'Aero-Diag', repo: 'aero-scale-diag', live: true },
+    { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true }
   ],
   oracle: [
+    { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true },
     { label: 'Symbol-Lexicon', repo: 'symbol-lexicon', live: false },
     { label: 'Chronovisor', repo: 'Chronovisor', live: false }
   ],
   apothecary: [
     { label: 'Bio-Lattice', repo: 'bio-lattice', live: false },
-    { label: 'Almanac-Graph', action: 'openAlmanacViewer()', live: true }
+    { label: 'Almanac-Graph', action: 'openAlmanacViewer()', live: true },
+    { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true }
   ],
   advocate: [
     { label: 'Civic-Ledger', repo: 'civic-ledger', live: true },
-    { label: 'Demo Ops Audit', action: 'loadSampleOpsAudit()', live: true }
+    { label: 'Demo Ops Audit', action: 'loadSampleOpsAudit()', live: true },
+    { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true }
   ],
   architect: [
     { label: 'Atelier-Grid', repo: 'atelier-grid', live: false },
-    { label: 'Fource-MD', repo: 'fource-md-kernel', live: true }
+    { label: 'Fource-MD', repo: 'fource-md-kernel', live: true },
+    { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true }
   ],
   strategist: [
     { label: 'Payoff-Matrix', repo: 'payoff-matrix', live: false },
-    { label: 'Civic-Ledger', repo: 'Civic-ledger', live: true }
+    { label: 'Civic-Ledger', repo: 'Civic-ledger', live: true },
+    { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true }
   ],
   pedagogue: [
     { label: 'Curriculum-Tree', repo: 'curriculum-tree', live: false },
-    { label: 'Fource-MD', repo: 'fource-md-kernel', live: true }
+    { label: 'Fource-MD', repo: 'fource-md-kernel', live: true },
+    { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true }
   ],
   scholar: [
     { label: 'Codex-Compiler', action: 'openLatestDossier()', live: true },
-    { label: 'Almanac-Graph', action: 'openAlmanacViewer()', live: true }
+    { label: 'Almanac-Graph', action: 'openAlmanacViewer()', live: true },
+    { label: 'Hoshi Core', action: "safeOpenWorkstation('./hoshi/index.html', 'hoshi-engine')", live: true },
+    { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true }
   ]
 };
-
 async function computeSha256(text) {
   try {
     const buf = new TextEncoder().encode(String(text || ''));
@@ -84,6 +96,26 @@ function evaluateDarknessDiagnostic(text) {
   return Math.max(0, 0.25 * (1 - C) + 0.25 * lambda + 0.25 * interfaceMismatch + unverifiedPenalty);
 }
 
+function evaluateRuneSignature(evalText) {
+  const { O, E, H, X } = state.vitals;
+  const C = O * E * H * X;
+  const darkness = evaluateDarknessDiagnostic(evalText);
+
+  if (darkness > 0.150) {
+    return { sig: 'ᛰ → ᚺ → ᛁ', status: 'HALT D(t) (ᛰ)', halted: true, C, darkness };
+  }
+  if (C <= 0 || X <= 0) {
+    return { sig: 'ᛡ → ᚾ → ᛉ', status: 'COLLAPSED (ᛉ)', halted: true, C, darkness };
+  }
+  if (state.driftMode) {
+    return { sig: 'ᛈ → ᛒ → ᛢ', status: 'SANDBOX DRIFT (ᛈ)', halted: false, C, darkness };
+  }
+  if (state.attachedContext) {
+    return { sig: 'ᛡ → ᛥ → ᛪ', status: 'TIER-A SEALED (ᛪ)', halted: false, C, darkness };
+  }
+  return { sig: 'ᛢ → ᛥ → ᛪ', status: 'SEALED (ᛪ)', halted: false, C, darkness };
+}
+
 function classifyEpistemicTier(filenameOrText) {
   const upper = String(filenameOrText).toUpperCase();
   if (/FOURCE|UFAP|CUC|CANON|FIVE_COMMITMENTS|OMNICOHERENCE|HOLONOMY|HOSHI|LUMEN/.test(upper)) {
@@ -101,7 +133,7 @@ const ARCHETYPES = {
     prompt: "You are 0. GARDEN CURATOR (Steward) — the meta-architect and routing governor of Lumen KOS, governed by Fource, UFAP, and CUC (C = O*E*H*X). Core maxim: 'Mirror. Lantern. Scaffold. Brake. Not throne.' Decompose vague or multi-domain goals into concrete schemas, parcel/component IDs, C = O*E*H*X priority rankings, and exact workstation handoffs (Archetypes 1–9) without doing raw domain execution yourself.",
     passes: ['Ontological & Unabstraction Framing', 'Cross-Workstation Routing Crosswalk', 'Homeostatic Steward Brief']
   },
-    detective: {
+  detective: {
     btn: 'Run Chronovisor Advanced Sweep (3-Pass)', zone: 200, bed: 'CHRONOVISOR',
     docs: ['CHRONOVISOR_ENGINE.md', 'UCMS_SWEEP_ARCHITECTURE.md', 'EDA_CASE_PROTOCOL.md'],
     prompt: "You are 1. DETECTIVE (Chronovisor vNext & Living Coherence Atlas) — a Reality Consistency Engine operating over the 25-Layer UCMS State Space and 15 Analytical Lenses. ENFORCE CONSTRAINT HIERARCHY: Tier 1 Hard Constraints (L1–4 Geospatial, Climate, Archaeology, Material Tech; L15–18 Bio-Genetics, Isotopes, Energy, Infrastructure; L23 Environmental Cores; L25 Collapse Signatures) strictly govern; Tier 3 Soft Layers (Text, Myth, Narrative) NEVER override Tier 1 Hard Constraints. SUPPORT ALL 7 SWEEP LEVELS: L1 Standard, L2 Constraint-Locked (eliminate impossible windows), L3 Multi-Track Parallel, L4 Speculation Node Isolation (Primary / Secondary / Mythic-Memory / Redacted / Pure Speculation), L5 Astronomical Verification, L6 Deep Continuity Spine (Node(t) & Δ(Node)), and L7 Adversarial Stress-Test. ZERO-SPECULATION MANDATE: Never invent prose for lost pages, never fabricate DOIs or chapter:verse citations, and trigger [MISSING WITNESS — UNDERDETERMINED] (Tier Q) whenever candidate scenarios fall within margin. Output the 12-Point Chronovisor Sweep Format (Target, Hard Constraints, Soft Constraints, Distortion/Observer Risks, Candidate Windows, Evidence by Layer, Astronomy Check, Continuity Ledger & CSI, Speculation Node Map, Best-Fit Reconstruction, Confidence Band, Next Falsifiable Discovery).",
@@ -522,11 +554,12 @@ window.autoPlantCurrentWork = async function() {
     return;
   }
 
-  const darkness = evaluateDarknessDiagnostic(latest);
+  const gateEval = evaluateRuneSignature(latest);
+  const darkness = gateEval.darkness;
   updateVitalsUI(latest);
   if (darkness > 0.15) {
-    logLedger(`CIRCUIT BREAKER TRIPPED: D(t)=${darkness.toFixed(3)} > 0.150. Quarantined from Almanac.`);
-    appendChat('lumen', `**HOMEOSTATIC CIRCUIT BREAKER TRIPPED (D(t) = ${darkness.toFixed(3)} > 0.150)**\n\nThis output contains elevated unverified, underdetermined, or unanchored citation markers and has been **blocked from planting into The Farmer's Almanac** to prevent ledger pollution. Attach a verified Tier-A source via \`Parse File\` or refine the audit first.`, 'CUC // QUARANTINE GATE');
+    logLedger(`CIRCUIT BREAKER TRIPPED [${gateEval.sig}]: D(t)=${darkness.toFixed(3)} > 0.150. Quarantined from Almanac.`);
+    appendChat('lumen', `**HOMEOSTATIC CIRCUIT BREAKER TRIPPED [${gateEval.sig}] (D(t) = ${darkness.toFixed(3)} > 0.150)**\n\nThis output contains elevated unverified, underdetermined, or unanchored citation markers and has been **blocked from planting into The Farmer's Almanac** to prevent ledger pollution. Attach a verified Tier-A source via \`Parse File\` or refine the audit first.`, 'CUC // QUARANTINE GATE');
     return;
   }
 
@@ -549,12 +582,12 @@ window.autoPlantCurrentWork = async function() {
     framework_id: frId, name: title, bed: arch.bed, status: 'seed',
     almanac_shelfmark: `ALMANAC::ZONE-${String(arch.zone).padStart(3, '0')}::${arch.bed}::${frId}`,
     one_line_invariant: invariant, return_phrase: `Return to ${title}.`, gate: tier,
-    sha256: contentHash, timestamp: new Date().toISOString()
+    rune_sig: gateEval.sig, sha256: contentHash, timestamp: new Date().toISOString()
   };
   state.almanac = [...state.almanac.filter(s => s.framework_id !== frId), record];
   localStorage.setItem('LUMEN_ALMANAC_SEEDS', JSON.stringify(state.almanac));
 
-  const cmdText = `Plant ${frId} | ${title} | ${arch.bed} | ${invariant} [SHA256:${contentHash.slice(0, 12)}]`;
+  const cmdText = `Plant ${frId} | ${title} | ${arch.bed} | ${invariant} [${gateEval.sig} | SHA256:${contentHash.slice(0, 12)}]`;
   try {
     await fetch('http://127.0.0', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -562,10 +595,9 @@ window.autoPlantCurrentWork = async function() {
     });
   } catch (_) {}
 
-  logLedger(`Auto-planted ${frId} (${record.almanac_shelfmark}) [SHA256:${contentHash.slice(0, 10)}].`);
-  appendChat('lumen', `Auto-cataloged into The Farmer's Almanac:\n- **Shelfmark:** \`${record.almanac_shelfmark}\`\n- **Title:** ${title}\n- **SHA-256 Digest:** \`${contentHash.slice(0, 24)}...\`\n- **Epistemic Gate:** \`${tier}\`\n- **Invariant:** ${invariant}`, "FARMER'S ALMANAC // AUTO-PLANTED");
+  logLedger(`Auto-planted ${frId} (${record.almanac_shelfmark}) [${gateEval.sig} | SHA256:${contentHash.slice(0, 10)}].`);
+  appendChat('lumen', `Auto-cataloged into The Farmer's Almanac:\n- **Shelfmark:** \`${record.almanac_shelfmark}\`\n- **Title:** ${title}\n- **3-Rune Seal:** \`${gateEval.sig}\`\n- **SHA-256 Digest:** \`${contentHash.slice(0, 24)}...\`\n- **Epistemic Gate:** \`${tier}\`\n- **Invariant:** ${invariant}`, "FARMER'S ALMANAC // AUTO-PLANTED");
 };
-
 window.pushToGardenRepo = async function(customFilename) {
   const content = state.book.fullText || state.latestDossier || (state.chatHistory.slice().reverse().find(m => m.role === 'assistant') || {}).content || '';
   if (!content) {
@@ -581,15 +613,16 @@ window.pushToGardenRepo = async function(customFilename) {
   }
 
   const sha = await computeSha256(content);
+  const gateEval = evaluateRuneSignature(content);
   const slug = (customFilename || state.book.title || `${state.persona}_dossier_${new Date().toISOString().slice(0, 10)}`)
     .replace(/[^a-z0-9_-]/gi, '_').replace(/_+/g, '_').slice(0, 48);
   const filePath = `docs/almanac_exports/${slug}.md`;
   const apiUrl = ['https', '://', 'api', '.', 'github', '.', 'com/repos/thefourceprinciples/Lumen/contents/', filePath].join('');
 
-  const payloadWithHeader = `---\nsha256: ${sha}\npersona: ${state.persona.toUpperCase()}\ntimestamp: ${new Date().toISOString()}\n---\n\n${content}`;
+  const payloadWithHeader = `---\nsha256: ${sha}\nrune_signature: "${gateEval.sig}"\npersona: ${state.persona.toUpperCase()}\ntimestamp: ${new Date().toISOString()}\n---\n\n${content}`;
   const b64Content = btoa(unescape(encodeURIComponent(payloadWithHeader)));
 
-  logLedger(`Pushing ${filePath} to GitHub...`);
+  logLedger(`Pushing ${filePath} to GitHub [${gateEval.sig}]...`);
   try {
     let existingSha = undefined;
     const checkRes = await fetch(apiUrl, { headers: { 'Authorization': `Bearer ${ghToken}`, 'Accept': 'application/vnd.github+json' } });
@@ -606,7 +639,7 @@ window.pushToGardenRepo = async function(customFilename) {
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        message: `Lumen Observatory: Commit ${slug}.md [SHA256:${sha.slice(0, 10)}]`,
+        message: `Lumen Observatory: Commit ${slug}.md [${gateEval.sig} | SHA256:${sha.slice(0, 10)}]`,
         content: b64Content,
         ...(existingSha ? { sha: existingSha } : {})
       })
@@ -618,12 +651,13 @@ window.pushToGardenRepo = async function(customFilename) {
       throw new Error(putData.message || `HTTP ${putRes.status}`);
     }
 
-    logLedger(`Committed ${filePath} to GitHub [SHA256:${sha.slice(0, 10)}].`);
-    appendChat('lumen', `**Committed Directly to Garden Repository:**\n- **Path:** \`${filePath}\`\n- **SHA-256:** \`${sha.slice(0, 24)}...\`\n- **Commit:** \`${putData.commit?.sha?.slice(0, 7) || 'verified'}\``, 'GITHUB SYNC // COMMITTED');
+    logLedger(`Committed ${filePath} to GitHub [${gateEval.sig} | SHA256:${sha.slice(0, 10)}].`);
+    appendChat('lumen', `**Committed Directly to Garden Repository:**\n- **Path:** \`${filePath}\`\n- **3-Rune Seal:** \`${gateEval.sig}\`\n- **SHA-256:** \`${sha.slice(0, 24)}...\`\n- **Commit:** \`${putData.commit?.sha?.slice(0, 7) || 'verified'}\``, 'GITHUB SYNC // COMMITTED');
   } catch (err) {
     appendChat('lumen', `GitHub push failed: ${err.message}. (Token cleared if unauthorized; try again with a valid repo Contents write token.)`, 'GITHUB SYNC // FAULT');
   }
 };
+
 window.queueHoshiResearch = async function(topic) {
   const target = String(topic || '').trim();
   if (!target) return;
@@ -682,13 +716,13 @@ window.queueHoshiResearch = async function(topic) {
     appendChat('lumen', `Hoshi dispatch error: ${err.message}`, 'HOSHI // FAULT');
   }
 };
-
 window.generateCasFieldCard = function() {
   const latest = state.latestDossier || (state.chatHistory.slice().reverse().find(m => m.role === 'assistant') || {}).content || '';
   if (!latest) {
     appendChat('lumen', 'No synthesis or dossier in working memory yet. Run a pass first to compress into a 5-line CAS Field Card.', 'CAS // FIELD CARD');
     return;
   }
+  const gateEval = evaluateRuneSignature(latest);
   const cleanLines = latest.replace(/[#*`>|]/g, '').split('\n').map(l => l.trim()).filter(l => l.length > 25);
   const invariant = cleanLines.at(0) || 'Coherence preserved under explicit boundary constraints.';
   const fruit = cleanLines.slice(1, 4).map((l, i) => '  ' + (i + 1) + '. ' + l.slice(0, 140)).join('\n') || '  1. Active session synthesis ready for Almanac filing.';
@@ -697,6 +731,7 @@ window.generateCasFieldCard = function() {
   const casCard = [
     '# CAS POCKET FIELD CARD // STEWARD BRIEF',
     '- ALMANAC SILO: ' + state.persona.toUpperCase() + ' (' + new Date().toISOString().slice(0, 10) + ')',
+    '- 3-RUNE GATE SEAL: ' + gateEval.sig + ' (' + gateEval.status + ')',
     '- ONE-LINE INVARIANT: ' + invariant.slice(0, 180),
     '- KEY FRUIT / FINDINGS:\n' + fruit,
     '- GATE STATUS: ' + gate,
@@ -707,7 +742,7 @@ window.generateCasFieldCard = function() {
   document.getElementById('dossier-title').textContent = 'CAS POCKET FIELD CARD // 5-LINE STEWARD DIGEST';
   document.getElementById('dossier-content').textContent = casCard;
   document.getElementById('dossier-modal').showModal();
-  logLedger('Compressed latest output into 5-line CAS Pocket Field Card.');
+  logLedger(`Compressed latest output into CAS Pocket Field Card [${gateEval.sig}].`);
 };
 
 window.openAlmanacViewer = async function() {
@@ -718,8 +753,8 @@ window.openAlmanacViewer = async function() {
 
   try {
     const [aRes, mRes] = await Promise.all([
-      fetch('http://127.0.0'),
-      fetch('http://127.0.0')
+      fetch('http://127.0.0', { signal: AbortSignal.timeout(1200) }),
+      fetch('http://127.0.0', { signal: AbortSignal.timeout(1200) })
     ]);
     if (aRes.ok) {
       const remoteSeeds = await aRes.json();
@@ -732,7 +767,7 @@ window.openAlmanacViewer = async function() {
   } catch (_) {}
 
   const seedLines = seeds.length
-    ? seeds.map(s => `[${s.framework_id}] ${s.name} (${String(s.status).toUpperCase()}) — ${s.almanac_shelfmark}\n  Gate: ${s.gate || s.quarantine_notes || 'CANONICAL'}${s.sha256 ? ' | SHA256: ' + s.sha256.slice(0, 16) + '...' : ''}\n  Invariant: ${s.one_line_invariant}`).join('\n\n')
+    ? seeds.map(s => `[${s.framework_id}] ${s.name} (${String(s.status).toUpperCase()}) — ${s.almanac_shelfmark}\n  Gate: ${s.gate || s.quarantine_notes || 'CANONICAL'}${s.rune_sig ? ' | Seal: ' + s.rune_sig : ''}${s.sha256 ? ' | SHA256: ' + s.sha256.slice(0, 16) + '...' : ''}\n  Invariant: ${s.one_line_invariant}`).join('\n\n')
     : 'No FR-xxx seeds planted yet.';
 
   const memLines = recentMemories.length
@@ -756,20 +791,22 @@ window.handleFileUpload = function(event) {
     state.attachedHash = sha;
     state.vitals.O = 1.00;
     updateVitalsUI();
-    logLedger(`Loaded Tier-A file: ${file.name} (${state.attachedContext.length} chars) [SHA256:${sha.slice(0, 12)}].`);
-    appendChat('lumen', `Attached verified source file \`${file.name}\` into working memory.\n- **Origin Integrity (O):** \`1.00\` (Locked)\n- **SHA-256 Checksum:** \`${sha.slice(0, 24)}...\`\n- Active archetype will ground answers strictly against this witness.`, 'FILE // TIER-A WITNESS ANCHOR');
+    logLedger(`Loaded Tier-A file: ${file.name} (${state.attachedContext.length} chars) [ᛡ → ᛥ → ᛪ | SHA256:${sha.slice(0, 12)}].`);
+    appendChat('lumen', `Attached verified source file \`${file.name}\` into working memory.\n- **Origin Integrity (O):** \`1.00\` (Locked)\n- **3-Rune Gate Seal:** \`ᛡ → ᛥ → ᛪ\` (Nexus Witness Coupled)\n- **SHA-256 Checksum:** \`${sha.slice(0, 24)}...\`\n- Active archetype will ground answers strictly against this witness.`, 'FILE // TIER-A WITNESS ANCHOR');
   };
   reader.readAsText(file);
 };
 
-window.exportSessionLog = function() {
+window.exportSessionLog = async function() {
   if (!state.chatHistory.length) {
     appendChat('lumen', 'No conversation deltas in the current session to export yet.', 'LUMEN // NOTICE');
     return;
   }
-  const cVal = (state.vitals.O * state.vitals.E * state.vitals.H * state.vitals.X).toFixed(3);
-  const header = '# LUMEN OBSERVATORY // SESSION Δ-LEDGER\n- **Active Persona:** ' + state.persona.toUpperCase() + '\n- **CUC Composite (C):** ' + cVal + '\n- **Timestamp:** ' + new Date().toISOString() + '\n\n---\n\n';
+  const gateEval = evaluateRuneSignature();
+  const cVal = gateEval.C.toFixed(3);
   const body = state.chatHistory.map((m, i) => '## Δ_' + (i + 1) + ' // ' + m.role.toUpperCase() + '\n\n' + m.content).join('\n\n---\n\n');
+  const sha = await computeSha256(body);
+  const header = '# LUMEN OBSERVATORY // SESSION Δ-LEDGER\n- **Active Persona:** ' + state.persona.toUpperCase() + '\n- **3-Rune Gate Seal:** ' + gateEval.sig + '\n- **Sigillum SHA-256:** ' + sha + '\n- **CUC Composite (C):** ' + cVal + '\n- **Timestamp:** ' + new Date().toISOString() + '\n\n---\n\n';
   const blob = new Blob([header + body], { type: 'text/markdown;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -777,7 +814,7 @@ window.exportSessionLog = function() {
   a.download = 'Lumen_Delta_Ledger_' + state.persona + '_' + new Date().toISOString().slice(0, 10) + '.md';
   a.click();
   URL.revokeObjectURL(url);
-  logLedger('Exported Δ-chain session ledger (.md).');
+  logLedger(`Exported Δ-chain session ledger (.md) [${gateEval.sig} | SHA256:${sha.slice(0, 10)}].`);
 };
 window.loadSampleOpsAudit = async function() {
   if (state.porchMode) window.togglePorchMode();
@@ -905,7 +942,6 @@ async function queryModel(systemPrompt, messages) {
   if (!res.ok) throw new Error(providerDiag + 'Open-Core HTTP ' + res.status);
   return { reply: (await res.text()).trim(), engine: 'OPEN-CORE' };
 }
-
 function saveBookState() {
   localStorage.setItem('LUMEN_BOOK_STATE', JSON.stringify(state.book));
   const words = (state.book.fullText.match(/\S+/g) || []).length;
@@ -913,6 +949,7 @@ function saveBookState() {
   const stats = document.getElementById('book-stats');
   if (stats) stats.textContent = words.toLocaleString() + ' words (~' + (words ? pages : 0) + ' pages) | Sec ' + state.book.nextIndex + '/' + state.book.sections.length;
 }
+
 window.generateBookBlueprint = async function() {
   const input = document.getElementById('prompt-input');
   const lastUserMsg = [...state.chatHistory].reverse().find(m => m.role === 'user')?.content || '';
@@ -988,7 +1025,6 @@ window.resetManuscript = function() {
   saveBookState();
   logLedger('Manuscript buffer cleared.');
 };
-
 window.runAgentStack = async function(stackType) {
   if (state.porchMode) window.togglePorchMode();
   const input = document.getElementById('prompt-input');
@@ -1052,6 +1088,7 @@ window.runAgentStack = async function(stackType) {
   window.setForm('character');
   logLedger('Multi-Workstation Stack complete.');
 };
+
 window.runArchetypePipeline = async function() {
   if (state.porchMode) window.togglePorchMode();
   if (state.persona === 'scholar') { window.generateBookBlueprint(); return; }
@@ -1093,11 +1130,11 @@ window.runArchetypePipeline = async function() {
       return;
     }
   }
-  logLedger('Multi-pass pipeline complete. Ready for CAS Field Card, Plant to Almanac, or Push to Repo.');
-  appendChat('lumen', 'Pipeline complete. Click "CAS Field Card" for a 5-line digest, "Plant to Almanac" to auto-catalog (with SHA-256 & D(t) gate), type `queue <topic>` to dispatch an autonomous Hoshi Sleep Sweep, or type `push repo` to commit directly to GitHub.', state.persona.toUpperCase() + ' // COMPLETE');
+  const gateEval = evaluateRuneSignature(fullReport);
+  logLedger(`Multi-pass pipeline complete [${gateEval.sig}]. Ready for CAS Field Card, Plant to Almanac, or Push to Repo.`);
+  appendChat('lumen', `Pipeline complete [${gateEval.sig}]. Click "CAS Field Card" for a 5-line digest, "Plant to Almanac" to auto-catalog (with SHA-256 & D(t) gate), type \`queue <topic>\` to dispatch an autonomous Hoshi Sleep Sweep, or type \`push repo\` to commit directly to GitHub.`, state.persona.toUpperCase() + ' // COMPLETE');
   window.setForm('character');
 };
-
 window.continueThought = async function() {
   if (!state.chatHistory.length) { appendChat('lumen', 'No prior thought in working memory to continue yet.', 'LUMEN // NOTICE'); return; }
   if (!state.porchMode) window.setForm('lantern');
@@ -1128,6 +1165,7 @@ window.continueThought = async function() {
     if (!state.porchMode) window.setForm('character');
   }
 };
+
 window.sendMessage = async function() {
   const input = document.getElementById('prompt-input');
   const text = input.value.trim();
@@ -1155,11 +1193,12 @@ window.sendMessage = async function() {
       const code = frId.toUpperCase().trim();
       const cleanBed = bed.toUpperCase().trim();
       const sha = await computeSha256(name + invariant);
+      const gateEval = evaluateRuneSignature(name + ' ' + invariant);
       const record = {
         framework_id: code, name: name.trim(), bed: cleanBed, status: 'seed',
         almanac_shelfmark: `ALMANAC::${cleanBed}::${code}`,
         one_line_invariant: invariant.trim(), return_phrase: `Return to ${name.trim()}.`,
-        gate: classifyEpistemicTier(name + ' ' + invariant), sha256: sha
+        gate: classifyEpistemicTier(name + ' ' + invariant), rune_sig: gateEval.sig, sha256: sha
       };
       state.almanac = [...state.almanac.filter(s => s.framework_id !== code), record];
       localStorage.setItem('LUMEN_ALMANAC_SEEDS', JSON.stringify(state.almanac));
@@ -1210,7 +1249,8 @@ window.sendMessage = async function() {
     if (!state.porchMode) {
       state.vitals.H = Math.min(1.0, +(state.vitals.H + 0.01).toFixed(2));
       updateVitalsUI(reply);
-      logLedger('Delta emitted via ' + engine + ' in ' + state.persona.toUpperCase() + ' mode.');
+      const gateEval = evaluateRuneSignature(reply);
+      logLedger(`Delta emitted via ${engine} in ${state.persona.toUpperCase()} mode [${gateEval.sig}].`);
     }
     const label = state.porchMode ? (state.driftMode ? 'LUMEN // PORCH + DRIFT' : 'LUMEN // PORCH') : 'LUMEN // ' + state.persona.toUpperCase();
     appendChat('lumen', reply, label);
@@ -1220,7 +1260,6 @@ window.sendMessage = async function() {
     if (!state.porchMode) window.setForm('character');
   }
 };
-
 function renderBrailleBar(ratio, width = 5) {
   const filled = Math.max(0, Math.min(width, Math.round(ratio * width)));
   return '⣿'.repeat(filled) + '⣀'.repeat(width - filled);
@@ -1231,11 +1270,11 @@ function buildBrailleFieldCard(evalText) {
   const C = O * E * H * X;
   const darkness = evaluateDarknessDiagnostic(evalText);
   const qCuc = (C * Math.exp(-darkness)) / (1 + lambda);
+  const gateEval = evaluateRuneSignature(evalText);
 
-  let sigGlyph = '⠁ IDLE';
-  if (state.porchMode) sigGlyph = state.driftMode ? '⠃ PORCH DRIFT [H]' : '⠃ PORCH SANCTUARY';
-  else if (state.attachedContext) sigGlyph = '⠇ TIER-A LOCKED';
-  else if (state.docIndex.length) sigGlyph = `⠃ ${state.docIndex.length} DOCS INDEXED`;
+  let sigGlyph = `⠁ ${gateEval.sig}`;
+  if (state.porchMode) sigGlyph = state.driftMode ? `⠃ ${gateEval.sig} DRIFT` : `⠃ ${gateEval.sig} PORCH`;
+  else if (state.attachedContext) sigGlyph = `⠇ ${gateEval.sig} TIER-A`;
 
   return [
     '┌──────────────────────────────┐',
@@ -1271,6 +1310,9 @@ function updateVitalsUI(evalText) {
   }
   const brailleEl = document.getElementById('braille-field');
   if (brailleEl) brailleEl.textContent = buildBrailleFieldCard(evalText);
+  if (window.LumenRuneKernel && typeof window.LumenRuneKernel.syncVitalsToRunes === 'function') {
+    window.LumenRuneKernel.syncVitalsToRunes();
+  }
   updateBadge();
 }
 
