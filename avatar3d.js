@@ -47,7 +47,6 @@ function syncStageSize() {
   renderer.setSize(w, h);
 }
 window.addEventListener('resize', syncStageSize);
-
 const matHoloWire = new THREE.MeshBasicMaterial({ color: 0x34d399, wireframe: true, transparent: true, opacity: 0.75 });
 const matHoloCore = new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x34d399, emissiveIntensity: 1.8, roughness: 0.2 });
 
@@ -56,12 +55,39 @@ const PALETTES = {
   apothecary: 0x10b981, advocate: 0xc084fc, architect: 0xfb7185, strategist: 0x2dd4bf,
   pedagogue: 0x60a5fa, scholar: 0xfbbf24
 };
+
 const baseGroup = new THREE.Group();
 const ring1 = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.30, 64), new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide, transparent: true, opacity: 0.35 }));
 ring1.rotation.x = -Math.PI / 2; ring1.position.y = -1.15;
 const ring2 = new THREE.Mesh(new THREE.RingGeometry(0.85, 0.88, 48), new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide, transparent: true, opacity: 0.5 }));
 ring2.rotation.x = -Math.PI / 2; ring2.position.y = -1.15;
-baseGroup.add(ring1, ring2);
+
+// 32-Rune CUC Kernel Outer Telemetry Ring (4 Ættir x 8 Nodes = 32 Runes)
+const runeRingGroup = new THREE.Group();
+runeRingGroup.position.y = -1.14;
+const ringRune = new THREE.Mesh(
+  new THREE.RingGeometry(1.48, 1.51, 32),
+  new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide, transparent: true, opacity: 0.42 })
+);
+ringRune.rotation.x = -Math.PI / 2;
+runeRingGroup.add(ringRune);
+
+const runeNodeGeo = new THREE.OctahedronGeometry(0.026, 0);
+for (let rIdx = 0; rIdx < 32; rIdx++) {
+  const angle = (rIdx / 32) * Math.PI * 2;
+  const isFourthAett = rIdx >= 24;
+  const nodeMat = new THREE.MeshBasicMaterial({
+    color: isFourthAett ? 0xc084fc : 0x34d399,
+    transparent: true,
+    opacity: isFourthAett ? 0.9 : 0.65
+  });
+  const node = new THREE.Mesh(runeNodeGeo, nodeMat);
+  node.position.set(Math.cos(angle) * 1.495, 0.01, Math.sin(angle) * 1.495);
+  node.userData.isFourthAett = isFourthAett;
+  runeRingGroup.add(node);
+}
+
+baseGroup.add(ring1, ring2, runeRingGroup);
 scene.add(baseGroup);
 
 const holoGroup = new THREE.Group();
@@ -75,7 +101,6 @@ cloakCone.position.y = -0.05;
 const heartCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 1), matHoloCore);
 heartCore.position.y = 0.35;
 charMesh.add(headSphere, cloakCone, heartCore);
-
 const personaRigs = {};
 function makeRig(name) { const g = new THREE.Group(); g.visible = false; charMesh.add(g); personaRigs[name] = g; return g; }
 
@@ -205,22 +230,32 @@ const starMat = new THREE.PointsMaterial({
 });
 const starField = new THREE.Points(starGeo, starMat);
 scene.add(starField);
-
 let t = 0;
 function animate() {
   requestAnimationFrame(animate);
   t += 0.016;
   if (!isDragging) camYaw += 0.0022;
 
-  const st = window.LUMEN_STATE || { persona: 'base', form: 'character', layout: 'docked', porchMode: false };
-  const hex = PALETTES[st.persona] || 0x34d399;
+  const st = window.LUMEN_STATE || { persona: 'base', form: 'character', layout: 'docked', porchMode: false, driftMode: false };
+  const sigText = document.getElementById('header-rune-sig')?.textContent || '';
+  const isHalt = sigText.includes('ᛰ') || sigText.includes('ᛉ');
+  const hex = isHalt ? 0xf87171 : (PALETTES[st.persona] || 0x34d399);
+
   matHoloWire.color.setHex(hex);
   matHoloCore.color.setHex(hex);
   matHoloCore.emissive.setHex(hex);
+  matHoloCore.emissiveIntensity = isHalt ? (1.6 + Math.sin(t * 10) * 0.6) : 1.8;
   rimLight.color.setHex(hex);
   ring1.material.color.setHex(hex);
   ring2.material.color.setHex(hex);
-  starMat.color.setHex(st.porchMode ? 0xfbbf24 : hex);
+  ringRune.material.color.setHex(hex);
+  runeRingGroup.rotation.y = isHalt ? (-t * 0.75) : (t * 0.18);
+  runeRingGroup.children.forEach(child => {
+    if (child.isMesh && child !== ringRune) {
+      child.material.color.setHex(isHalt ? 0xf87171 : (child.userData.isFourthAett ? 0xc084fc : hex));
+    }
+  });
+  starMat.color.setHex(isHalt ? 0xf87171 : (st.driftMode ? 0xf472b6 : (st.porchMode ? 0xfbbf24 : hex)));
 
   const isRoam = (st.layout === 'roam');
   const roamX = isRoam ? Math.cos(t * 0.45) * 1.15 : 0;
