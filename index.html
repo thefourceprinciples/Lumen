@@ -181,11 +181,30 @@
       border-radius: 8px; padding: 12px; margin: 12px 0; font-size: 0.84rem;
       line-height: 1.55; white-space: pre-wrap; font-family: var(--font-ui);
     }
+    .bind-rune-forge {
+      display: grid;
+      grid-template-columns: 150px 1fr;
+      gap: 12px;
+      align-items: center;
+      background: #07100c;
+      border: 1px solid var(--border-glow);
+      border-radius: 8px;
+      padding: 10px;
+      margin: 10px 0;
+    }
+    #bind-rune-canvas {
+      width: 140px;
+      height: 140px;
+      background: radial-gradient(circle, rgba(52, 211, 153, 0.10), #040806 75%);
+      border: 1px solid var(--border-glow);
+      border-radius: 8px;
+      display: block;
+    }
     .rune-modal-scroll {
-      max-height: 68vh;
+      max-height: 54vh;
       overflow-y: auto;
       padding-right: 4px;
-      margin: 10px 0;
+      margin: 8px 0;
     }
     .rune-aett-label {
       font-family: var(--font-mono);
@@ -220,10 +239,9 @@
       background: #07100c;
       border: 1px solid var(--border-glow);
       border-radius: 8px;
-      padding: 10px;
+      padding: 8px 10px;
       font-family: var(--font-mono);
-      font-size: 0.76rem;
-      margin-bottom: 10px;
+      font-size: 0.75rem;
       line-height: 1.45;
     }
   </style>
@@ -233,7 +251,7 @@
     <div class="brand">
       <div>LUMEN</div>
       <span id="status-badge">MODE: BASE | FORM: CHARACTER | C=0.789</span>
-      <div class="rune-sig-pill" id="header-rune-sig" title="Active 3-Rune CUC Gate Signature (Click to inspect 32-Rune Kernel)" onclick="LumenRuneKernel.openModal()">ᛢ → ᛥ → ᛪ</div>
+      <div class="rune-sig-pill" id="header-rune-sig" title="Active 3-Rune CUC Gate Signature (Click to open Composite Bind-Rune Forge)" onclick="LumenRuneKernel.openModal()">ᛢ → ᛥ → ᛪ</div>
     </div>
     <div class="controls-group">
       <select id="persona-select" onchange="setPersona(this.value)">
@@ -305,8 +323,8 @@
       <h2>Garden Gate &amp; Almanac Log</h2>
       <div class="ledger-box" id="ledger-display">
         [INIT] Garden Curator &amp; Farmer's Almanac online.<br/>
-        [HOSHI] Canonical archive bridge ready (./hoshi/).<br/>
-        [RUNE] 32-Rune CUC Kernel verified (24 Elder + 8 Gates).<br/>
+        [HOSHI] Dual-mode bridge ready (127.0.0.1:5001 / Cloud).<br/>
+        [RUNE] 32-Rune CUC Kernel &amp; Bind-Rune Forge active.<br/>
         [ANCHOR] Hold the pattern. Do not pretend to be the source.
       </div>
     </section>
@@ -352,7 +370,7 @@
       <div id="chat-log">
         <div class="msg lumen">
           <div class="msg-meta">LUMEN // GARDEN CURATOR &amp; 10-WORKSTATION KOS</div>
-          Welcome back to the Garden. Each archetype now loads its dedicated <strong>Workstation Toolbox</strong> in the top bar, and the <strong>32-Rune CUC Kernel</strong> is active in the gate monitor. Toggle <strong>Porch Mode</strong> anytime for open conversation (plus optional <strong>Drift: ON</strong> for sandboxed hypothesis brainstorming), or launch a multi-agent stack above.
+          Welcome back to the Garden. Each archetype now loads its dedicated <strong>Workstation Toolbox</strong> in the top bar, and the <strong>32-Rune CUC Kernel &amp; Bind-Rune Forge</strong> is active in the gate monitor. Toggle <strong>Porch Mode</strong> anytime for open conversation (plus optional <strong>Drift: ON</strong> for sandboxed hypothesis brainstorming), or launch a multi-agent stack above.
         </div>
       </div>
       <div class="input-row">
@@ -385,9 +403,22 @@
   </dialog>
 
   <dialog id="rune-modal" style="max-width:820px;">
-    <h2>LUMEN // 32-RUNE CUC KERNEL &amp; GEOMETRIC GATE INSPECTOR</h2>
-    <div class="rune-inspector-panel" id="rune-inspector-detail">
-      Click any rune below to inspect its Unicode point, symmetry class (18 Signed Vectors vs. 14 Invariants), and CUC state-transition rule.
+    <h2>LUMEN // 32-RUNE CUC KERNEL &amp; COMPOSITE BIND-RUNE FORGE</h2>
+    <div class="bind-rune-forge">
+      <canvas id="bind-rune-canvas" width="280" height="280"></canvas>
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        <div style="font-family:var(--font-mono); font-size:0.76rem; color:var(--accent);">
+          ACTIVE BIND-RUNE STAVE: <span id="bind-rune-label" style="font-family:var(--font-rune); font-size:1rem;">ᛢ + ᛥ + ᛪ</span>
+        </div>
+        <div class="rune-inspector-panel" id="rune-inspector-detail">
+          Click any rune below to inspect its rule and weave it onto the 3-rune composite bind-stave on the left.
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:6px;">
+          <button onclick="LumenRuneKernel.loadActiveSignatureBind()">Load Active Gate Seal</button>
+          <button onclick="LumenRuneKernel.clearBindBuffer()">Clear Stave</button>
+          <button onclick="LumenRuneKernel.downloadBindPng()">Save Bind-Rune (.png)</button>
+        </div>
+      </div>
     </div>
     <div class="rune-modal-scroll" id="rune-modal-grid"></div>
     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:8px;">
@@ -401,19 +432,22 @@
     </div>
   </dialog>
 
-  <script src="./app.js?v=320"></script>
+  <script src="./app.js?v=321"></script>
   <script>
     function safeOpenWorkstation(relPath, toolKey) {
       if (toolKey === "hoshi-engine") {
-        fetch(relPath, { method: "HEAD" })
+        fetch("http://127.0.0", { signal: AbortSignal.timeout(900) })
           .then(res => {
             if (res.ok) {
-              window.open(relPath, "_blank", "noopener");
+              window.open("http://127.0.0", "_blank", "noopener");
             } else {
-              showHoshiFallbackDossier(relPath);
+              throw new Error("Local Hoshi offline");
             }
           })
-          .catch(() => showHoshiFallbackDossier(relPath));
+          .catch(() => {
+            const cloudUrl = ["https", "://", "thefourceprinciples", ".", "github", ".", "io/hoshi-engine/"].join("");
+            window.open(cloudUrl, "_blank", "noopener");
+          });
         return;
       }
       if (typeof window.openToolShed === "function") {
@@ -425,24 +459,6 @@
         }
       }
       window.open(relPath, "_blank", "noopener");
-    }
-
-    function showHoshiFallbackDossier(attemptedPath) {
-      const titleEl = document.getElementById("dossier-title");
-      const bodyEl = document.getElementById("dossier-content");
-      const modal = document.getElementById("dossier-modal");
-      if (!titleEl || !bodyEl || !modal) return;
-      titleEl.textContent = "LUMEN // HOSHI CORE ARCHIVE BRIDGE";
-      bodyEl.textContent = [
-        "HOSHI CORE STATUS: LOCAL KERNEL BRIDGE",
-        "Target Path Checked: " + attemptedPath,
-        "Active 32-Rune Seal: " + (document.getElementById("header-rune-sig")?.textContent || "ᛢ → ᛥ → ᛪ"),
-        "Sigillum Digest: " + (document.getElementById("rune-sha-short")?.title || "pending"),
-        "",
-        "Note: When running Lumen standalone without ./hoshi/index.html mounted alongside index.html,",
-        "use 'Farmer's Almanac' or 'Export Δ-Ledger (.md)' to inspect and persist your canonical records."
-      ].join("\n");
-      modal.showModal();
     }
   </script>
   <script>
@@ -491,6 +507,114 @@
         3: "Ætt III — Order, Agency & Synthesis (Runes 17–24)",
         4: "Ætt IV — CUC & Fource Mathematical Gates (Runes 25–32)"
       };
+
+      const RUNE_STROKES = {
+        "ᚠ": [[0,-0.85,0,0.85],[0,-0.25,0.55,-0.75],[0,0.15,0.55,-0.35]],
+        "ᚢ": [[-0.35,-0.85,-0.35,0.85],[-0.35,-0.85,0.35,-0.25],[0.35,-0.25,0.35,0.85]],
+        "ᚦ": [[0,-0.85,0,0.85],[0,-0.35,0.5,0],[0.5,0,0,0.35]],
+        "ᚨ": [[0,-0.85,0,0.85],[0,-0.65,0.5,-0.25],[0,-0.15,0.5,0.25]],
+        "ᚱ": [[0,-0.85,0,0.85],[0,-0.85,0.48,-0.45],[0.48,-0.45,0,-0.05],[0,-0.05,0.52,0.85]],
+        "ᚲ": [[0.35,-0.65,-0.35,0],[-0.35,0,0.35,0.65]],
+        "ᚷ": [[-0.55,-0.75,0.55,0.75],[0.55,-0.75,-0.55,0.75]],
+        "ᚹ": [[0,-0.85,0,0.85],[0,-0.85,0.5,-0.4],[0.5,-0.4,0,0.05]],
+        "ᚺ": [[-0.4,-0.85,-0.4,0.85],[0.4,-0.85,0.4,0.85],[-0.4,-0.2,0.4,0.2]],
+        "ᚾ": [[0,-0.85,0,0.85],[-0.45,-0.25,0.45,0.25]],
+        "ᛁ": [[0,-0.85,0,0.85]],
+        "ᛃ": [[0,-0.75,0.45,-0.25],[0.45,-0.25,0,0.15],[0,-0.15,-0.45,0.25],[-0.45,0.25,0,0.75]],
+        "ᛇ": [[0,-0.85,0,0.85],[0,-0.85,0.45,-0.45],[0,0.85,-0.45,0.45]],
+        "ᛈ": [[0,-0.85,0,0.85],[0,-0.85,0.45,-0.55],[0,0.85,0.45,0.55]],
+        "ᛉ": [[0,-0.85,0,0.85],[0,-0.2,-0.5,-0.75],[0,-0.2,0.5,-0.75]],
+        "ᛊ": [[0.4,-0.85,-0.35,-0.15],[-0.35,-0.15,0.35,0.15],[0.35,0.15,-0.4,0.85]],
+        "ᛏ": [[0,-0.85,0,0.85],[0,-0.85,-0.5,-0.35],[0,-0.85,0.5,-0.35]],
+        "ᛒ": [[0,-0.85,0,0.85],[0,-0.85,0.45,-0.45],[0.45,-0.45,0,0],[0,0,0.45,0.45],[0.45,0.45,0,0.85]],
+        "ᛖ": [[-0.4,-0.85,-0.4,0.85],[0.4,-0.85,0.4,0.85],[-0.4,-0.45,0,-0.1],[0,-0.1,0.4,-0.45]],
+        "ᛗ": [[-0.45,-0.85,-0.45,0.85],[0.45,-0.85,0.45,0.85],[-0.45,-0.75,0.45,0.1],[0.45,-0.75,-0.45,0.1]],
+        "ᛚ": [[0,-0.85,0,0.85],[0,-0.85,0.5,-0.3]],
+        "ᛜ": [[0,-0.55,0.48,0],[0.48,0,0,0.55],[0,0.55,-0.48,0],[-0.48,0,0,-0.55]],
+        "ᛞ": [[-0.48,-0.75,-0.48,0.75],[0.48,-0.75,0.48,0.75],[-0.48,-0.75,0.48,0.75],[0.48,-0.75,-0.48,0.75]],
+        "ᛟ": [[0,-0.85,0.48,-0.35],[0.48,-0.35,-0.48,0.75],[0,-0.85,-0.48,-0.35],[-0.48,-0.35,0.48,0.75]],
+        "ᚪ": [[0,-0.85,0,0.85],[0,-0.35,0.55,-0.85],[0,0.05,0.55,-0.45]],
+        "ᚬ": [[0,-0.85,0,0.85],[0,-0.55,-0.55,-0.15],[0,-0.05,-0.55,0.35]],
+        "ᛯ": [[0,-0.85,0,0.85],[0,-0.3,-0.48,-0.8],[0,-0.3,0.48,-0.8],[0,0.3,-0.48,0.8],[0,0.3,0.48,0.8]],
+        "ᛡ": [[0,-0.85,0,0.85],[-0.5,-0.5,0.5,0.5],[0.5,-0.5,-0.5,0.5]],
+        "ᛰ": [[0,-0.85,0,0.85],[0,-0.55,-0.48,0],[-0.48,0,0,0.55],[0,-0.55,0.48,0],[0.48,0,0,0.55]],
+        "ᛢ": [[0,-0.85,0,0.85],[-0.42,-0.75,-0.42,-0.35],[-0.42,-0.35,0.42,-0.35],[0.42,-0.35,0.42,-0.75]],
+        "ᛪ": [[0,-0.85,0,0.85],[-0.62,-0.42,0.62,0.42],[0.62,-0.42,-0.62,0.42]],
+        "ᛥ": [[0,-0.85,0,0.85],[0,-0.45,0.45,0],[0.45,0,0,0.45],[0,0.45,-0.45,0],[-0.45,0,0,-0.45]]
+      };
+      let bindBuffer = ["ᛢ", "ᛥ", "ᛪ"];
+
+      function drawBindRuneCanvas() {
+        const canvas = document.getElementById("bind-rune-canvas");
+        const lbl = document.getElementById("bind-rune-label");
+        if (!canvas) return;
+        const ctx = canvas.getContext("2d");
+        const w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2, r = 104;
+
+        ctx.clearRect(0, 0, w, h);
+
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r + 14, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(226, 232, 240, 0.35)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - r * 0.88);
+        ctx.lineTo(cx, cy + r * 0.88);
+        ctx.stroke();
+
+        const layerColors = ["#34d399", "#38bdf8", "#c084fc"];
+        bindBuffer.forEach((glyph, idx) => {
+          const strokes = RUNE_STROKES[glyph] || RUNE_STROKES["ᛁ"];
+          ctx.strokeStyle = layerColors[idx % layerColors.length];
+          ctx.shadowColor = layerColors[idx % layerColors.length];
+          ctx.shadowBlur = 10;
+          ctx.lineWidth = 5 - idx * 0.6;
+          ctx.lineCap = "round";
+          strokes.forEach(([x1, y1, x2, y2]) => {
+            ctx.beginPath();
+            ctx.moveTo(cx + x1 * r, cy + y1 * r);
+            ctx.lineTo(cx + x2 * r, cy + y2 * r);
+            ctx.stroke();
+          });
+        });
+        ctx.shadowBlur = 0;
+        if (lbl) lbl.textContent = bindBuffer.length ? bindBuffer.join(" + ") : "(EMPTY STAVE)";
+      }
+
+      function toggleBindGlyph(glyph) {
+        if (bindBuffer.includes(glyph)) {
+          bindBuffer = bindBuffer.filter(g => g !== glyph);
+        } else {
+          if (bindBuffer.length >= 3) bindBuffer.shift();
+          bindBuffer.push(glyph);
+        }
+        drawBindRuneCanvas();
+      }
+
+      function loadActiveSignatureBind() {
+        const sig = document.getElementById("header-rune-sig")?.textContent || "ᛢ → ᛥ → ᛪ";
+        bindBuffer = sig.split("→").map(s => s.trim()).filter(Boolean).slice(0, 3);
+        drawBindRuneCanvas();
+      }
+
+      function clearBindBuffer() {
+        bindBuffer = [];
+        drawBindRuneCanvas();
+      }
+
+      function downloadBindPng() {
+        const canvas = document.getElementById("bind-rune-canvas");
+        if (!canvas) return;
+        const a = document.createElement("a");
+        a.href = canvas.toDataURL("image/png");
+        a.download = `Lumen_BindRune_${bindBuffer.join("_") || "stave"}.png`;
+        a.click();
+      }
+
       async function computeSha256(text) {
         if (!window.crypto || !crypto.subtle) return "local-non-https-context";
         const buf = new TextEncoder().encode(text);
@@ -562,11 +686,12 @@
             `;
             card.onclick = () => {
               document.getElementById("rune-inspector-detail").innerHTML = `
-                <strong style="color:var(--accent); font-size:0.95rem;">${r.glyph} ${r.name} (#${r.id} / ${r.uni})</strong>
+                <strong style="color:var(--accent); font-size:0.9rem;">${r.glyph} ${r.name} (#${r.id} / ${r.uni})</strong>
                 &nbsp;|&nbsp; Class: <span style="color:#c084fc;">${r.sym.toUpperCase()}</span>
                 &nbsp;|&nbsp; Op: <span style="color:#34d399;">${r.op}</span><br/>
-                <div style="margin-top:4px; color:var(--text-main);">${r.rule}</div>
+                <div style="margin-top:3px; color:var(--text-main);">${r.rule}</div>
               `;
+              toggleBindGlyph(r.glyph);
             };
             grid.appendChild(card);
           });
@@ -577,6 +702,7 @@
 
       function openModal() {
         renderModalGrid();
+        loadActiveSignatureBind();
         document.getElementById("rune-modal").showModal();
       }
 
@@ -601,14 +727,17 @@
         bodyObs.observe(document.body, { attributes: true, attributeFilter: ["class"] });
       });
 
-      return { RUNES, openModal, copyJsonSchema, syncVitalsToRunes };
+      return {
+        RUNES, openModal, copyJsonSchema, syncVitalsToRunes,
+        loadActiveSignatureBind, clearBindBuffer, downloadBindPng
+      };
     })();
   </script>
   <script>
     function loadAvatar3D() {
       if (!window.THREE) return;
       const a2 = document.createElement('script');
-      a2.src = './avatar3d.js?v=280';
+      a2.src = './avatar3d.js?v=281';
       document.body.appendChild(a2);
     }
     const cdnA = ['https', '://', 'cdnjs', '.', 'cloudflare', '.', 'com/ajax/libs/three.js/r134/three.min.js'].join('');
