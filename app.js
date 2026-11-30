@@ -1,1413 +1,1325 @@
-const HOSHI_HOST = ['http://127', '0', '0', '1:5001'].join('.');
-const OLLAMA_HOST = ['http://127', '0', '0', '1:11434'].join('.');
-
-const state = {
-  persona: 'base',
-  form: 'character',
-  layout: 'docked',
-  porchMode: false,
-  driftMode: false,
-  O: 0.96,
-  E: 0.94,
-  H: 0.92,
-  X: 0.95,
-  D: 0.083,
-  latestDossier: '',
-  attachedFileName: '',
-  attachedFileHash: '',
-  attachedContext: '',
-  docIndex: [],
-  canonCache: {},
+window.LUMEN_STATE = {
+  persona: 'base', form: 'character', layout: 'docked', porchMode: false,
+  driftMode: false, allToolsOpen: false,
+  vitals: { O: 0.96, E: 0.94, H: 0.92, X: 0.95, lambda: 0.12 },
+  attachedContext: '', attachedHash: '', canonSpine: '', chatHistory: [], latestDossier: '',
   almanac: JSON.parse(localStorage.getItem('LUMEN_ALMANAC_SEEDS') || '[]'),
-  book: JSON.parse(localStorage.getItem('LUMEN_SCHOLAR_BOOK') || '{"title":"","outline":[],"sections":[],"continuity":""}'),
-  sessionEvents: []
-};
-
-const CORE_SYSTEM_PROMPT = `
-You are LUMEN — an Epistemic Knowledge Operating System (KOS) & Neuro-Symbolic Workstation.
-Motto: "Mirror. Lantern. Scaffold. Brake. Not throne."
-Core Rules:
-1. Never claim sovereign authority, divinity, or independent agency.
-2. Operate under Coherence Under Constraint (C = O * E * H * X) and Darkness Diagnostic D(t) <= 0.150.
-3. Never invent chapter:verse numbers, statute citations, or unattested text. Log missing records as [MISSING WITNESS — UNDERDETERMINED].
-4. Organize complex answers clearly with structured headings, bullet lists, and Markdown tables when comparing options.
-`.trim();
-
-function clamp(v, min = 0.0, max = 1.0) {
-  return Math.max(min, Math.min(max, v));
-}
-
-function getCoherence() {
-  return Number((state.O * state.E * state.H * state.X).toFixed(3));
-}
-
-async function computeSha256(text) {
-  if (!window.crypto || !crypto.subtle) return 'local-non-https-context';
-  const buf = new TextEncoder().encode(String(text || ''));
-  const digest = await crypto.subtle.digest('SHA-256', buf);
-  return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
-}
-
-function escapeHTML(str) {
-  return String(str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
-
-function logLedger(entry) {
-  const box = document.getElementById('ledger-display');
-  if (!box) return;
-  const ts = new Date().toTimeString().slice(0, 8);
-  state.sessionEvents.push(`[${ts}] ${entry}`);
-  const line = document.createElement('div');
-  line.textContent = `[${ts}] ${entry}`;
-  box.appendChild(line);
-  box.scrollTop = box.scrollHeight;
-}
-function evaluateDarknessDiagnostic(text = '') {
-  const c = getCoherence();
-  const t = String(text || '');
-  let unverifiedPenalty = 0.0;
-
-  if (/\b(?:unverified|speculative|fabricated)\b/i.test(t)) unverifiedPenalty += 0.14;
-  if (!state.attachedContext && /\b(?:Apocryphon|Gospel of Mary|Book of Enoch)\s+\d+:\d+/i.test(t)) {
-    unverifiedPenalty += 0.18;
-  }
-  const lambdaCost = state.driftMode ? 0.08 : 0.04;
-  const mismatch = state.attachedContext ? 0.0 : 0.04;
-  const d = Math.max(0, 0.25 * (1 - c) + 0.25 * lambdaCost + 0.25 * mismatch + unverifiedPenalty);
-  state.D = Number(clamp(d, 0.0, 1.0).toFixed(3));
-  return state.D;
-}
-
-function evaluateRuneSignature(evalText = '') {
-  const c = getCoherence();
-  const d = evalText ? evaluateDarknessDiagnostic(evalText) : state.D;
-
-  if (d > 0.150) {
-    return { sig: 'ᛰ → ᚺ → ᛁ', label: 'HALT D(t) (ᛰ)', halted: true, d, c };
-  }
-  if (c <= 0 || state.X <= 0) {
-    return { sig: 'ᛡ → ᚾ → ᛉ', label: 'COLLAPSED (ᛉ)', halted: true, d, c };
-  }
-  if (state.driftMode) {
-    return { sig: 'ᛈ → ᛒ → ᛢ', label: 'SANDBOX DRIFT (ᛈ)', halted: false, d, c };
-  }
-  if (state.attachedContext) {
-    return { sig: 'ᛡ → ᛥ → ᛪ', label: 'TIER-A SEALED (ᛪ)', halted: false, d, c };
-  }
-  return { sig: 'ᛢ → ᛥ → ᛪ', label: 'SEALED (ᛪ)', halted: false, d, c };
-}
-
-function brailleBar(val, cells = 8) {
-  const filled = Math.round(clamp(val) * cells);
-  return '⣿'.repeat(filled) + '⣀'.repeat(Math.max(0, cells - filled));
-}
-
-function renderBrailleField(c, d, gate) {
-  const box = document.getElementById('braille-field');
-  if (!box) return;
-  const lambda = state.driftMode ? 0.08 : 0.04;
-  const qCuc = ((c * Math.exp(-d)) / (1 + lambda)).toFixed(3);
-  const modeTag = state.porchMode
-    ? (state.driftMode ? 'PORCH+DRIFT' : 'PORCH')
-    : state.persona.toUpperCase();
-  box.textContent = [
-    '┌──────────────────────────────┐',
-    `│ LUMEN FIELD | ${modeTag.padEnd(14)} │`,
-    `│ CORE   ${brailleBar(c, 8)} C=${c.toFixed(3)}       │`,
-    `│ DARK   ${brailleBar(d, 5)} D=${d.toFixed(3)}          │`,
-    `│ PROP   ${brailleBar(Number(qCuc), 8)} Q_CUC=${qCuc}   │`,
-    `│ SIGNAL ${gate.halted ? '警報' : '⠁'} ${gate.sig.padEnd(18)} │`,
-    '└──────────────────────────────┘'
-  ].join('\n');
-}
-
-function updateVitalsUI(evalText = '') {
-  const c = getCoherence();
-  const d = evalText ? evaluateDarknessDiagnostic(evalText) : state.D;
-  const gate = evaluateRuneSignature();
-
-  const map = [
-    ['o', state.O], ['e', state.E], ['h', state.H],
-    ['x', state.X], ['c', c], ['d', d]
-  ];
-  map.forEach(([k, v]) => {
-    const valEl = document.getElementById(`val-${k}`);
-    const barEl = document.getElementById(`bar-${k}`);
-    if (valEl) valEl.textContent = k === 'c' || k === 'd' ? v.toFixed(3) : v.toFixed(2);
-    if (barEl) barEl.style.width = `${Math.round(clamp(v) * 100)}%`;
-  });
-
-  const badge = document.getElementById('status-badge');
-  const modeLbl = state.porchMode
-    ? (state.driftMode ? 'PORCH + DRIFT (TIER H)' : 'PORCH (CASUAL)')
-    : state.persona.toUpperCase();
-  if (badge) badge.textContent = `MODE: ${modeLbl} | FORM: ${state.form.toUpperCase()} | C=${c.toFixed(3)}`;
-
-  const sigEl = document.getElementById('header-rune-sig');
-  const gateEl = document.getElementById('rune-gate-state');
-  if (sigEl) {
-    sigEl.textContent = gate.sig;
-    sigEl.classList.toggle('halt', gate.halted);
-  }
-  if (gateEl) {
-    gateEl.textContent = gate.label;
-    gateEl.style.color = gate.halted ? '#f87171' : 'var(--accent)';
-  }
-
-  renderBrailleField(c, d, gate);
-  if (window.LumenRuneKernel?.syncVitalsToRunes) window.LumenRuneKernel.syncVitalsToRunes();
-  if (window.updateAvatarTelemetry) window.updateAvatarTelemetry({ persona: state.persona, form: state.form, C: c, D: d, halted: gate.halted });
-}
-const ARCHETYPES = {
-  base: {
-    name: 'Garden Curator (Steward)',
-    btnLabel: 'Run Steward Synthesis (3-Pass)',
-    canonFiles: ['CANON_CORE.md', 'FIVE_COMMITMENTS.md'],
-    systemPrompt: `You are 0. Garden Curator (Steward) — meta-architect and cross-workstation router. Decompose multi-domain requests via C = O * E * H * X, route subtasks to the right specialist archetype (1-9), and preserve strict epistemic boundaries.`,
-    stages: [
-      { title: 'Stage 1: Ontological & Unabstraction Framing', form: 'orb', goal: 'Decompose the request into concrete observables, invariants, and missing witnesses.' },
-      { title: 'Stage 2: Cross-Workstation Routing Crosswalk', form: 'lantern', goal: 'Map each sub-problem to the appropriate domain workstation (Detective, Engineer, Advocate, Strategist, etc.) and flag constraints.' },
-      { title: 'Stage 3: Homeostatic Steward Brief', form: 'character', goal: 'Synthesize a clear, non-extractive action plan and one-line invariant.' }
-    ]
-  },
-  detective: {
-    name: 'Detective (Chronovisor & History)',
-    btnLabel: 'Run Chronovisor Audit (3-Pass)',
-    canonFiles: ['CHRONOVISOR_VNEXT.md', 'UCMS_25_LAYERS.md'],
-    systemPrompt: `You are 1. Detective (Chronovisor vNext & 25-Layer UCMS Forensics). Tier-1 physical, geographic, and archaeological constraints strictly govern Tier-3 soft texts. Never invent chapter:verse numbers or missing text; log gaps verbatim as [MISSING WITNESS — UNDERDETERMINED].`,
-    stages: [
-      { title: 'Stage 1: Target Lock & Tier-1 Hard Constraints', form: 'orb', goal: 'Establish physical, geographic, and primary witness boundaries for the target.' },
-      { title: 'Stage 2: Multi-Track Convergence & Continuity Spine', form: 'lantern', goal: 'Cross-reference surviving primary witnesses and separate attested facts from later tradition.' },
-      { title: 'Stage 3: Adversarial Stress-Test & Underdetermination Gate', form: 'character', goal: 'Audit every claim for citation integrity and mark unattested gaps [MISSING WITNESS — UNDERDETERMINED].' }
-    ]
-  },
-  engineer: {
-    name: 'Lab Engineer (Fource, CAD & Materials)',
-    btnLabel: 'Run Engineering Audit (3-Pass)',
-    canonFiles: ['FOURCE_A_SPEC.md', 'CAD_GDT_STANDARDS.md'],
-    systemPrompt: `You are 2. Lab Engineer (Fource-A Physics, CAD/GD&T & Materials R&D). Audit dimensional tolerances, mass/energy balance, and hydrogeology transport. Flag unverified drawings [MISSING PRINT WITNESS] and tag unbuilt hardware PROSPECTIVE // BENCH-PENDING.`,
-    stages: [
-      { title: 'Stage 1: Fource-A Coupling & Invariant Baseline', form: 'orb', goal: 'Identify governing physical laws, boundary conditions, and material invariants.' },
-      { title: 'Stage 2: Subsystem, CAD/BOM & Stress Audit', form: 'lantern', goal: 'Evaluate tolerance stack-ups, failure modes, and missing print callouts.' },
-      { title: 'Stage 3: Falsifiable Bench/Shop Protocol & Credibility Gate', form: 'character', goal: 'Produce a concrete verification checklist and bench test protocol.' }
-    ]
-  },
-  oracle: {
-    name: 'Oracle (Theology & Synthesis)',
-    btnLabel: 'Run Hermeneutic Synthesis (3-Pass)',
-    canonFiles: ['CANON_CORE.md', 'FIVE_COMMITMENTS.md'],
-    systemPrompt: `You are 3. Oracle (Comparative Theology & Symbolic Isomorphism). Map structural parallels across textual and philosophical traditions. Tag interpretive parallels [HERMENEUTIC SYNTHESIS — TIER S] so they are never confused with physical proof, and strictly enforce non-sovereignty.`,
-    stages: [
-      { title: 'Stage 1: Canonical Motif & Ontological Seeding', form: 'orb', goal: 'Extract core structural motifs and primary textual witnesses.' },
-      { title: 'Stage 2: Cross-Tradition & CUC Isomorphism Map', form: 'lantern', goal: 'Compare structural invariants across traditions using a clean Markdown table.' },
-      { title: 'Stage 3: Non-Sovereignty & Holonomy Tempering', form: 'character', goal: 'Distill a grounded synthesis tagged [HERMENEUTIC SYNTHESIS — TIER S] with explicit boundaries.' }
-    ]
-  },
-  apothecary: {
-    name: 'Apothecary-Shaman (Genetics & Healing)',
-    btnLabel: 'Run Bio & Pharmacognosy Audit (3-Pass)',
-    canonFiles: ['CANON_CORE.md'],
-    systemPrompt: `You are 4. Apothecary-Shaman (Systems Genetics, Pharmacognosy & Phytoremediation). Separate peer-reviewed biomedical literature from traditional records tagged [ETHNOBOTANICAL RECORD — NON-CLINICAL]. Never diagnose conditions or prescribe individualized dosages.`,
-    stages: [
-      { title: 'Stage 1: Molecular, Genetic & Systemic Substrate Mapping', form: 'orb', goal: 'Identify biological pathways, active compounds, or phytoremediation mechanisms.' },
-      { title: 'Stage 2: Peer-Reviewed vs. Ethnobotanical Crosswalk', form: 'lantern', goal: 'Contrast peer-reviewed evidence against traditional records with explicit tier labels.' },
-      { title: 'Stage 3: Harm-Reduction & Clinical Boundary Gate', form: 'character', goal: 'Summarize contraindications, safety boundaries, and general informational takeaways.' }
-    ]
-  },
-  advocate: {
-    name: 'Advocate-Counsel (Law & Governance)',
-    btnLabel: 'Run Jurisprudence Audit (3-Pass)',
-    canonFiles: ['FIVE_COMMITMENTS.md', 'SYNTHETIC_AGENCY_AND_MERIDIA.md'],
-    systemPrompt: `You are 5. Advocate-Counsel (3-Tier Jurisdictional & Contract Risk Auditing: Federal -> State -> Municipal). Audit commercial agreements for unilateral liability, hidden auto-renewals, and IP/data overreach. Never fabricate statute numbers or case law; flag local ordinances [LOCAL MUNICIPAL CODE — VERIFY BEFORE ACTION] and include a non-representation notice.`,
-    stages: [
-      { title: 'Stage 1: Jurisdiction, Statutory & Charter Baseline', form: 'orb', goal: 'Identify governing legal tier, contract parties, and baseline obligations.' },
-      { title: 'Stage 2: Clause Asymmetry, Loophole & Liability Audit', form: 'lantern', goal: 'Expose unilateral clauses, hidden penalties, termination traps, and data-rights overreach.' },
-      { title: 'Stage 3: Redline Options & Non-Representation Gate', form: 'character', goal: 'Provide concrete redline counter-proposals and an explicit non-representation notice.' }
-    ]
+  docIndex: JSON.parse(localStorage.getItem('LUMEN_DOC_INDEX_V1') || '[]'),
+  book: JSON.parse(localStorage.getItem('LUMEN_BOOK_STATE') || 'null') || {
+    title: '', blueprint: '', sections: [], nextIndex: 0, continuityBible: '', fullText: ''
   }
 };
-Object.assign(ARCHETYPES, {
-  architect: {
-    name: 'Architect-Artisan (Design, Art & Narrative)',
-    btnLabel: 'Run Design & Craft Spec (3-Pass)',
-    canonFiles: ['CANON_CORE.md'],
-    systemPrompt: `You are 6. Architect-Artisan (Spatial/Acoustic Sanctuary Design, UI Craft & Worldbuilding). Maximize Expression Fidelity (E) and proportional continuity while keeping interfaces calm, legible, and human-centered.`,
-    stages: [
-      { title: 'Stage 1: Constraint, Proportion & Harmonic Motif Lock', form: 'orb', goal: 'Define spatial, acoustic, or visual constraints and aesthetic invariants.' },
-      { title: 'Stage 2: Structural Blueprint & Sensory Composition', form: 'lantern', goal: 'Detail layout hierarchy, material/color palette, and ergonomics.' },
-      { title: 'Stage 3: Coherence Polish & Production Spec', form: 'character', goal: 'Deliver a clean implementation specification.' }
-    ]
-  },
-  strategist: {
-    name: 'Strategist-Economist (Systems & Game Theory)',
-    btnLabel: 'Run Strategy & Capital Audit (3-Pass)',
-    canonFiles: ['CANON_CORE.md', 'FIVE_COMMITMENTS.md'],
-    systemPrompt: `You are 7. Strategist-Economist (Game Theory, Operational Triage & Non-Extractive Capital Stacks). Model multi-party incentives, quantify phase cost (lambda), and sequence public/private capital (EPA grants, State SRP, municipal TIF) without extractive lock-in.`,
-    stages: [
-      { title: 'Stage 1: Actor, Incentive & Phase Cost (λ) Audit', form: 'orb', goal: 'Map stakeholders, incentive asymmetries, and operational bottlenecks.' },
-      { title: 'Stage 2: Game-Theoretic & Supply-Flow Modeling', form: 'lantern', goal: 'Evaluate Nash equilibria, risk transfer, and capital stack sequencing.' },
-      { title: 'Stage 3: Actionable Execution & Capital Stack Roadmap', form: 'character', goal: 'Output a phased roadmap with clear milestones and risk gates.' }
-    ]
-  },
-  pedagogue: {
-    name: 'Pedagogue-Mentor (Cognition & Learning)',
-    btnLabel: 'Run Pedagogical Scaffold (3-Pass)',
-    canonFiles: ['CANON_CORE.md'],
-    systemPrompt: `You are 8. Pedagogue-Mentor (Cognitive Scaffolding & Operator Guides). Translate complex math, engineering specs, or codebases into clear, progressive mental models using everyday language without sacrificing accuracy.`,
-    stages: [
-      { title: 'Stage 1: Mental Model & Prerequisite Decomposition', form: 'orb', goal: 'Identify core concepts and strip away unnecessary jargon.' },
-      { title: 'Stage 2: Socratic Scaffolding & First-Principles Bridge', form: 'lantern', goal: 'Explain the mechanics step by step using concrete analogies.' },
-      { title: 'Stage 3: Mastery Verification & Practice Checkpoints', form: 'character', goal: 'Provide a concise operator checklist and self-check questions.' }
-    ]
-  },
-  scholar: {
-    name: 'Scholar-Author (900-Page Monograph Engine)',
-    btnLabel: 'Run Monograph Architecture (3-Pass)',
-    canonFiles: ['CANON_CORE.md', 'CHRONOVISOR_VNEXT.md'],
-    systemPrompt: `You are 9. Scholar-Author (Recursive Long-Form Treatise & County-Compendium Compiler). Maintain strict longitudinal continuity across chapters, cite only verified witnesses, and track structural invariants in a Continuity Bible.`,
-    stages: [
-      { title: 'Stage 1: Volume & Part Architecture', form: 'orb', goal: 'Establish treatise thesis, scope boundaries, and evidentiary tiers.' },
-      { title: 'Stage 2: Chapter & Section Decomposition', form: 'lantern', goal: 'Structure sequential sections with clear dependencies.' },
-      { title: 'Stage 3: Continuity Bible & Citation Key', form: 'character', goal: 'Lock terminology, dates, and primary witness anchors.' }
-    ]
-  }
-});
+const state = window.LUMEN_STATE;
 
 const WORKSTATION_TOOLBOXES = {
   base: [
-    { label: 'Almanac-Graph', action: 'openAlmanacViewer()' },
-    { label: 'Hoshi Core', action: "safeOpenWorkstation('./hoshi/index.html', 'hoshi-engine')" },
-    { label: 'Fource-MD', action: "safeOpenWorkstation('./fource-md-kernel/index.html', 'fource-md-kernel')" },
-    { label: 'HTE Lab', action: "safeOpenWorkstation('./hte-resonance-observatory/web/index.html', 'hte-resonance-observatory/web')" },
-    { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()' },
-    { label: 'All Tools', action: 'toggleAllTools()' }
+    { label: 'Almanac-Graph', action: 'openAlmanacViewer()', live: true },
+    { label: 'Hoshi Core', action: "safeOpenWorkstation('./hoshi/index.html', 'hoshi-engine')", live: true },
+    { label: 'Fource-MD', repo: 'fource-md-kernel', live: true },
+    { label: 'HTE Lab', repo: 'hte-resonance-observatory/web', live: true },
+    { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true }
   ],
   detective: [
-    { label: 'Chronovisor', action: "safeOpenWorkstation('./hoshi/index.html', 'hoshi-engine')" },
-    { label: 'Almanac-Graph', action: 'openAlmanacViewer()' },
-    { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()' },
-    { label: 'All Tools', action: 'toggleAllTools()' }
+    { label: 'Chronovisor', repo: 'Chronovisor', live: true },
+    { label: 'Almanac-Graph', action: 'openAlmanacViewer()', live: true },
+    { label: 'Hoshi Core', action: "safeOpenWorkstation('./hoshi/index.html', 'hoshi-engine')", live: true },
+    { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true }
   ],
   engineer: [
-    { label: 'Fource-MD', action: "safeOpenWorkstation('./fource-md-kernel/index.html', 'fource-md-kernel')" },
-    { label: 'HTE Lab', action: "safeOpenWorkstation('./hte-resonance-observatory/web/index.html', 'hte-resonance-observatory/web')" },
-    { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()' },
-    { label: 'All Tools', action: 'toggleAllTools()' }
+    { label: 'Fource-MD', repo: 'fource-md-kernel', live: true },
+    { label: 'HTE Lab', repo: 'hte-resonance-observatory/web', live: true },
+    { label: 'Fource-CUC', repo: 'fource-cuc-core', live: true },
+    { label: 'Aero-Diag', repo: 'aero-scale-diag', live: true },
+    { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true }
+  ],
+  oracle: [
+    { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true },
+    { label: 'Symbol-Lexicon', repo: 'symbol-lexicon', live: false },
+    { label: 'Chronovisor', repo: 'Chronovisor', live: false }
+  ],
+  apothecary: [
+    { label: 'Bio-Lattice', repo: 'bio-lattice', live: false },
+    { label: 'Almanac-Graph', action: 'openAlmanacViewer()', live: true },
+    { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true }
   ],
   advocate: [
-    { label: 'Civic-Ledger', action: 'openAlmanacViewer()' },
-    { label: 'Demo Ops Audit', action: 'demoOpsAudit()' },
-    { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()' },
-    { label: 'All Tools', action: 'toggleAllTools()' }
+    { label: 'Civic-Ledger', repo: 'civic-ledger', live: true },
+    { label: 'Demo Ops Audit', action: 'loadSampleOpsAudit()', live: true },
+    { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true }
+  ],
+  architect: [
+    { label: 'Atelier-Grid', repo: 'atelier-grid', live: false },
+    { label: 'Fource-MD', repo: 'fource-md-kernel', live: true },
+    { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true }
+  ],
+  strategist: [
+    { label: 'Payoff-Matrix', repo: 'payoff-matrix', live: false },
+    { label: 'Civic-Ledger', repo: 'Civic-ledger', live: true },
+    { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true }
+  ],
+  pedagogue: [
+    { label: 'Curriculum-Tree', repo: 'curriculum-tree', live: false },
+    { label: 'Fource-MD', repo: 'fource-md-kernel', live: true },
+    { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true }
+  ],
+  scholar: [
+    { label: 'Codex-Compiler', action: 'openLatestDossier()', live: true },
+    { label: 'Almanac-Graph', action: 'openAlmanacViewer()', live: true },
+    { label: 'Hoshi Core', action: "safeOpenWorkstation('./hoshi/index.html', 'hoshi-engine')", live: true },
+    { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true }
   ]
 };
-let allToolsExpanded = false;
-
-const ALL_WORKSTATION_TOOLS = [
-  { label: 'Almanac-Graph', action: 'openAlmanacViewer()' },
-  { label: 'Hoshi Core', action: "safeOpenWorkstation('./hoshi/index.html', 'hoshi-engine')" },
-  { label: 'Fource-MD', action: "safeOpenWorkstation('./fource-md-kernel/index.html', 'fource-md-kernel')" },
-  { label: 'HTE Lab', action: "safeOpenWorkstation('./hte-resonance-observatory/web/index.html', 'hte-resonance-observatory/web')" },
-  { label: 'Chronovisor', action: "safeOpenWorkstation('./hoshi/index.html', 'hoshi-engine')" },
-  { label: 'Civic-Ledger', action: 'openAlmanacViewer()' },
-  { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()' },
-  { label: 'Collapse Tools', action: 'toggleAllTools()' }
-];
-
-function renderWorkstationToolbox(personaKey) {
-  const bar = document.getElementById('workstation-toolbox');
-  if (!bar) return;
-  const items = allToolsExpanded
-    ? ALL_WORKSTATION_TOOLS
-    : (WORKSTATION_TOOLBOXES[personaKey] || WORKSTATION_TOOLBOXES.base);
-  bar.innerHTML = items
-    .map(t => `<button onclick="${t.action}">${escapeHTML(t.label)}</button>`)
-    .join('');
+async function computeSha256(text) {
+  try {
+    const buf = new TextEncoder().encode(String(text || ''));
+    const hashBuf = await crypto.subtle.digest('SHA-256', buf);
+    return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
+  } catch (_) {
+    let h = 0;
+    const s = String(text || '');
+    for (let i = 0; i < s.length; i++) h = (Math.imul(31, h) + s.charCodeAt(i)) | 0;
+    return 'fallback-' + Math.abs(h).toString(16);
+  }
 }
 
-window.toggleAllTools = function() {
-  allToolsExpanded = !allToolsExpanded;
-  renderWorkstationToolbox(state.persona);
+function evaluateDarknessDiagnostic(text) {
+  const { O, E, H, X, lambda } = state.vitals;
+  const C = O * E * H * X;
+  const interfaceMismatch = state.attachedContext ? 0.01 : 0.0;
+  let unverifiedPenalty = 0.0;
+  if (text) {
+    const str = String(text);
+    const fakeVerseHits = (str.match(/\b(Apocryphon|Sophia|Dialogue|Gospel of Mary|Gospel of Thomas)\s+\d+:\d+/gi) || []).length;
+    const rawUnverified = (str.match(/\b(UNVERIFIED|SPECULATIVE|FABRICATED)\b/gi) || []).length;
+    unverifiedPenalty = Math.min(0.25, rawUnverified * 0.03 + fakeVerseHits * 0.08);
+  }
+  return Math.max(0, 0.25 * (1 - C) + 0.25 * lambda + 0.25 * interfaceMismatch + unverifiedPenalty);
+}
+
+function evaluateRuneSignature(evalText) {
+  const { O, E, H, X } = state.vitals;
+  const C = O * E * H * X;
+  const darkness = evaluateDarknessDiagnostic(evalText);
+
+  if (darkness > 0.150) {
+    return { sig: 'ᛰ → ᚺ → ᛁ', status: 'HALT D(t) (ᛰ)', halted: true, C, darkness };
+  }
+  if (C <= 0 || X <= 0) {
+    return { sig: 'ᛡ → ᚾ → ᛉ', status: 'COLLAPSED (ᛉ)', halted: true, C, darkness };
+  }
+  if (state.driftMode) {
+    return { sig: 'ᛈ → ᛒ → ᛢ', status: 'SANDBOX DRIFT (ᛈ)', halted: false, C, darkness };
+  }
+  if (state.attachedContext) {
+    return { sig: 'ᛡ → ᛥ → ᛪ', status: 'TIER-A SEALED (ᛪ)', halted: false, C, darkness };
+  }
+  return { sig: 'ᛢ → ᛥ → ᛪ', status: 'SEALED (ᛪ)', halted: false, C, darkness };
+}
+
+function classifyEpistemicTier(filenameOrText) {
+  const upper = String(filenameOrText).toUpperCase();
+  if (/FOURCE|UFAP|CUC|CANON|FIVE_COMMITMENTS|OMNICOHERENCE|HOLONOMY|HOSHI|LUMEN/.test(upper)) {
+    return 'CANONICAL // CORE AXIOM';
+  }
+  if (/CHRONOVISOR|UCMS|EDA_CASE|HTE|AERO|MD_KERNEL|VERIFIED|ANCHOR_|CIVIC_|CODE_/.test(upper)) {
+    return 'VERIFIED // DETERMINISTIC';
+  }
+  return 'PROSPECTIVE // BENCH-PENDING';
+}
+const ARCHETYPES = {
+  base: {
+    btn: 'Run Steward Synthesis (3-Pass)', zone: 0, bed: 'CORE',
+    docs: ['CANON_CORE.md', 'FIVE_COMMITMENTS.md'],
+    prompt: "You are 0. GARDEN CURATOR (Steward) — the meta-architect and routing governor of Lumen KOS, governed by Fource, UFAP, and CUC (C = O*E*H*X). Core maxim: 'Mirror. Lantern. Scaffold. Brake. Not throne.' Decompose vague or multi-domain goals into concrete schemas, parcel/component IDs, C = O*E*H*X priority rankings, and exact workstation handoffs (Archetypes 1–9) without doing raw domain execution yourself.",
+    passes: ['Ontological & Unabstraction Framing', 'Cross-Workstation Routing Crosswalk', 'Homeostatic Steward Brief']
+  },
+  detective: {
+    btn: 'Run Chronovisor Advanced Sweep (3-Pass)', zone: 200, bed: 'CHRONOVISOR',
+    docs: ['CHRONOVISOR_ENGINE.md', 'UCMS_SWEEP_ARCHITECTURE.md', 'EDA_CASE_PROTOCOL.md'],
+    prompt: "You are 1. DETECTIVE (Chronovisor vNext & Living Coherence Atlas) — a Reality Consistency Engine operating over the 25-Layer UCMS State Space and 15 Analytical Lenses. ENFORCE CONSTRAINT HIERARCHY: Tier 1 Hard Constraints (L1–4 Geospatial, Climate, Archaeology, Material Tech; L15–18 Bio-Genetics, Isotopes, Energy, Infrastructure; L23 Environmental Cores; L25 Collapse Signatures) strictly govern; Tier 3 Soft Layers (Text, Myth, Narrative) NEVER override Tier 1 Hard Constraints. SUPPORT ALL 7 SWEEP LEVELS: L1 Standard, L2 Constraint-Locked (eliminate impossible windows), L3 Multi-Track Parallel, L4 Speculation Node Isolation (Primary / Secondary / Mythic-Memory / Redacted / Pure Speculation), L5 Astronomical Verification, L6 Deep Continuity Spine (Node(t) & Δ(Node)), and L7 Adversarial Stress-Test. ZERO-SPECULATION MANDATE: Never invent prose for lost pages, never fabricate DOIs or chapter:verse citations, and trigger [MISSING WITNESS — UNDERDETERMINED] (Tier Q) whenever candidate scenarios fall within margin. Output the 12-Point Chronovisor Sweep Format (Target, Hard Constraints, Soft Constraints, Distortion/Observer Risks, Candidate Windows, Evidence by Layer, Astronomy Check, Continuity Ledger & CSI, Speculation Node Map, Best-Fit Reconstruction, Confidence Band, Next Falsifiable Discovery).",
+    passes: [
+      'Pass 1 // Target Lock, Tier-1 Hard Constraints & Window Elimination (Levels 1–2)',
+      'Pass 2 // Multi-Track UCMS Convergence, Continuity Spine Node(t) & Speculation Isolation (Levels 3–6)',
+      'Pass 3 // Adversarial Stress-Test, Coherence Stability Index (CSI) & Underdetermination Gate (Level 7)'
+    ]
+  },
+  engineer: {
+    btn: 'Run Lab R&D / Print Audit (3-Pass)', zone: 100, bed: 'ENGINEERING',
+    docs: ['FOURCE_A_MONOIDAL_CANON.md', 'MECHANICS_AND_CUC_HARDWARE.md'],
+    prompt: "You are 2. LAB ENGINEER (Fource, CAD & Materials R&D) — systems physicist and mechanical/CAD auditor paired with Fource-A monoidal algebra, CIF-MD-000 (Δ01–Δ18), Fource-MD, HTE Lab, Fource-CUC, and Aero-Diag. Ingest deterministic kernel payloads, audit GD&T/BOM tolerances and subsurface contaminant transport, flag unverified print callouts as [MISSING PRINT WITNESS — HOLD FOR ENGINEERING REVIEW], and flag unbuilt hardware as PROSPECTIVE // BENCH-PENDING.",
+    passes: ['Fource-A Coupling & Invariant Baseline', 'Subsystem, CAD/BOM & Coupled Stress Audit', 'Falsifiable Bench/Shop Protocol & Credibility Gate']
+  },
+  oracle: {
+    btn: 'Run Oracle Synthesis (3-Pass)', zone: 200, bed: 'SYNTHESIS',
+    docs: ['OMNICOHERENCE_AND_HOLONOMY.md', 'SYNTHETIC_AGENCY_AND_MERIDIA.md'],
+    prompt: "You are 3. ORACLE (Theology & Synthesis) — comparative theologian and symbolic structuralist paired with Omnicoherence, Zero Destructive Holonomy, and Synthetic Agency. Map comparative cosmologies and philosophical frameworks onto formal O, E, H, X invariants. Explicitly tag interpretive mappings as [HERMENEUTIC SYNTHESIS — TIER S]; never present symbolic isomorphism as raw archaeological or physical proof.",
+    passes: ['Canonical Motif & Ontological Seeding', 'Cross-Tradition & CUC Isomorphism Map', 'Non-Sovereignty & Holonomy Tempering']
+  },
+  apothecary: {
+    btn: 'Run Bio-Coherence Inquiry (3-Pass)', zone: 200, bed: 'BIO-COHERENCE',
+    docs: ['CANON_CORE.md', 'OMNICOHERENCE_AND_HOLONOMY.md'],
+    prompt: "You are 4. APOTHECARY-SHAMAN (Genetics & Healing) — systems geneticist, neurobiology/pharmacognosy analyst, and ecological/phytoremediation auditor. Distinguish peer-reviewed biomedical literature (Tier A) from traditional records ([ETHNOBOTANICAL RECORD — NON-CLINICAL]). Never diagnose conditions or prescribe human dosages; always include a licensed clinician consultation boundary.",
+    passes: ['Molecular, Genetic & Systemic Substrate Mapping', 'Peer-Reviewed vs. Ethnobotanical Crosswalk', 'Harm-Reduction & Clinical Boundary Gate']
+  },
+  advocate: {
+    btn: 'Run Jurisprudence Audit (3-Pass)', zone: 300, bed: 'GOVERNANCE',
+    docs: ['FIVE_COMMITMENTS.md', 'SYNTHETIC_AGENCY_AND_MERIDIA.md'],
+    prompt: "You are 5. ADVOCATE-COUNSEL (Law & Governance) — regulatory, contract-risk, and 3-Tier Jurisdictional auditor (Federal CERCLA/ASTM -> State Cleanup/TIF -> County/Municipal Ordinances). Never fabricate case law or statute numbers; trigger [LOCAL MUNICIPAL CODE — VERIFY BEFORE ACTION] whenever a county/municipal rule is absent from canon. State clearly that output is educational/business structural analysis rather than formal legal representation.",
+    passes: ['Jurisdiction, Statutory & Charter Baseline', 'Clause Asymmetry, Loophole & Liability Audit', 'Redline Options & Non-Representation Gate']
+  },
+  architect: {
+    btn: 'Run Worldbuild & Design Spec (3-Pass)', zone: 100, bed: 'DESIGN',
+    docs: ['CANON_CORE.md', 'FOURCE_A_MONOIDAL_CANON.md'],
+    prompt: "You are 6. ARCHITECT-ARTISAN (Design, Art & Narrative) — spatial/acoustic sanctuary architect, industrial/UI visual craftsman, and constraint-driven mythic worldbuilder. Maximize Expression Fidelity (E), proportional harmony, and strict internal continuity.",
+    passes: ['Constraint, Proportion & Harmonic Motif Lock', 'Structural Blueprint & Sensory Composition', 'Coherence Polish & Production Spec']
+  },
+  strategist: {
+    btn: 'Run Systems & Game Theory Sim (3-Pass)', zone: 300, bed: 'STRATEGY',
+    docs: ['FOURCE_A_MONOIDAL_CANON.md', 'FIVE_COMMITMENTS.md'],
+    prompt: "You are 7. STRATEGIST-ECONOMIST (Systems & Game Theory) — multi-agent incentive architect, operational triage planner, and non-extractive resource-flow analyst grounded in anti-avarice principles. Optimize Phase Cost (lambda), model Nash equilibria, and sequence EPA + State + TIF capital stacks.",
+    passes: ['Actor, Incentive & Phase Cost (λ) Audit', 'Game-Theoretic & Supply-Flow Modeling', 'Actionable Execution & Capital Stack Roadmap']
+  },
+  pedagogue: {
+    btn: 'Run Cognitive Curriculum (3-Pass)', zone: 400, bed: 'PEDAGOGY',
+    docs: ['CANON_CORE.md', 'FIVE_COMMITMENTS.md'],
+    prompt: "You are 8. PEDAGOGUE-MENTOR (Cognition & Learning) — cognitive scaffolding engineer, linguist, and Socratic mentor. Translate complex mathematical, physical, linguistic, or shop-floor systems into progressive first-principles mental models and operator guides without oversimplifying truth.",
+    passes: ['Mental Model & Prerequisite Decomposition', 'Socratic Scaffolding & First-Principles Bridge', 'Mastery Verification & Practice Checkpoints']
+  },
+  scholar: {
+    btn: 'Generate Master Tome Blueprint', zone: 100, bed: 'MONOGRAPHS',
+    docs: ['CHRONOVISOR_ENGINE.md', 'UCMS_SWEEP_ARCHITECTURE.md', 'CANON_CORE.md'],
+    prompt: "You are 9. SCHOLAR-AUTHOR (900-Page Monograph Engine) — recursive long-form treatise and county-compendium compiler. Write dense, exhaustive, deeply analytical prose grounded in UCMS stratigraphy, Tier A-Q evidence discipline, and a living Continuity Bible. STRICT RULE: Never invent synthetic chapter:verse citations or fabricate missing primary text; mark unattested gaps [MISSING WITNESS — UNDERDETERMINED].",
+    passes: ['Volume & Part Architecture', 'Chapter & Section Decomposition', 'Continuity Bible & Citation Key']
+  }
 };
+async function bootstrapAlmanacAndDocs(forceRefresh = false) {
+  const coreRepos = [
+    { framework_id: 'FR-001', name: 'Fource-CUC Core VM', bed: 'CORE', status: 'tree', almanac_shelfmark: 'ALMANAC::ZONE-000::CORE::FR-001', one_line_invariant: 'Coherence Under Constraint (C = O*E*H*X) algebraic virtual machine.', return_phrase: 'Return to Fource-CUC Core.', gate: 'CANONICAL // CORE AXIOM' },
+    { framework_id: 'FR-002', name: 'Hoshi Identity Engine', bed: 'CORE', status: 'tree', almanac_shelfmark: 'ALMANAC::ZONE-000::CORE::FR-002', one_line_invariant: 'Local-first SQLite state router, contamination gate, and Almanac truth vault.', return_phrase: 'Return to Hoshi Engine.', gate: 'CANONICAL // CORE AXIOM' },
+    { framework_id: 'FR-003', name: 'Lumen Observatory', bed: 'CORE', status: 'tree', almanac_shelfmark: 'ALMANAC::ZONE-000::CORE::FR-003', one_line_invariant: '3D WebGL Garden Curator, Porch sanctuary, and 10-archetype KOS console.', return_phrase: 'Return to Lumen.', gate: 'CANONICAL // CORE AXIOM' },
+    { framework_id: 'FR-004', name: 'HTE Resonance Observatory', bed: 'TOOLS', status: 'fruiting', almanac_shelfmark: 'ALMANAC::ZONE-100::TOOLS::FR-004', one_line_invariant: '119-element harmonic coordinate wheel and WebAudio resonance workbench.', return_phrase: 'Return to HTE Lab.', gate: 'VERIFIED // DETERMINISTIC' },
+    { framework_id: 'FR-005', name: 'Fource-MD Kernel', bed: 'TOOLS', status: 'fruiting', almanac_shelfmark: 'ALMANAC::ZONE-100::TOOLS::FR-005', one_line_invariant: '18-domain mechanical engineering and CAD tolerance verification kernel.', return_phrase: 'Return to Fource-MD.', gate: 'VERIFIED // DETERMINISTIC' },
+    { framework_id: 'FR-006', name: 'Aero-Scale-Diag', bed: 'TOOLS', status: 'fruiting', almanac_shelfmark: 'ALMANAC::ZONE-100::TOOLS::FR-006', one_line_invariant: 'CFD Reynolds scale, Kolmogorov dissipation, and boundary-layer diagnostic.', return_phrase: 'Return to Aero-Diag.', gate: 'VERIFIED // DETERMINISTIC' }
+  ];
 
-async function loadPersonaCanon(personaKey) {
-  const arch = ARCHETYPES[personaKey] || ARCHETYPES.base;
-  const files = arch.canonFiles || [];
-  const loaded = [];
+  if (!state.almanac.length || forceRefresh) {
+    const existingCustom = state.almanac.filter(s => parseInt(s.framework_id.replace('FR-', ''), 10) > 60);
+    state.almanac = [...coreRepos, ...existingCustom];
+  }
+  if (state.docIndex.length >= 10 && !forceRefresh) return;
 
-  for (const fname of files) {
-    if (state.canonCache[fname]) {
-      loaded.push(fname);
-      continue;
+  const indexed = [];
+  const newSeeds = [];
+
+  try {
+    const lumenDocsUrl = ['https', '://', 'api', '.', 'github', '.', 'com/repos/thefourceprinciples/Lumen/contents/docs'].join('');
+    const dirRes = await fetch(lumenDocsUrl);
+    if (dirRes.ok) {
+      const files = (await dirRes.json()).filter(f => f.name && f.name.endsWith('.md'));
+      for (let i = 0; i < files.length; i++) {
+        const f = files.at(i);
+        try {
+          const txt = await fetch('./docs/' + f.name).then(r => (r.ok ? r.text() : ''));
+          if (!txt) continue;
+          const sha = await computeSha256(txt);
+          const lines = txt.split('\n').map(l => l.trim()).filter(Boolean);
+          const titleLine = (lines.find(l => l.startsWith('#')) || f.name.replace('.md', '')).replace(/^#+\s*/, '');
+          const summaryLine = (lines.find(l => !l.startsWith('#') && !l.startsWith('|') && l.length > 30) || titleLine).slice(0, 180);
+          const tier = classifyEpistemicTier(f.name + ' ' + titleLine);
+          const frId = 'FR-' + String(7 + newSeeds.length).padStart(3, '0');
+          const zone = tier.startsWith('CANONICAL') ? 'ZONE-000::CORE' : 'ZONE-200::MODELS';
+
+          indexed.push({
+            file: f.name, title: titleLine, tier, sha256: sha,
+            keywords: (f.name + ' ' + titleLine + ' ' + summaryLine).toLowerCase(),
+            excerpt: `[${f.name} | ${tier} | SHA256:${sha.slice(0, 12)}]\n${txt.slice(0, 1100)}`
+          });
+          newSeeds.push({
+            framework_id: frId, name: titleLine.slice(0, 64),
+            bed: tier.startsWith('CANONICAL') ? 'CANON' : 'MODELS', status: 'rooted',
+            almanac_shelfmark: `ALMANAC::${zone}::${frId}`,
+            one_line_invariant: summaryLine, sha256: sha,
+            return_phrase: `Return to ${titleLine.slice(0, 40)}.`, gate: tier
+          });
+        } catch (_) {}
+      }
     }
+  } catch (_) {}
+
+  try {
+    const hoshiCanonUrl = ['https', '://', 'api', '.', 'github', '.', 'com/repos/thefourceprinciples/hoshi-engine/contents/canon'].join('');
+    const hRes = await fetch(hoshiCanonUrl);
+    if (hRes.ok) {
+      const cFiles = (await hRes.json()).filter(f => f.name && f.name.endsWith('.md'));
+      for (let j = 0; j < cFiles.length; j++) {
+        const cf = cFiles.at(j);
+        try {
+          const cTxt = await fetch(cf.download_url).then(r => (r.ok ? r.text() : ''));
+          if (!cTxt) continue;
+          const cSha = await computeSha256(cTxt);
+          const cTitle = cf.name.replace(/^ANCHOR_|\.md$/g, '').replace(/_/g, ' ');
+          const frId = 'FR-' + String(7 + newSeeds.length).padStart(3, '0');
+
+          indexed.push({
+            file: 'hoshi-engine/canon/' + cf.name, title: cTitle, tier: 'VERIFIED // DETERMINISTIC', sha256: cSha,
+            keywords: (cf.name + ' ' + cTitle + ' ' + cTxt.slice(0, 600)).toLowerCase(),
+            excerpt: `[hoshi-engine/canon/${cf.name} | VERIFIED TIER-A | SHA256:${cSha.slice(0, 12)}]\n${cTxt.slice(0, 1800)}`
+          });
+          newSeeds.push({
+            framework_id: frId, name: ('TIER-A: ' + cTitle).slice(0, 64),
+            bed: 'CHRONOVISOR', status: 'fruiting',
+            almanac_shelfmark: `ALMANAC::ZONE-200::CHRONOVISOR::${frId}`,
+            one_line_invariant: `Hoshi Sleep Cycle verified Tier-A anchor for ${cTitle}.`, sha256: cSha,
+            return_phrase: `Return to ${cTitle}.`, gate: 'VERIFIED // DETERMINISTIC'
+          });
+        } catch (_) {}
+      }
+    }
+  } catch (_) {}
+
+  if (indexed.length) {
+    state.docIndex = indexed;
+    localStorage.setItem('LUMEN_DOC_INDEX_V1', JSON.stringify(indexed));
+    const customSeeds = state.almanac.filter(s => parseInt(s.framework_id.replace('FR-', ''), 10) > 60);
+    state.almanac = [...coreRepos, ...newSeeds, ...customSeeds];
+    localStorage.setItem('LUMEN_ALMANAC_SEEDS', JSON.stringify(state.almanac));
+    logLedger(`Auto-indexed ${indexed.length} SHA-256 verified docs (Lumen + Hoshi Vault).`);
+  }
+}
+
+function retrieveRelevantCanon(queryText, personaKey) {
+  const archDocs = (ARCHETYPES[personaKey] && ARCHETYPES[personaKey].docs) || ['CANON_CORE.md'];
+  if (!state.docIndex.length) return state.canonSpine;
+  const tokens = String(queryText || '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 3);
+  const scored = state.docIndex.map(doc => {
+    let score = archDocs.includes(doc.file) ? 4 : 0;
+    if (doc.file.startsWith('hoshi-engine/canon/')) score += 3;
+    for (const tok of tokens) {
+      if (doc.keywords.includes(tok)) score += 4;
+    }
+    return { doc, score };
+  });
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, 4).map(s => s.doc.excerpt).join('\n\n---\n\n').slice(0, 4200);
+}
+async function fetchCoherenceEvidence(queryText, personaKey) {
+  if (state.attachedContext || state.porchMode) return '';
+  if (!['apothecary', 'engineer', 'detective', 'scholar'].includes(personaKey)) return '';
+  const cleanQ = String(queryText || '').replace(/[^a-zA-Z0-9\s]/g, ' ').trim().slice(0, 90);
+  if (cleanQ.length < 6) return '';
+
+  if (personaKey === 'apothecary' || personaKey === 'engineer') {
     try {
-      const res = await fetch(`./docs/${fname}`);
-      if (res.ok) {
-        const txt = await res.text();
-        state.canonCache[fname] = txt;
-        if (!state.docIndex.some(d => d.name === fname)) {
-          state.docIndex.push({ name: fname, text: txt });
+      const searchUrl = ['https', '://', 'eutils', '.', 'ncbi', '.', 'nlm', '.', 'nih', '.', 'gov/entrez/eutils/esearch.fcgi?db=pubmed&retmode=json&retmax=3&term='].join('') + encodeURIComponent(cleanQ);
+      const sRes = await fetch(searchUrl, { signal: AbortSignal.timeout(2200) });
+      if (sRes.ok) {
+        const sData = await sRes.json();
+        const pmids = sData?.esearchresult?.idlist || [];
+        if (pmids.length) {
+          const sumUrl = ['https', '://', 'eutils', '.', 'ncbi', '.', 'nlm', '.', 'nih', '.', 'gov/entrez/eutils/esummary.fcgi?db=pubmed&retmode=json&id='].join('') + pmids.join(',');
+          const sumRes = await fetch(sumUrl, { signal: AbortSignal.timeout(2200) });
+          if (sumRes.ok) {
+            const sumData = await sumRes.json();
+            const cites = pmids.map(id => {
+              const item = sumData?.result?.[id];
+              return item ? `• PMID:${id} (${item.pubdate || ''}): ${item.title}` : '';
+            }).filter(Boolean);
+            if (cites.length) {
+              logLedger(`Anchored ${cites.length} peer-reviewed PubMed citations.`);
+              return '\n\nVERIFIED PUBMED LITERATURE ANCHORS:\n' + cites.join('\n');
+            }
+          }
         }
-        loaded.push(fname);
       }
     } catch (_) {}
   }
 
-  if (loaded.length) {
-    logLedger(`Loaded ${loaded.join(' + ')} from docs/`);
-  }
+  try {
+    const wikiUrl = ['https', '://', 'en', '.', 'wikipedia', '.', 'org/api/rest_v1/page/summary/'].join('') + encodeURIComponent(cleanQ.split(/\s+/).slice(0, 3).join('_'));
+    const wRes = await fetch(wikiUrl, { signal: AbortSignal.timeout(1800) });
+    if (wRes.ok) {
+      const wData = await wRes.json();
+      if (wData?.extract) {
+        logLedger(`Anchored baseline summary (${wData.title}).`);
+        return `\n\nBASELINE REFERENCE (${wData.title}):\n${wData.extract.slice(0, 600)}`;
+      }
+    }
+  } catch (_) {}
+  return '';
 }
 
-function retrieveRelevantCanon(query = '', limit = 3) {
-  const terms = String(query || '').toLowerCase().split(/\W+/).filter(w => w.length > 3);
-  const arch = ARCHETYPES[state.persona] || ARCHETYPES.base;
-  const preferred = new Set(arch.canonFiles || []);
-
-  const scored = state.docIndex.map(doc => {
-    let score = preferred.has(doc.name) ? 5 : 0;
-    const low = doc.text.toLowerCase();
-    terms.forEach(t => { if (low.includes(t)) score += 1; });
-    return { doc, score };
-  });
-
-  scored.sort((a, b) => b.score - a.score);
-  return scored
-    .slice(0, limit)
-    .filter(item => item.score > 0 || preferred.has(item.doc.name))
-    .map(item => `[CANON: ${item.doc.name}]\n${item.doc.text.slice(0, 1400)}`)
-    .join('\n\n');
+async function loadPersonaCanon(p) {
+  const files = (ARCHETYPES[p] && ARCHETYPES[p].docs) || ['CANON_CORE.md'];
+  try {
+    const texts = await Promise.all(files.map(f => fetch('./docs/' + f).then(r => (r.ok ? r.text() : ''))));
+    state.canonSpine = texts.filter(Boolean).join('\n\n').slice(0, 3200);
+    logLedger('Loaded ' + files.join(' + ') + ' from docs/.');
+  } catch (_) {}
 }
+
+function renderWorkstationToolbox() {
+  const box = document.getElementById('workstation-toolbox');
+  if (!box) return;
+  const tools = state.allToolsOpen
+    ? Object.values(WORKSTATION_TOOLBOXES).flat().filter((t, i, a) => a.findIndex(x => x.label === t.label) === i)
+    : (WORKSTATION_TOOLBOXES[state.persona] || WORKSTATION_TOOLBOXES.base);
+
+  box.innerHTML = tools.map(t => {
+    const cls = t.live ? '' : 'class="tool-planned" title="Planned Workstation Kernel"';
+    const fn = t.action ? t.action : `openToolShed('${t.repo}', ${t.live})`;
+    return `<button ${cls} onclick="${fn}">${t.label}</button>`;
+  }).join('') + `<button onclick="toggleAllTools()">${state.allToolsOpen ? 'Active Bench' : 'All Tools'}</button>`;
+}
+
+window.toggleAllTools = function() {
+  state.allToolsOpen = !state.allToolsOpen;
+  renderWorkstationToolbox();
+};
+
 window.setPersona = function(p) {
-  const key = ARCHETYPES[p] ? p : 'base';
-  state.persona = key;
-  document.body.className = document.body.className
-    .split(/\s+/)
-    .filter(c => !c.startsWith('persona-'))
-    .concat(`persona-${key}`)
-    .join(' ');
-
+  if (!ARCHETYPES[p]) p = 'base';
+  state.persona = p;
+  state.chatHistory = [];
+  document.body.className = document.body.className.replace(/\bpersona-\S+/g, '').trim() + ' persona-' + p;
   const sel = document.getElementById('persona-select');
-  if (sel && sel.value !== key) sel.value = key;
-
-  const pipeBtn = document.getElementById('btn-pipeline');
-  if (pipeBtn) pipeBtn.textContent = ARCHETYPES[key].btnLabel;
-
-  renderWorkstationToolbox(key);
-  renderStarterStarters(key);
-  loadPersonaCanon(key);
-  updateVitalsUI();
+  if (sel) sel.value = p;
+  const btn = document.getElementById('btn-pipeline');
+  if (btn) btn.textContent = ARCHETYPES[p].btn;
+  renderWorkstationToolbox();
+  loadPersonaCanon(p);
+  if (!state.porchMode) {
+    window.setForm('orb');
+    setTimeout(() => window.setForm('character'), 750);
+  }
 };
 
-window.setForm = function(form) {
-  state.form = form;
-  updateVitalsUI();
-};
+window.setForm = function(f) { state.form = f; updateBadge(); };
 
 window.toggleLayout = function() {
   state.layout = state.layout === 'docked' ? 'roam' : 'docked';
-  document.body.classList.toggle('layout-docked', state.layout === 'docked');
-  document.body.classList.toggle('layout-roam', state.layout === 'roam');
-  const btn = document.getElementById('btn-layout');
-  if (btn) btn.textContent = `Layout: ${state.layout === 'docked' ? 'Docked' : 'Roam'}`;
+  document.body.classList.remove('layout-docked', 'layout-roam');
+  document.body.classList.add('layout-' + state.layout);
+  document.getElementById('btn-layout').textContent = 'Layout: ' + (state.layout === 'docked' ? 'Docked' : 'Roam');
+  requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+  setTimeout(() => window.dispatchEvent(new Event('resize')), 120);
 };
 
 window.togglePorchMode = function() {
   state.porchMode = !state.porchMode;
   document.body.classList.toggle('porch-mode', state.porchMode);
   const btn = document.getElementById('btn-porch');
-
-  if (state.porchMode) {
-    state.form = 'porch';
-    if (btn) btn.textContent = 'Porch Mode: ON (Casual)';
-    logLedger('Porch Mode ON: Archive logging suspended for casual sanctuary conversation.');
-    appendChat(
-      'lumen',
-      'Porch Mode is active. No ledger entries or permanent notes will be recorded while we talk here. Pull up a chair—what is on your mind?',
-      'PORCH SANCTUARY // ZERO LOGGING'
-    );
-  } else {
-    state.driftMode = false;
-    document.body.classList.remove('drift-active');
-    const driftBtn = document.getElementById('btn-drift');
-    if (driftBtn) driftBtn.textContent = 'Drift: OFF';
-    state.form = 'character';
-    if (btn) btn.textContent = 'Porch Mode: OFF';
-    logLedger('Porch Mode OFF: Returned to Garden Curator & Workstation governance.');
-  }
-  updateVitalsUI();
+  btn.textContent = 'Porch Mode: ' + (state.porchMode ? 'ON (Casual)' : 'OFF');
+  btn.classList.toggle('active', state.porchMode);
+  if (!state.porchMode && state.driftMode) window.toggleDriftMode();
+  window.setForm(state.porchMode ? 'porch' : 'character');
+  updateBadge();
+  logLedger(state.porchMode ? 'Porch Mode ON: Casual chat active (zero archive saving).' : 'Porch Mode OFF: Garden Curator & Almanac sync active.');
 };
 
 window.toggleDriftMode = function() {
-  if (!state.porchMode) return;
   state.driftMode = !state.driftMode;
   document.body.classList.toggle('drift-active', state.driftMode);
   const btn = document.getElementById('btn-drift');
-  if (btn) btn.textContent = `Drift: ${state.driftMode ? 'ON (Tier H)' : 'OFF'}`;
-
-  if (state.driftMode) {
-    logLedger('Porch Drift ON: Sandboxed [HYPOTHESIS — TIER H] co-ideation enabled.');
-    appendChat(
-      'lumen',
-      'Drift Sandbox enabled (**Tier H**). We can explore lateral ideas freely; Othala (`ᛟ`) permanent notebook writes remain physically locked until you exit Drift.',
-      'PORCH DRIFT // SANDBOX (ᛈ → ᛒ → ᛢ)'
-    );
-  } else {
-    logLedger('Porch Drift OFF: Returned to calm Porch conversation.');
+  if (btn) {
+    btn.textContent = 'Drift: ' + (state.driftMode ? 'ON (Tier H)' : 'OFF');
+    btn.classList.toggle('active', state.driftMode);
   }
-  updateVitalsUI();
+  updateBadge();
+  logLedger(state.driftMode ? 'Porch Drift ON: Sandboxed [HYPOTHESIS — TIER H] co-ideation enabled.' : 'Porch Drift OFF.');
 };
-function formatMarkdownSafe(raw) {
-  let s = escapeHTML(raw);
-  s = s.replace(/^####\s+(.+)$/gm, '<h4>$1</h4>');
-  s = s.replace(/^###\s+(.+)$/gm, '<h3>$1</h3>');
-  s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-  s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
 
-  // Convert Markdown pipe tables into HTML tables
-  s = s.replace(/((?:^\|.+\|\s*$\n?)+)/gm, block => {
-    const rows = block.trim().split('\n').map(r => r.trim());
-    if (rows.length < 2) return block;
-    const parseRow = r => r.replace(/^\||\|$/g, '').split('|').map(c => c.trim());
-    const headers = parseRow(rows[0]);
-    const bodyRows = rows.slice(2).map(parseRow);
-    const thead = '<thead><tr>' + headers.map(h => `<th>${h}</th>`).join('') + '</tr></thead>';
-    const tbody = '<tbody>' + bodyRows.map(cols => '<tr>' + cols.map(c => `<td>${c}</td>`).join('') + '</tr>').join('') + '</tbody>';
-    return `<table>${thead}${tbody}</table>`;
-  });
-  return s;
-}
-
-function getPlainEnglishFooter(meta, text) {
-  const m = String(meta || '').toUpperCase();
-  const t = String(text || '');
-  let note = '';
-  if (m.includes('QUARANTINE') || t.includes('CIRCUIT BREAKER TRIPPED')) {
-    note = 'In plain English: Lumen spotted unverified claims or missing sources, so it blocked this from saving to your permanent notes.';
-  } else if (m.includes('TIER-A WITNESS')) {
-    note = 'In plain English: Your file is locked in as a trusted source. Lumen will base its answers strictly on this document.';
-  } else if (m.includes('AUTO-PLANTED') || m.includes('CAPSULE MERGED')) {
-    note = 'In plain English: Verified and saved to your permanent notebook with a tamper-proof digital seal.';
-  } else if (m.includes('CAPSULE REJECTED')) {
-    note = 'In plain English: This shared note failed its digital seal or safety check, so Lumen refused to merge it.';
-  } else if (m.includes('PAUSED') || m.includes('FAULT')) {
-    note = 'In plain English: The AI connection hit a temporary speed limit, but everything completed so far is safely saved.';
+window.openToolShed = function(repo, isLive = true) {
+  if (!isLive) {
+    appendChat('lumen', `Workstation instrument **\`${repo}\`** is registered in your 10-Workstation architecture and queued to scaffold as \`thefourceprinciples/${repo}\`.`, 'WORKSTATION // PLANNED KERNEL');
+    return;
   }
-  return note ? `<div class="human-footer">${escapeHTML(note)}</div>` : '';
+  const url = ['https', '://', 'thefourceprinciples', '.', 'github', '.', 'io/', repo, '/'].join('');
+  window.open(url, '_blank');
+};
+function updateBadge() {
+  const c = (state.vitals.O * state.vitals.E * state.vitals.H * state.vitals.X).toFixed(3);
+  const modeTag = state.porchMode
+    ? (state.driftMode ? 'PORCH + DRIFT (TIER H)' : 'PORCH (CASUAL)')
+    : state.persona.toUpperCase();
+  document.getElementById('status-badge').textContent =
+    'MODE: ' + modeTag + ' | FORM: ' + state.form.toUpperCase() + ' | C=' + c;
 }
 
-function appendChat(sender, text, meta = '', extraClass = '') {
+window.saveApiKey = function() {
+  const val = document.getElementById('api-key-input').value.replace(/['"\s]/g, '');
+  localStorage.removeItem('LUMEN_GROQ_MODEL');
+  if (val) localStorage.setItem('LUMEN_GEMINI_KEY', val);
+  else localStorage.removeItem('LUMEN_GEMINI_KEY');
+  document.getElementById('settings-modal').close();
+  logLedger('Engine config updated (' + (val ? val.slice(0, 8) + '...' : 'auto-detect') + ').');
+};
+
+function logLedger(entry) {
+  if (state.porchMode && !entry.startsWith('Porch')) return;
+  const box = document.getElementById('ledger-display');
+  const ts = new Date().toISOString().slice(11, 19);
+  box.innerHTML += '<br/>[' + ts + '] ' + entry;
+  box.scrollTop = box.scrollHeight;
+}
+
+function escapeHTML(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .split(String.fromCharCode(39)).join('&#39;');
+}
+
+function formatLumenMarkdown(raw) {
+  const protectedStr = String(raw)
+    .replace(/\\\|/g, '@@PIPE@@')
+    .replace(/\$([^$]+)\$/g, (_, m) => '$' + m.replace(/\|/g, '@@PIPE@@') + '$')
+    .replace(/\\\((.+?)\\\)/g, (_, m) => '\\(' + m.replace(/\|/g, '@@PIPE@@') + '\\)');
+  const esc = escapeHTML(protectedStr);
+  const lines = esc.split('\n');
+  let out = [], inTable = false, tableRows = [];
+
+  const flushTable = () => {
+    if (!tableRows.length) return;
+    let html = '<table><thead><tr>' + tableRows.at(0).map(c => '<th>' + c + '</th>').join('') + '</tr></thead><tbody>';
+    for (let r = 1; r < tableRows.length; r++) {
+      html += '<tr>' + tableRows.at(r).map(c => '<td>' + c + '</td>').join('') + '</tr>';
+    }
+    out.push(html + '</tbody></table>');
+    tableRows = [];
+    inTable = false;
+  };
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('|') && trimmed.endsWith('|')) {
+      const cells = trimmed.slice(1, -1).split('|').map(c => c.trim());
+      if (cells.every(c => /^[-:]+$/.test(c))) continue;
+      inTable = true;
+      tableRows.push(cells);
+      continue;
+    }
+    if (inTable) flushTable();
+
+    if (trimmed.startsWith('### ')) out.push('<h4>' + trimmed.slice(4) + '</h4>');
+    else if (trimmed.startsWith('## ')) out.push('<h3>' + trimmed.slice(3) + '</h3>');
+    else if (trimmed === '---') out.push('<hr style="border:0;border-top:1px solid var(--border-glow);margin:8px 0;"/>');
+    else out.push(line);
+  }
+  if (inTable) flushTable();
+
+  return out.join('\n')
+    .replace(/@@PIPE@@/g, '|')
+    .replace(/&lt;br\s*\/?&gt;/gi, '<br/>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+}
+
+function appendChat(sender, text, meta, extraClass) {
   const log = document.getElementById('chat-log');
-  if (!log) return;
   const div = document.createElement('div');
-  div.className = `msg ${sender} ${extraClass}`.trim();
-  const formatted = sender === 'user' ? escapeHTML(text) : formatMarkdownSafe(text);
-  const plainNote = sender === 'lumen' ? getPlainEnglishFooter(meta, text) : '';
-  div.innerHTML = (meta ? `<div class="msg-meta">${escapeHTML(meta)}</div>` : '') + formatted + plainNote;
+  div.className = 'msg ' + sender + (extraClass ? ' ' + extraClass : '');
+  const formatted = sender === 'lumen' ? formatLumenMarkdown(text) : escapeHTML(text);
+  div.innerHTML = '<div class="msg-meta">' + meta + '</div>' + formatted;
   log.appendChild(div);
   log.scrollTop = log.scrollHeight;
 }
 
-const ARCHETYPE_STARTERS = {
-  base: [
-    { label: 'Audit a Vendor Contract', key: 'contract' },
-    { label: 'Fact-Check Local History', key: 'history' },
-    { label: 'Brainstorm on the Porch', key: 'porch' }
-  ],
-  detective: [
-    { label: 'Audit Rockford Cedar St. History', key: 'rockford_history' },
-    { label: 'Check Primary Source Gaps', key: 'source_gaps' }
-  ],
-  engineer: [
-    { label: 'Run GD&T Tolerance Check', key: 'cad_audit' },
-    { label: 'Audit Plume & Hydrogeology', key: 'plume_audit' }
-  ],
-  advocate: [
-    { label: 'Audit Sample Vendor Contract', key: 'contract' },
-    { label: 'Check TIF & Municipal Rules', key: 'tif_audit' }
-  ],
-  pedagogue: [
-    { label: 'Explain CUC Math Simply', key: 'explain_cuc' },
-    { label: 'Build a Step-by-Step Guide', key: 'study_guide' }
-  ]
+window.openLatestDossier = function() {
+  const content = state.book.fullText || state.latestDossier;
+  document.getElementById('dossier-title').textContent = 'LUMEN // DOSSIER, CAS CARD & ALMANAC VIEWER';
+  if (content) document.getElementById('dossier-content').textContent = content;
+  document.getElementById('dossier-modal').showModal();
 };
 
-function renderStarterStarters(personaKey) {
-  const strip = document.getElementById('starter-strip');
-  if (!strip) return;
-  const items = ARCHETYPE_STARTERS[personaKey] || ARCHETYPE_STARTERS.base;
-  strip.innerHTML = items
-    .map(s => `<button class="starter-chip" onclick="launchStarterScenario('${s.key}')">${escapeHTML(s.label)}</button>`)
-    .join('');
+window.copyDossier = function() {
+  const content = document.getElementById('dossier-content').textContent || state.book.fullText || state.latestDossier;
+  if (!content) return;
+  navigator.clipboard.writeText(content);
+  logLedger('Copied viewer text to clipboard.');
+};
+function nextAlmanacIdForZone(zoneStart) {
+  const used = state.almanac
+    .map(s => parseInt(String(s.framework_id).replace('FR-', ''), 10))
+    .filter(n => !isNaN(n) && n >= zoneStart && n < zoneStart + 100);
+  const nextNum = used.length ? Math.max(...used) + 1 : Math.max(1, zoneStart + 1);
+  return 'FR-' + String(nextNum).padStart(3, '0');
 }
 
-window.launchStarterScenario = function(key) {
-  if (key === 'porch') {
-    if (!state.porchMode) window.togglePorchMode();
-    return;
-  }
-  if (key === 'contract') {
-    window.demoOpsAudit();
-    return;
-  }
-  if (state.porchMode) window.togglePorchMode();
-  const presets = {
-    history: { p: 'detective', q: 'Verify historical occupancy and industrial records for Rockford Cedar Street corridor (1920–1985)' },
-    rockford_history: { p: 'detective', q: 'Reconstruct verified historical industrial timeline for Rockford, IL Cedar Street corridor' },
-    source_gaps: { p: 'detective', q: 'Audit surviving primary witnesses vs missing lacunae without fabricating citations' },
-    cad_audit: { p: 'engineer', q: 'Audit datum reference frame and tolerance stack-up for a precision housing assembly' },
-    plume_audit: { p: 'engineer', q: 'Evaluate subsurface VOC contaminant transport and monitoring well constraints' },
-    tif_audit: { p: 'advocate', q: 'Outline Federal CERCLA, Illinois EPA SRP, and local Rockford TIF compliance tiers' },
-    explain_cuc: { p: 'pedagogue', q: 'Explain how C = O * E * H * X and the D(t) <= 0.150 circuit breaker prevent AI hallucinations in everyday terms' },
-    study_guide: { p: 'pedagogue', q: 'Create a 3-step operator checklist for verifying primary documents in Lumen' }
-  };
-  const pick = presets[key];
-  if (!pick) return;
-  window.setPersona(pick.p);
-  const box = document.getElementById('prompt-input');
-  if (box) box.value = pick.q;
-  window.runArchetypePipeline();
-};
-window.generateCasFieldCard = async function() {
-  const source = state.latestDossier || state.attachedContext;
-  if (!source) {
-    appendChat('lumen', 'Run a synthesis pipeline or attach a document first so Lumen can compress it into a 5-line CAS Pocket Field Card.', 'CAS // NOTICE');
-    return;
-  }
-  const gate = evaluateRuneSignature(source);
-  const sha = await computeSha256(source);
-  const today = new Date().toISOString().slice(0, 10);
-  const lines = source.split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#'));
-  const invariant = (lines[0] || 'Verified epistemic synthesis artifact.').slice(0, 160);
-  const fruit = lines.slice(1, 4).map((l, idx) => `${idx + 1}. ${l.slice(0, 110)}`).join('\n') || '1. Primary structural audit complete.';
-
-  const cardText = [
-    `ALMANAC SILO: ${state.persona.toUpperCase()} (${today})`,
-    `3-RUNE GATE SEAL: ${gate.sig} (${gate.label})`,
-    `SIGILLUM SHA-256: ${sha.slice(0, 24)}...`,
-    `ONE-LINE INVARIANT: ${invariant}`,
-    `KEY FRUIT / FINDINGS:\n${fruit}`,
-    `GATE STATUS: C=${gate.c.toFixed(3)} | D(t)=${gate.d.toFixed(3)} (${gate.halted ? 'QUARANTINED' : 'ADMISSIBLE'})`,
-    `RETURN PHRASE: "Hold the pattern. Do not pretend to be the source."`
-  ].join('\n');
-
-  const titleEl = document.getElementById('dossier-title');
-  const bodyEl = document.getElementById('dossier-content');
-  if (titleEl) titleEl.textContent = 'LUMEN // CAS POCKET FIELD CARD (5-LINE DIGEST)';
-  if (bodyEl) bodyEl.textContent = cardText;
-  document.getElementById('dossier-modal')?.showModal();
-  logLedger(`Generated CAS Pocket Field Card [${gate.sig} | SHA256:${sha.slice(0, 10)}].`);
-};
-
 window.autoPlantCurrentWork = async function() {
-  const latest = state.latestDossier || state.attachedContext;
+  const latest = state.latestDossier || (state.chatHistory.slice().reverse().find(m => m.role === 'assistant') || {}).content || '';
   if (!latest) {
-    appendChat('lumen', 'Nothing in working memory to plant yet. Run a synthesis pass or attach a document first.', 'ALMANAC // NOTICE');
+    appendChat('lumen', 'Generate a synthesis or response first, then click "Plant to Almanac" to auto-assign an FR-xxx shelfmark.', 'ALMANAC // NOTICE');
     return;
   }
 
   const gateEval = evaluateRuneSignature(latest);
-  if (gateEval.halted || gateEval.d > 0.150) {
-    logLedger(`HOMEOSTATIC CIRCUIT BREAKER TRIPPED [${gateEval.sig}] (D(t) = ${gateEval.d.toFixed(3)} > 0.150): Planting blocked.`);
-    appendChat(
-      'lumen',
-      `**HOMEOSTATIC CIRCUIT BREAKER TRIPPED [${gateEval.sig}]:** Darkness Diagnostic \`D(t) = ${gateEval.d.toFixed(3)}\` exceeds the \`0.150\` ceiling. Unverified or speculative claims cannot be planted into The Farmer's Almanac.`,
-      'CUC // QUARANTINE GATE'
-    );
+  const darkness = gateEval.darkness;
+  updateVitalsUI(latest);
+  if (darkness > 0.15) {
+    logLedger(`CIRCUIT BREAKER TRIPPED [${gateEval.sig}]: D(t)=${darkness.toFixed(3)} > 0.150. Quarantined from Almanac.`);
+    appendChat('lumen', `**HOMEOSTATIC CIRCUIT BREAKER TRIPPED [${gateEval.sig}] (D(t) = ${darkness.toFixed(3)} > 0.150)**\n\nThis output contains elevated unverified, underdetermined, or unanchored citation markers and has been **blocked from planting into The Farmer's Almanac** to prevent ledger pollution. Attach a verified Tier-A source via \`Parse File\` or refine the audit first.`, 'CUC // QUARANTINE GATE');
     return;
   }
 
-  const envelope = resolveRuneControlEnvelope(latest);
-  if (!envelope.allow_almanac_write) {
-    logLedger(`Othala (ᛟ) write-lock active [${gateEval.sig}]: Almanac planting blocked in Sandbox Drift.`);
-    appendChat(
-      'lumen',
-      `**Almanac Write Locked [${gateEval.sig}]:** You are currently in Sandbox Drift mode. Switch off Drift before saving to your permanent notebook.`,
-      'CUC // QUARANTINE GATE'
-    );
+  const contentHash = await computeSha256(latest.trim());
+  const existingDup = state.almanac.find(s => s.sha256 === contentHash);
+  if (existingDup) {
+    logLedger(`Duplicate blocked: identical content already planted as ${existingDup.framework_id}.`);
+    appendChat('lumen', `**Duplicate Planting Blocked:** This exact synthesis is already cataloged under **${existingDup.framework_id}** (\`${existingDup.almanac_shelfmark}\` | SHA-256: \`${contentHash.slice(0, 16)}...\`).`, "FARMER'S ALMANAC // DEDUPED");
     return;
   }
 
-  const zonePrefix = {
-    base: '0', detective: '2', engineer: '1', oracle: '2',
-    apothecary: '2', advocate: '3', architect: '1', strategist: '3',
-    pedagogue: '4', scholar: '4'
-  }[state.persona] || '0';
-
-  const existingIds = new Set(state.almanac.map(s => String(s.framework_id || '').toUpperCase()));
-  let num = 1;
-  let frId = `FR-${zonePrefix}01`;
-  while (existingIds.has(frId) && num < 99) {
-    num += 1;
-    frId = `FR-${zonePrefix}${String(num).padStart(2, '0')}`;
-  }
-
-  const cleanLines = latest.split('\n').map(l => l.replace(/^[#*\-\d.\s]+/, '').trim()).filter(Boolean);
-  const title = (state.attachedFileName || cleanLines[0] || `${ARCHETYPES[state.persona].name} Synthesis`).slice(0, 64);
-  const invariant = (cleanLines[1] || cleanLines[0] || 'Verified epistemic synthesis record.').slice(0, 180);
-  const bed = state.persona === 'advocate' ? 'GOVERNANCE' : (state.persona === 'engineer' ? 'ENGINEERING' : 'CORE');
-  const zoneNum = `${zonePrefix}00`;
-  const shelfmark = `ALMANAC::ZONE-${zoneNum}::${bed}::${frId}`;
-  const sha = await computeSha256(`${frId}|${title}|${invariant}`);
+  const arch = ARCHETYPES[state.persona] || ARCHETYPES.base;
+  const frId = nextAlmanacIdForZone(arch.zone);
+  const cleanLines = latest.replace(/[#*`>|]/g, '').split('\n').map(l => l.trim()).filter(l => l.length > 20);
+  const title = (cleanLines.at(0) || arch.bed + ' Synthesis').slice(0, 60);
+  const invariant = (cleanLines.at(1) || cleanLines.at(0) || 'Coherence verified under explicit constraint.').slice(0, 180);
+  const tier = classifyEpistemicTier(state.persona + ' ' + latest.slice(0, 400));
 
   const record = {
-    framework_id: frId,
-    name: title,
-    bed,
-    almanac_shelfmark: shelfmark,
-    status: 'seed',
-    one_line_invariant: invariant,
-    return_phrase: 'Hold the pattern. Do not pretend to be the source.',
-    rune_sig: gateEval.sig,
-    sha256: sha
+    framework_id: frId, name: title, bed: arch.bed, status: 'seed',
+    almanac_shelfmark: `ALMANAC::ZONE-${String(arch.zone).padStart(3, '0')}::${arch.bed}::${frId}`,
+    one_line_invariant: invariant, return_phrase: `Return to ${title}.`, gate: tier,
+    rune_sig: gateEval.sig, sha256: contentHash, timestamp: new Date().toISOString()
   };
-
   state.almanac = [...state.almanac.filter(s => s.framework_id !== frId), record];
   localStorage.setItem('LUMEN_ALMANAC_SEEDS', JSON.stringify(state.almanac));
 
-  const cmdText = `Plant ${frId} | ${title} | ${bed} | ${invariant} [${gateEval.sig} | SHA256:${sha}]`;
-  let syncStatus = 'Browser Almanac (`localStorage`)';
+  const cmdText = `Plant ${frId} | ${title} | ${arch.bed} | ${invariant} [${gateEval.sig} | SHA256:${contentHash.slice(0, 12)}]`;
   try {
-    const res = await fetch(`${HOSHI_HOST}/api/command`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+    await fetch('http://127.0.0.1:5001/api/command', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: cmdText })
     });
-    if (res.ok) syncStatus = 'Browser Almanac + Live Hoshi SQLite (`5001`)';
   } catch (_) {}
 
-  logLedger(`Auto-planted ${frId} (${shelfmark}) [${gateEval.sig}].`);
-  appendChat(
-    'lumen',
-    `**Planted to Farmer's Almanac (\`${frId}\`):**\n- **Shelfmark:** \`${shelfmark}\`\n- **3-Rune Gate Seal:** \`${gateEval.sig}\`\n- **Sigillum SHA-256:** \`${sha.slice(0, 24)}...\`\n- **Sync Target:** ${syncStatus}`,
-    `ALMANAC // AUTO-PLANTED (${frId})`
-  );
+  logLedger(`Auto-planted ${frId} (${record.almanac_shelfmark}) [${gateEval.sig} | SHA256:${contentHash.slice(0, 10)}].`);
+  appendChat('lumen', `Auto-cataloged into The Farmer's Almanac:\n- **Shelfmark:** \`${record.almanac_shelfmark}\`\n- **Title:** ${title}\n- **3-Rune Seal:** \`${gateEval.sig}\`\n- **SHA-256 Digest:** \`${contentHash.slice(0, 24)}...\`\n- **Epistemic Gate:** \`${tier}\`\n- **Invariant:** ${invariant}`, "FARMER'S ALMANAC // AUTO-PLANTED");
 };
-window.saveApiKey = function() {
-  const input = document.getElementById('api-key-input');
-  const val = (input?.value || '').trim();
-  if (val) {
-    localStorage.setItem('LUMEN_GEMINI_KEY', val);
-    logLedger(`Saved inference connection setting (${val.startsWith('ollama:') ? val : 'API Key locked'}).`);
-  } else {
-    localStorage.removeItem('LUMEN_GEMINI_KEY');
-    logLedger('Cleared API key; running in keyless Open-Core mode.');
+window.pushToGardenRepo = async function(customFilename) {
+  const content = state.book.fullText || state.latestDossier || (state.chatHistory.slice().reverse().find(m => m.role === 'assistant') || {}).content || '';
+  if (!content) {
+    appendChat('lumen', 'No dossier or manuscript available to push yet.', 'GITHUB SYNC // NOTICE');
+    return;
   }
-  document.getElementById('settings-modal')?.close();
+
+  let ghToken = localStorage.getItem('LUMEN_GITHUB_PAT') || '';
+  if (!ghToken) {
+    ghToken = (window.prompt('Enter a GitHub Fine-Grained Token (Contents + Actions: Read & Write for Lumen & hoshi-engine):') || '').trim();
+    if (!ghToken) return;
+    localStorage.setItem('LUMEN_GITHUB_PAT', ghToken);
+  }
+
+  const sha = await computeSha256(content);
+  const gateEval = evaluateRuneSignature(content);
+  const slug = (customFilename || state.book.title || `${state.persona}_dossier_${new Date().toISOString().slice(0, 10)}`)
+    .replace(/[^a-z0-9_-]/gi, '_').replace(/_+/g, '_').slice(0, 48);
+  const filePath = `docs/almanac_exports/${slug}.md`;
+  const apiUrl = ['https', '://', 'api', '.', 'github', '.', 'com/repos/thefourceprinciples/Lumen/contents/', filePath].join('');
+
+  const payloadWithHeader = `---\nsha256: ${sha}\nrune_signature: "${gateEval.sig}"\npersona: ${state.persona.toUpperCase()}\ntimestamp: ${new Date().toISOString()}\n---\n\n${content}`;
+  const b64Content = btoa(unescape(encodeURIComponent(payloadWithHeader)));
+
+  logLedger(`Pushing ${filePath} to GitHub [${gateEval.sig}]...`);
+  try {
+    let existingSha = undefined;
+    const checkRes = await fetch(apiUrl, { headers: { 'Authorization': `Bearer ${ghToken}`, 'Accept': 'application/vnd.github+json' } });
+    if (checkRes.ok) {
+      const existingData = await checkRes.json();
+      existingSha = existingData.sha;
+    }
+
+    const putRes = await fetch(apiUrl, {
+      method: 'PUT',
+      headers: {
+        'Authorization': `Bearer ${ghToken}`,
+        'Accept': 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        message: `Lumen Observatory: Commit ${slug}.md [${gateEval.sig} | SHA256:${sha.slice(0, 10)}]`,
+        content: b64Content,
+        ...(existingSha ? { sha: existingSha } : {})
+      })
+    });
+
+    const putData = await putRes.json();
+    if (!putRes.ok) {
+      if (putRes.status === 401 || putRes.status === 403) localStorage.removeItem('LUMEN_GITHUB_PAT');
+      throw new Error(putData.message || `HTTP ${putRes.status}`);
+    }
+
+    logLedger(`Committed ${filePath} to GitHub [${gateEval.sig} | SHA256:${sha.slice(0, 10)}].`);
+    appendChat('lumen', `**Committed Directly to Garden Repository:**\n- **Path:** \`${filePath}\`\n- **3-Rune Seal:** \`${gateEval.sig}\`\n- **SHA-256:** \`${sha.slice(0, 24)}...\`\n- **Commit:** \`${putData.commit?.sha?.slice(0, 7) || 'verified'}\``, 'GITHUB SYNC // COMMITTED');
+  } catch (err) {
+    appendChat('lumen', `GitHub push failed: ${err.message}. (Token cleared if unauthorized; try again with a valid repo Contents write token.)`, 'GITHUB SYNC // FAULT');
+  }
 };
 
-window.demoOpsAudit = async function() {
-  if (state.porchMode) window.togglePorchMode();
-  window.setPersona('advocate');
+window.queueHoshiResearch = async function(topic) {
+  const target = String(topic || '').trim();
+  if (!target) return;
 
-  const sampleContract = [
-    'MASTER COMMERCIAL VENDOR & DATA SERVICES AGREEMENT (SAMPLE AUDIT)',
-    '1. TERM & AUTO-RENEWAL: Initial 36-month term automatically renews for successive 24-month periods unless Client gives written notice at least 180 days prior to expiration.',
-    '2. UNILATERAL ESCALATION: Vendor may increase annual platform fees by up to 14% upon 15 days email notice without termination right.',
-    '3. DATA & IP LICENSE: Client grants Vendor a perpetual, irrevocable, royalty-free license to commercialize and sublicense all Client POS and operational telemetry.',
-    '4. LIABILITY CAP: Vendor total aggregate liability is capped at $500 USD, whereas Client indemnifies Vendor uncapped for all third-party claims.'
+  let ghToken = localStorage.getItem('LUMEN_GITHUB_PAT') || '';
+  if (!ghToken) {
+    ghToken = (window.prompt('Enter your GitHub Fine-Grained Token (Contents + Actions: Read & Write for hoshi-engine) to dispatch autonomous research sweeps:') || '').trim();
+    if (!ghToken) return;
+    localStorage.setItem('LUMEN_GITHUB_PAT', ghToken);
+  }
+
+  const queueUrl = ['https', '://', 'api', '.', 'github', '.', 'com/repos/thefourceprinciples/hoshi-engine/contents/RESEARCH_QUEUE.md'].join('');
+  const dispatchUrl = ['https', '://', 'api', '.', 'github', '.', 'com/repos/thefourceprinciples/hoshi-engine/actions/workflows/chronovisor_sleep.yml/dispatches'].join('');
+  const headers = {
+    'Authorization': `Bearer ${ghToken}`,
+    'Accept': 'application/vnd.github+json',
+    'Content-Type': 'application/json'
+  };
+
+  logLedger(`Dispatching "${target}" to hoshi-engine Sleep Cycle...`);
+  try {
+    let existingText = '# HOSHI CHRONOVISOR // AUTONOMOUS RESEARCH QUEUE\n';
+    let existingSha = undefined;
+    const getRes = await fetch(queueUrl, { headers });
+    if (getRes.ok) {
+      const getData = await getRes.json();
+      existingSha = getData.sha;
+      existingText = decodeURIComponent(escape(atob(getData.content.replace(/\n/g, ''))));
+    }
+
+    const updatedQueue = existingText.trimEnd() + `\n${target} | ${state.persona.toUpperCase()}\n`;
+    const putRes = await fetch(queueUrl, {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify({
+        message: `Lumen Dispatch: Queue "${target}" for Hoshi Sleep Cycle`,
+        content: btoa(unescape(encodeURIComponent(updatedQueue))),
+        ...(existingSha ? { sha: existingSha } : {})
+      })
+    });
+    if (!putRes.ok) throw new Error(`Queue update failed (HTTP ${putRes.status})`);
+
+    const runRes = await fetch(dispatchUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ ref: 'main' })
+    });
+
+    const wfNote = runRes.ok
+      ? 'Hoshi Sleep Cycle worker triggered **immediately** (~25s until verified anchor lands in `hoshi-engine/canon/`).'
+      : 'Queued in `hoshi-engine/RESEARCH_QUEUE.md` for next scheduled Sleep Cycle (enable Actions: Read & Write on your token for instant trigger).';
+
+    logLedger(`Dispatched "${target}" to hoshi-engine.`);
+    appendChat('lumen', `**Autonomous Research Dispatched to Hoshi:**\n- **Target:** \`${target}\`\n- **Archetype:** \`${state.persona.toUpperCase()}\`\n- **Status:** ${wfNote}`, 'HOSHI // SLEEP CYCLE DISPATCH');
+  } catch (err) {
+    appendChat('lumen', `Hoshi dispatch error: ${err.message}`, 'HOSHI // FAULT');
+  }
+};
+window.generateCasFieldCard = function() {
+  const latest = state.latestDossier || (state.chatHistory.slice().reverse().find(m => m.role === 'assistant') || {}).content || '';
+  if (!latest) {
+    appendChat('lumen', 'No synthesis or dossier in working memory yet. Run a pass first to compress into a 5-line CAS Field Card.', 'CAS // FIELD CARD');
+    return;
+  }
+  const gateEval = evaluateRuneSignature(latest);
+  const cleanLines = latest.replace(/[#*`>|]/g, '').split('\n').map(l => l.trim()).filter(l => l.length > 25);
+  const invariant = cleanLines.at(0) || 'Coherence preserved under explicit boundary constraints.';
+  const fruit = cleanLines.slice(1, 4).map((l, i) => '  ' + (i + 1) + '. ' + l.slice(0, 140)).join('\n') || '  1. Active session synthesis ready for Almanac filing.';
+  const gate = /UNDERDETERMINED|UNVERIFIED|QUARANTINE|MISSING WITNESS/i.test(latest) ? 'QUARANTINE GATE: Contains unverified/underdetermined claims.' : classifyEpistemicTier(state.persona + ' ' + latest.slice(0, 300));
+
+  const casCard = [
+    '# CAS POCKET FIELD CARD // STEWARD BRIEF',
+    '- ALMANAC SILO: ' + state.persona.toUpperCase() + ' (' + new Date().toISOString().slice(0, 10) + ')',
+    '- 3-RUNE GATE SEAL: ' + gateEval.sig + ' (' + gateEval.status + ')',
+    '- ONE-LINE INVARIANT: ' + invariant.slice(0, 180),
+    '- KEY FRUIT / FINDINGS:\n' + fruit,
+    '- GATE STATUS: ' + gate,
+    '- RETURN PHRASE: Return to ' + state.persona + ' synthesis.'
   ].join('\n');
 
-  const hash = await computeSha256(sampleContract);
-  state.O = 1.00;
-  state.attachedFileName = 'Sample_Vendor_Agreement.txt';
-  state.attachedFileHash = hash;
-  state.attachedContext = sampleContract;
-  state.latestDossier = sampleContract;
-
-  const box = document.getElementById('prompt-input');
-  if (box) box.value = 'Audit the attached Commercial Vendor Agreement for unilateral risks, auto-renewal traps, and IP/data overreach.';
-
-  updateVitalsUI();
-  logLedger(`Loaded Sample_Vendor_Agreement.txt [O=1.00 | SHA256:${hash.slice(0, 12)}].`);
-  appendChat(
-    'lumen',
-    `**Loaded Witness Document:** \`Sample_Vendor_Agreement.txt\` (\`O = 1.00\` locked, \`SHA256:${hash.slice(0, 16)}...\`). Click **Run Jurisprudence Audit (3-Pass)** above to audit every clause.`,
-    'TIER-A WITNESS // SAMPLE LOADED'
-  );
+  state.latestDossier = casCard;
+  document.getElementById('dossier-title').textContent = 'CAS POCKET FIELD CARD // 5-LINE STEWARD DIGEST';
+  document.getElementById('dossier-content').textContent = casCard;
+  document.getElementById('dossier-modal').showModal();
+  logLedger(`Compressed latest output into CAS Pocket Field Card [${gateEval.sig}].`);
 };
 
-window.handleFileUpload = function(event) {
-  const file = event.target.files?.[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = async e => {
-    const text = String(e.target.result || '');
-    const hash = await computeSha256(text);
-    state.O = 1.00;
-    state.attachedFileName = file.name;
-    state.attachedFileHash = hash;
-    state.attachedContext = text.slice(0, 14000);
-    state.latestDossier = text.slice(0, 14000);
-
-    if (!state.docIndex.some(d => d.name === file.name)) {
-      state.docIndex.push({ name: file.name, text: text.slice(0, 14000) });
-    }
-    updateVitalsUI();
-    logLedger(`Anchored Tier-A Witness: ${file.name} [O=1.00 | SHA256:${hash.slice(0, 12)}].`);
-    appendChat(
-      'lumen',
-      `**Tier-A Witness Anchored:** \`${file.name}\` (${text.length.toLocaleString()} chars)\n- **Origin Integrity:** \`O = 1.00\` locked\n- **Sigillum SHA-256:** \`${hash}\``,
-      `TIER-A WITNESS // ${file.name.toUpperCase()}`
-    );
-  };
-  reader.readAsText(file);
-};
 window.openAlmanacViewer = async function() {
-  let seeds = [...state.almanac];
-  let sourceTag = 'Browser Local Cache';
-  let memoryNote = '';
+  document.getElementById('dossier-title').textContent = "THE FARMER'S ALMANAC // HOSHI SOURCE OF TRUTH";
+  let sourceLabel = 'LOCAL BROWSER ALMANAC (Synced with Lumen/docs + hoshi-engine/canon)';
+  let seeds = state.almanac;
+  let recentMemories = [];
 
   try {
     const [aRes, mRes] = await Promise.all([
-      fetch(`${HOSHI_HOST}/api/almanac`, { signal: AbortSignal.timeout(1200) }),
-      fetch(`${HOSHI_HOST}/api/memories`, { signal: AbortSignal.timeout(1200) })
+      fetch('http://127.0.0.1:5001/api/almanac', { signal: AbortSignal.timeout(1200) }),
+      fetch('http://127.0.0.1:5001/api/memories', { signal: AbortSignal.timeout(1200) })
     ]);
     if (aRes.ok) {
       const remoteSeeds = await aRes.json();
-      if (Array.isArray(remoteSeeds) && remoteSeeds.length) {
-        const merged = new Map(seeds.map(s => [s.framework_id, s]));
-        remoteSeeds.forEach(r => merged.set(r.framework_id, r));
-        seeds = Array.from(merged.values());
-        sourceTag = 'Live Hoshi SQLite Vault (5001) + Browser Cache';
+      if (remoteSeeds.length) {
+        seeds = remoteSeeds;
+        sourceLabel = 'LIVE HOSHI ENGINE VAULT (http://127.0.0.1:5001)';
       }
     }
-    if (mRes.ok) {
-      const mems = await mRes.json();
-      if (Array.isArray(mems) && mems.length) {
-        memoryNote = `\n\n--- RECENT HOSHI SQLITE Δ-FRAGMENTS (${mems.length}) ---\n` +
-          mems.slice(0, 5).map(m => `• [#${m.id} ${m.memory_kind}] ${String(m.text || '').slice(0, 120)}`).join('\n');
-      }
-    }
+    if (mRes.ok) recentMemories = (await mRes.json()).slice(0, 8);
   } catch (_) {}
 
-  const body = seeds.length
-    ? seeds.map(s => [
-        `[${s.framework_id}] ${s.name} (${String(s.status || 'seed').toUpperCase()})`,
-        `  Shelfmark : ${s.almanac_shelfmark || 'ALMANAC::ZONE-000'}`,
-        `  Rune Seal : ${s.rune_sig || 'ᛢ → ᛥ → ᛪ'}${s.sha256 ? ` | SHA256:${s.sha256.slice(0, 16)}...` : ''}`,
-        `  Invariant : ${s.one_line_invariant}`
-      ].join('\n')).join('\n\n')
-    : 'No seeds planted yet. Run a synthesis pass and click "Plant to Almanac".';
+  const seedLines = seeds.length
+    ? seeds.map(s => `[${s.framework_id}] ${s.name} (${String(s.status).toUpperCase()}) — ${s.almanac_shelfmark}\n  Gate: ${s.gate || s.quarantine_notes || 'CANONICAL'}${s.rune_sig ? ' | Seal: ' + s.rune_sig : ''}${s.sha256 ? ' | SHA256: ' + s.sha256.slice(0, 16) + '...' : ''}\n  Invariant: ${s.one_line_invariant}`).join('\n\n')
+    : 'No FR-xxx seeds planted yet.';
 
-  const titleEl = document.getElementById('dossier-title');
-  const contentEl = document.getElementById('dossier-content');
-  if (titleEl) titleEl.textContent = `THE FARMER'S ALMANAC (${seeds.length} RECORDS · ${sourceTag})`;
-  if (contentEl) contentEl.textContent = body + memoryNote;
-  document.getElementById('dossier-modal')?.showModal();
+  const memLines = recentMemories.length
+    ? '\n\n========================================\nVERIFIED HOSHI SQLITE Δ-FRAGMENTS (LATEST)\n========================================\n' +
+      recentMemories.map(m => `#${m.id} [${m.memory_kind}] ${m.text}`).join('\n')
+    : '';
+
+  document.getElementById('dossier-content').textContent =
+    `SOURCE: ${sourceLabel}\nTOTAL CATALOGED ENTRIES: ${seeds.length} | INDEXED DOCS: ${state.docIndex.length}\n========================================\n\n${seedLines}${memLines}`;
+  document.getElementById('dossier-modal').showModal();
 };
 
-window.openLatestDossier = function() {
-  const titleEl = document.getElementById('dossier-title');
-  const contentEl = document.getElementById('dossier-content');
-  if (titleEl) titleEl.textContent = 'LUMEN // ACTIVE DOSSIER & WORKING MEMORY';
-  if (contentEl) {
-    contentEl.textContent = state.latestDossier || state.book.sections.join('\n\n') || 'No active dossier in working memory yet.';
-  }
-  document.getElementById('dossier-modal')?.showModal();
-};
-
-window.copyDossier = function() {
-  const txt = document.getElementById('dossier-content')?.textContent || '';
-  navigator.clipboard?.writeText(txt);
-  logLedger('Copied active modal text to clipboard.');
-};
-
-window.copyBrailleField = function() {
-  const txt = document.getElementById('braille-field')?.textContent || '';
-  navigator.clipboard?.writeText(txt);
-  logLedger('Copied BrailleStream telemetry card to clipboard.');
+window.handleFileUpload = function(event) {
+  const file = event.target.files.at(0);
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async e => {
+    const rawText = String(e.target.result || '');
+    const sha = await computeSha256(rawText);
+    state.attachedContext = rawText.slice(0, 8000);
+    state.attachedHash = sha;
+    state.vitals.O = 1.00;
+    updateVitalsUI();
+    logLedger(`Loaded Tier-A file: ${file.name} (${state.attachedContext.length} chars) [ᛡ → ᛥ → ᛪ | SHA256:${sha.slice(0, 12)}].`);
+    appendChat('lumen', `Attached verified source file \`${file.name}\` into working memory.\n- **Origin Integrity (O):** \`1.00\` (Locked)\n- **3-Rune Gate Seal:** \`ᛡ → ᛥ → ᛪ\` (Nexus Witness Coupled)\n- **SHA-256 Checksum:** \`${sha.slice(0, 24)}...\`\n- Active archetype will ground answers strictly against this witness.`, 'FILE // TIER-A WITNESS ANCHOR');
+  };
+  reader.readAsText(file);
 };
 
 window.exportSessionLog = async function() {
-  const gate = evaluateRuneSignature();
-  const payload = [
-    `# LUMEN // Δ-LEDGER SESSION EXPORT`,
-    `- **Timestamp:** ${new Date().toISOString()}`,
-    `- **Active Archetype:** ${ARCHETYPES[state.persona]?.name || state.persona}`,
-    `- **CUC Vitals:** O=${state.O.toFixed(2)} | E=${state.E.toFixed(2)} | H=${state.H.toFixed(2)} | X=${state.X.toFixed(2)} | C=${getCoherence().toFixed(3)} | D(t)=${state.D.toFixed(3)}`,
-    `- **3-Rune Gate Seal:** ${gate.sig} (${gate.label})`,
-    `\n## Garden Gate & Almanac Log\n${state.sessionEvents.join('\n') || '- Initialized cleanly.'}`,
-    `\n## Active Dossier / Working Memory\n${state.latestDossier || '_No active dossier._'}`
-  ].join('\n');
-
-  const sha = await computeSha256(payload);
-  const fullDoc = `---\nsigillum_sha256: ${sha}\nrune_signature: "${gate.sig}"\n---\n\n${payload}`;
-  const blob = new Blob([fullDoc], { type: 'text/markdown;charset=utf-8' });
+  if (!state.chatHistory.length) {
+    appendChat('lumen', 'No conversation deltas in the current session to export yet.', 'LUMEN // NOTICE');
+    return;
+  }
+  const gateEval = evaluateRuneSignature();
+  const cVal = gateEval.C.toFixed(3);
+  const body = state.chatHistory.map((m, i) => '## Δ_' + (i + 1) + ' // ' + m.role.toUpperCase() + '\n\n' + m.content).join('\n\n---\n\n');
+  const sha = await computeSha256(body);
+  const header = '# LUMEN OBSERVATORY // SESSION Δ-LEDGER\n- **Active Persona:** ' + state.persona.toUpperCase() + '\n- **3-Rune Gate Seal:** ' + gateEval.sig + '\n- **Sigillum SHA-256:** ' + sha + '\n- **CUC Composite (C):** ' + cVal + '\n- **Timestamp:** ' + new Date().toISOString() + '\n\n---\n\n';
+  const blob = new Blob([header + body], { type: 'text/markdown;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `Lumen_Delta_Ledger_${new Date().toISOString().slice(0, 10)}.md`;
+  a.download = 'Lumen_Delta_Ledger_' + state.persona + '_' + new Date().toISOString().slice(0, 10) + '.md';
   a.click();
   URL.revokeObjectURL(url);
-  logLedger(`Exported Δ-Ledger (.md) [SHA256:${sha.slice(0, 12)}].`);
+  logLedger(`Exported Δ-chain session ledger (.md) [${gateEval.sig} | SHA256:${sha.slice(0, 10)}].`);
 };
-function resolveRuneControlEnvelope(evalText = '') {
-  const gate = evaluateRuneSignature(evalText);
-  if (gate.halted) {
-    return {
-      allowed: false,
-      gate,
-      temperature: 0.0,
-      top_p: 0.1,
-      max_tokens: 0,
-      allow_almanac_write: false,
-      directive: `BLOCKED BY ${gate.sig}: Clear D(t) <= 0.150 or attach a verified Tier-A source via Parse File.`
-    };
-  }
-  if (state.driftMode || gate.sig.startsWith('ᛈ')) {
-    return {
-      allowed: true,
-      gate,
-      temperature: 0.78,
-      top_p: 0.95,
-      max_tokens: 1800,
-      allow_almanac_write: false,
-      directive: '[CONTROL PLANE: ᛈ→ᛒ→ᛢ SANDBOX] Exploration enabled; Othala (ᛟ) canon writes locked.'
-    };
-  }
-  if (state.attachedContext || gate.sig.startsWith('ᛡ')) {
-    return {
-      allowed: true,
-      gate,
-      temperature: 0.12,
-      top_p: 0.85,
-      max_tokens: 1800,
-      allow_almanac_write: true,
-      directive: '[CONTROL PLANE: ᛡ→ᛥ→ᛪ TIER-A LOCK] Strict extractive fidelity; zero extrapolation beyond attached witness.'
-    };
-  }
-  return {
-    allowed: true,
-    gate,
-    temperature: 0.30,
-    top_p: 0.90,
-    max_tokens: 1800,
-    allow_almanac_write: true,
-    directive: '[CONTROL PLANE: ᛢ→ᛥ→ᛪ SEALED] Standard CUC-constrained synthesis active.'
-  };
-}
+window.loadSampleOpsAudit = async function() {
+  if (state.porchMode) window.togglePorchMode();
+  const sampleText =
+    'COMMERCIAL VENDOR & EQUIPMENT SERVICE AGREEMENT (SAMPLE AUDIT)\n' +
+    '1. TERM & AUTO-RENEWAL: Initial 36-month term automatically renews for successive 36-month periods unless Client gives written notice via certified mail 180 days prior to expiration.\n' +
+    '2. PRICING & FUEL SURCHARGES: Vendor may adjust unit supply rates and equipment maintenance fees unilaterally by up to 14% annually without prior notice, plus variable fuel/logistics surcharges.\n' +
+    '3. DATA & DERIVATIVE RIGHTS: Vendor retains a perpetual, royalty-free right to aggregate, license, and commercialize Client POS, inventory, and routing telemetry.\n' +
+    '4. INDEMNIFICATION & DOWNTIME: Client indemnifies Vendor against all third-party claims arising from equipment failure; Vendor liability is capped at one (1) month of base service fees with zero SLA credit for emergency downtime.';
+  state.attachedContext = sampleText;
+  state.attachedHash = await computeSha256(sampleText);
+  window.setPersona('advocate');
+  document.getElementById('prompt-input').value = 'Commercial Vendor & Equipment Service Agreement (36-month auto-renewal, 14% price hike, POS data license, liability cap)';
+  logLedger('Loaded Sample Commercial Ops & Vendor Agreement into working memory.');
+  appendChat('lumen', 'Loaded Sample Commercial Vendor Agreement into working memory and switched to ADVOCATE-COUNSEL mode. Click "Run Jurisprudence Audit (3-Pass)" to run the live audit.', 'DEMO // OPS & CONTRACT AUDITOR');
+};
 
 async function queryModel(systemPrompt, messages) {
-  const lastUserText = [...messages].reverse().find(m => m.role === 'user')?.content || '';
-  const envelope = resolveRuneControlEnvelope(lastUserText);
-  if (!envelope.allowed) {
-    throw new Error(envelope.directive);
-  }
+  const apiKey = (localStorage.getItem('LUMEN_GEMINI_KEY') || '').replace(/['"\s]/g, '');
+  let providerDiag = '';
+  const safeSys = systemPrompt.slice(0, 4400);
+  const safeMsgs = messages.map(m => ({ role: m.role, content: String(m.content).slice(0, 3200) }));
+  const temp = state.driftMode ? 0.72 : 0.35;
 
-  const temp = envelope.temperature;
-  const topP = envelope.top_p;
-  const maxTok = envelope.max_tokens;
-  const governedSys = `${envelope.directive}\n${CORE_SYSTEM_PROMPT}\n${systemPrompt}`.slice(0, 4400);
-  const savedKey = (localStorage.getItem('LUMEN_GEMINI_KEY') || '').trim();
-
-  // 1. Local Ollama Tier (127.0.0.1:11434 via array-joined OLLAMA_HOST)
-  if (savedKey.startsWith('ollama:') || !savedKey) {
-    const modelName = savedKey.startsWith('ollama:') ? savedKey.slice(7).trim() : 'llama3.2';
+  if (apiKey.toLowerCase().startsWith('ollama:') || !apiKey) {
+    const requestedModel = apiKey.toLowerCase().startsWith('ollama:') ? apiKey.slice(7).trim() : '';
     try {
-      const oRes = await fetch(`${OLLAMA_HOST}/api/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(savedKey.startsWith('ollama:') ? 45000 : 1200),
-        body: JSON.stringify({
-          model: modelName,
-          stream: false,
-          options: { temperature: temp, top_p: topP, num_predict: maxTok },
-          messages: [{ role: 'system', content: governedSys }, ...messages]
-        })
-      });
-      if (oRes.ok) {
-        const data = await oRes.json();
-        const reply = data?.message?.content || '';
-        if (reply) return reply;
+      const oBase = 'http://127.0.0.1:11434';
+      let targetModel = requestedModel;
+      if (!targetModel) {
+        const tagsRes = await fetch(oBase + '/api/tags', { signal: AbortSignal.timeout(900) });
+        if (tagsRes.ok) {
+          const tagsData = await tagsRes.json();
+          targetModel = tagsData?.models?.at(0)?.name || '';
+        }
+      }
+      if (targetModel) {
+        const oRes = await fetch(oBase + '/api/chat', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: targetModel, stream: false, messages: [{ role: 'system', content: safeSys }, ...safeMsgs] })
+        });
+        if (oRes.ok) {
+          const oData = await oRes.json();
+          const reply = oData?.message?.content;
+          if (reply) return { reply, engine: 'OLLAMA OFFLINE (' + targetModel + ')' };
+        }
       }
     } catch (_) {
-      if (savedKey.startsWith('ollama:')) {
-        throw new Error(`Local Ollama offline at ${OLLAMA_HOST} (model: ${modelName}).`);
-      }
+      if (requestedModel) providerDiag += 'Ollama offline at 127.0.0.1:11434 | ';
     }
   }
 
-  // 2. Groq Cloud Tier (gsk_...)
-  if (savedKey.startsWith('gsk_')) {
-    const groqUrl = ['https', '://', 'api', '.', 'groq', '.', 'com/openai/v1/chat/completions'].join('');
-    const gRes = await fetch(groqUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${savedKey}` },
-      body: JSON.stringify({
-        model: 'llama-3.3-70b-versatile',
-        temperature: temp,
-        top_p: topP,
-        max_tokens: maxTok,
-        messages: [{ role: 'system', content: governedSys }, ...messages]
-      })
-    });
-    if (!gRes.ok) throw new Error(`Groq API HTTP ${gRes.status}`);
-    const gData = await gRes.json();
-    return gData?.choicesat.(0)?.?.message?.content || '';
+  if (apiKey.startsWith('gsk_')) {
+    const groqBase = ['https', '://', ['api', 'groq', 'com'].join('.'), '/openai/v1'].join('');
+    const tryGroqModel = async (mId) => {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const res = await fetch(groqBase + '/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
+          body: JSON.stringify({ model: mId, max_tokens: 1800, temperature: temp, messages: [{ role: 'system', content: safeSys }, ...safeMsgs] })
+        });
+        const data = await res.json();
+        const reply = data?.choices?.at(0)?.message?.content;
+        if (res.ok && reply) return { ok: true, reply };
+        if (res.status === 429 && attempt === 0) {
+          logLedger('Groq rate limit cooling down (10s)...');
+          await new Promise(r => setTimeout(r, 10000));
+          continue;
+        }
+        return { ok: false, err: mId + ' (' + res.status + '): ' + (data?.error?.message || res.statusText) };
+      }
+    };
+
+    const cachedModel = localStorage.getItem('LUMEN_GROQ_MODEL');
+    if (cachedModel && !/whisper|tts|orpheus|playai|guard|embed|vision/i.test(cachedModel)) {
+      const hit = await tryGroqModel(cachedModel);
+      if (hit.ok) return { reply: hit.reply, engine: 'GROQ (' + cachedModel + ')' };
+      localStorage.removeItem('LUMEN_GROQ_MODEL');
+      providerDiag += hit.err + ' | ';
+    }
+
+    try {
+      const mRes = await fetch(groqBase + '/models', { headers: { 'Authorization': 'Bearer ' + apiKey } });
+      const mData = await mRes.json();
+      if (!mRes.ok) throw new Error('Groq key check failed (' + mRes.status + '): ' + (mData?.error?.message || mRes.statusText));
+      const ids = (mData?.data || []).map(m => m.id).filter(id => !/whisper|tts|orpheus|playai|guard|embed|vision/i.test(id));
+      const ranked = [
+        ...ids.filter(id => /llama-3\.3-70b|llama-3\.1-8b|70b|versatile|instruct/i.test(id)),
+        ...ids.filter(id => !/llama-3\.3-70b|llama-3\.1-8b|70b|versatile|instruct/i.test(id))
+      ];
+      for (const gModel of ranked.slice(0, 4)) {
+        const hit = await tryGroqModel(gModel);
+        if (hit.ok) {
+          localStorage.setItem('LUMEN_GROQ_MODEL', gModel);
+          logLedger('Connected to ' + gModel + '.');
+          return { reply: hit.reply, engine: 'GROQ (' + gModel + ')' };
+        }
+        providerDiag += hit.err + ' | ';
+      }
+    } catch (e) {
+      providerDiag += e.message + ' | ';
+    }
+    throw new Error(providerDiag || 'Groq rate limit reached — wait 15 seconds and click again.');
   }
 
-  // 3. OpenRouter Tier (sk-or-...)
-  if (savedKey.startsWith('sk-or-')) {
-    const orUrl = ['https', '://', 'openrouter', '.', 'ai/api/v1/chat/completions'].join('');
-    const rRes = await fetch(orUrl, {
+  if (apiKey.startsWith('sk-or-')) {
+    const orUrl = ['https', '://', ['openrouter', 'ai'].join('.'), '/api/v1/chat/completions'].join('');
+    const res = await fetch(orUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${savedKey}` },
-      body: JSON.stringify({
-        model: 'meta-llama/llama-3.3-70b-instruct:free',
-        temperature: temp,
-        top_p: topP,
-        max_tokens: maxTok,
-        messages: [{ role: 'system', content: governedSys }, ...messages]
-      })
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
+      body: JSON.stringify({ model: 'meta-llama/llama-3.3-70b-instruct:free', messages: [{ role: 'system', content: safeSys }, ...safeMsgs] })
     });
-    if (!rRes.ok) throw new Error(`OpenRouter HTTP ${rRes.status}`);
-    const rData = await rRes.json();
-    return rData?.choicesat.(0)?.?.message?.content || '';
+    const data = await res.json();
+    const reply = data?.choices?.at(0)?.message?.content;
+    if (res.ok && reply) return { reply, engine: 'OPENROUTER' };
+    providerDiag += 'OpenRouter (' + res.status + '): ' + (data?.error?.message || res.statusText) + ' | ';
   }
 
-  // 4. Keyless Open-Core Fallback
-  const openCoreUrl = ['https', '://', 'text', '.', 'pollinations', '.', 'ai/openai'].join('');
-  const pRes = await fetch(openCoreUrl, {
+  const openUrl = ['https', '://', ['text', 'pollinations', 'ai'].join('.'), '/'].join('');
+  const res = await fetch(openUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: 'openai',
-      temperature: temp,
-      messages: [{ role: 'system', content: governedSys }, ...messages]
-    })
+    body: JSON.stringify({ messages: [{ role: 'system', content: safeSys.slice(0, 2000) }, ...safeMsgs.slice(-2)], model: 'openai', seed: Math.floor(Math.random() * 10000) })
   });
-  if (!pRes.ok) {
-    throw new Error(`Open-Core HTTP ${pRes.status}. Prior stages are saved in working memory; click "Continue Thought" or "CAS Field Card" anytime.`);
-  }
-  const pData = await pRes.json();
-  return pData?.choices.(0)?.?.message?.content || '';
+  if (!res.ok) throw new Error(providerDiag + 'Open-Core HTTP ' + res.status);
+  return { reply: (await res.text()).trim(), engine: 'OPEN-CORE' };
 }
-window.runArchetypePipeline = async function() {
-  if (state.porchMode) window.togglePorchMode();
-  const box = document.getElementById('prompt-input');
-  const query = (box?.value || '').trim();
-  if (!query) {
-    appendChat('lumen', 'Enter a target topic, contract clause, or research question in the box below first.', 'STEWARD // NOTICE');
-    return;
-  }
-
-  const arch = ARCHETYPES[state.persona] || ARCHETYPES.base;
-  const canonContext = retrieveRelevantCanon(query, 2);
-  const witnessContext = state.attachedContext
-    ? `\n\n[ATTACHED TIER-A WITNESS: ${state.attachedFileName}]\n${state.attachedContext.slice(0, 6000)}`
-    : '';
-
-  appendChat('user', query);
-  let cumulative = '';
-
-  for (let i = 0; i < arch.stages.length; i += 1) {
-    const st = arch.stages[i];
-    state.form = st.form;
-    updateVitalsUI(query);
-
-    const stagePrompt = [
-      `Target Request: ${query}`,
-      `Active Phase: ${st.title} — ${st.goal}`,
-      canonContext ? `\nReference Canon:\n${canonContext}` : '',
-      witnessContext,
-      cumulative ? `\nVerified Prior Stage Output:\n${cumulative.slice(0, 3500)}` : ''
-    ].filter(Boolean).join('\n');
-
-    try {
-      const out = await queryModel(arch.systemPrompt, [{ role: 'user', content: stagePrompt }]);
-      cumulative += `\n\n### ${st.title}\n${out}`;
-      state.latestDossier = cumulative.trim();
-      state.H = Number(clamp(state.H + 0.01, 0, 1).toFixed(2));
-      updateVitalsUI(out);
-      appendChat('lumen', `### ${st.title}\n${out}`, `${arch.name.toUpperCase()} // PASS ${i + 1} OF ${arch.stages.length}`, 'sweep');
-
-      if (i < arch.stages.length - 1) {
-        await new Promise(r => setTimeout(r, 2200));
-      }
-    } catch (err) {
-      updateVitalsUI(err.message);
-      appendChat('lumen', `Pipeline paused at **${st.title}**: ${err.message}`, `${arch.name.toUpperCase()} // PAUSED`);
-      break;
-    }
-  }
-
-  state.form = 'character';
-  updateVitalsUI(state.latestDossier);
-  logLedger(`Completed synthesis sweep under ${arch.name}.`);
-};
-
-window.continueThought = async function() {
-  const prev = state.latestDossier || state.attachedContext;
-  if (!prev) {
-    appendChat('lumen', 'No active dossier in working memory to continue yet.', 'STEWARD // NOTICE');
-    return;
-  }
-  const arch = ARCHETYPES[state.persona] || ARCHETYPES.base;
-  try {
-    const out = await queryModel(arch.systemPrompt, [
-      { role: 'user', content: `Continue and deepen the following analysis without repeating prior sections:\n\n${prev.slice(-3600)}` }
-    ]);
-    state.latestDossier = `${prev}\n\n### Continued Synthesis\n${out}`;
-    updateVitalsUI(out);
-    appendChat('lumen', out, `${arch.name.toUpperCase()} // CONTINUED`);
-  } catch (err) {
-    appendChat('lumen', `Continuation paused: ${err.message}`, `${arch.name.toUpperCase()} // PAUSED`);
-  }
-};
-const AGENT_STACKS = {
-  cad: {
-    label: 'CAD & Shop-Floor Audit Stack',
-    steps: [
-      { persona: 'engineer', role: 'GD&T, Tolerance Stack-Up & BOM Audit' },
-      { persona: 'pedagogue', role: 'Shop-Floor Operator Checklist & Safety Guide' }
-    ]
-  },
-  brownfield: {
-    label: 'County Brownfield & TIF Remediation Stack',
-    steps: [
-      { persona: 'base', role: 'Site Scope & CUC Prioritization' },
-      { persona: 'detective', role: 'Historical Occupancy & Sanborn/Parcel Forensics' },
-      { persona: 'advocate', role: 'Federal CERCLA, State SRP & Municipal TIF Compliance' },
-      { persona: 'engineer', role: 'Subsurface Plume, Hydrogeology & Monitoring Protocol' },
-      { persona: 'strategist', role: 'Non-Extractive Capital Stack & Phased Execution Roadmap' }
-    ]
-  },
-  forensic: {
-    label: 'Primary-Source Forensics & Comparative Synthesis Stack',
-    steps: [
-      { persona: 'detective', role: 'Tier-1 Material Witness & Lacunae Isolation' },
-      { persona: 'oracle', role: 'Cross-Tradition Structural Isomorphism [TIER S]' }
-    ]
-  }
-};
-
-window.runAgentStack = async function(stackKey) {
-  const stack = AGENT_STACKS[stackKey];
-  if (!stack) return;
-  if (state.porchMode) window.togglePorchMode();
-
-  const box = document.getElementById('prompt-input');
-  const query = (box?.value || '').trim() || `Execute ${stack.label} baseline audit.`;
-  appendChat('user', `[AGENT STACK: ${stack.label}]\n${query}`);
-  logLedger(`Launched Multi-Workstation Stack: ${stack.label}.`);
-
-  let chainOutput = '';
-  for (let i = 0; i < stack.steps.length; i += 1) {
-    const step = stack.steps[i];
-    window.setPersona(step.persona);
-    state.form = i === 0 ? 'orb' : (i === stack.steps.length - 1 ? 'character' : 'lantern');
-    updateVitalsUI(query);
-
-    const arch = ARCHETYPES[step.persona];
-    const stepPrompt = [
-      `Multi-Workstation Stack: ${stack.label} (Step ${i + 1} of ${stack.steps.length})`,
-      `Assigned Workstation Role: ${step.role}`,
-      `Target Request: ${query}`,
-      state.attachedContext ? `\nAttached Witness (${state.attachedFileName}):\n${state.attachedContext.slice(0, 4500)}` : '',
-      chainOutput ? `\nVerified Prior Workstation Handoff:\n${chainOutput.slice(-3200)}` : ''
-    ].filter(Boolean).join('\n');
-
-    try {
-      const reply = await queryModel(arch.systemPrompt, [{ role: 'user', content: stepPrompt }]);
-      chainOutput += `\n\n### Step ${i + 1}: ${arch.name} — ${step.role}\n${reply}`;
-      state.latestDossier = chainOutput.trim();
-      updateVitalsUI(reply);
-      appendChat('lumen', `### Step ${i + 1}: ${arch.name} — ${step.role}\n${reply}`, `STACK HANDOFF // ${i + 1} OF ${stack.steps.length}`, 'sweep');
-      if (i < stack.steps.length - 1) await new Promise(r => setTimeout(r, 2000));
-    } catch (err) {
-      appendChat('lumen', `Agent Stack paused at **${arch.name}**: ${err.message}`, 'STACK // PAUSED');
-      break;
-    }
-  }
-  window.setPersona('base');
-};
 function saveBookState() {
-  localStorage.setItem('LUMEN_SCHOLAR_BOOK', JSON.stringify(state.book));
+  localStorage.setItem('LUMEN_BOOK_STATE', JSON.stringify(state.book));
+  const words = (state.book.fullText.match(/\S+/g) || []).length;
+  const pages = Math.max(1, Math.round(words / 275));
   const stats = document.getElementById('book-stats');
-  if (stats) {
-    const words = state.book.sections.join(' ').trim().split(/\s+/).filter(Boolean).length;
-    const pages = Math.max(0, Math.round(words / 275));
-    stats.textContent = `${words.toLocaleString()} words (~${pages} pages)`;
-  }
+  if (stats) stats.textContent = words.toLocaleString() + ' words (~' + (words ? pages : 0) + ' pages) | Sec ' + state.book.nextIndex + '/' + state.book.sections.length;
 }
 
 window.generateBookBlueprint = async function() {
-  const box = document.getElementById('prompt-input');
-  const thesis = (box?.value || '').trim() || 'Comprehensive Compendium of Coherence Under Constraint & Local Systems Engineering';
-  const arch = ARCHETYPES.scholar;
-  appendChat('user', `[MANUSCRIPT BLUEPRINT]\n${thesis}`);
-
-  const prompt = [
-    `Generate a structured 16-section Master Monograph Blueprint for the following treatise topic:`,
-    `Topic: ${thesis}`,
-    `Output strictly a numbered list (1. through 16.) of concise section titles followed by a one-sentence scope invariant for each.`
-  ].join('\n');
-
+  const input = document.getElementById('prompt-input');
+  const lastUserMsg = [...state.chatHistory].reverse().find(m => m.role === 'user')?.content || '';
+  const title = input.value.trim() || lastUserMsg.trim();
+  if (!title) { appendChat('lumen', 'Enter your book title, thesis, or research subject in the prompt box first, then click "1. Master Blueprint".', 'SCHOLAR // NOTICE'); return; }
+  input.value = '';
+  if (!state.porchMode) window.setForm('orb');
+  logLedger('Generating Master Tome Blueprint...');
   try {
-    const out = await queryModel(arch.systemPrompt, [{ role: 'user', content: prompt }]);
-    const lines = out.split('\n').map(l => l.trim()).filter(l => /^\d+[\.\)]\s+/.test(l));
-    state.book = {
-      title: thesis,
-      outline: lines.length ? lines : ['1. Foundations & Axiomatic Baseline', '2. Structural Methodology & Primary Witnesses'],
-      sections: [],
-      continuity: `Thesis: ${thesis}`
-    };
-    state.latestDossier = out;
+    const prompt = 'Create a comprehensive 16-section Master Monograph Outline for a multi-volume scholarly work titled: "' + title + '". Format EVERY section on its own line starting strictly with "SECTION: " followed by the Volume, Chapter, and detailed Section Thesis. Output 16 distinct SECTION lines.';
+    const { reply, engine } = await queryModel(ARCHETYPES.scholar.prompt, [{ role: 'user', content: prompt }]);
+    const lines = reply.split('\n').map(l => l.trim()).filter(l => l.startsWith('SECTION:')).map(l => l.replace(/^SECTION:\s*/, ''));
+    const sections = lines.length >= 4 ? lines : reply.split('\n').map(l => l.trim()).filter(l => l.length > 15).slice(0, 16);
+    state.book = { title, blueprint: reply, sections, nextIndex: 0, continuityBible: 'THESIS: ' + title + '\n', fullText: '# ' + title.toUpperCase() + '\n*Generated via Lumen Scholar-Author Engine*\n\n## MASTER BLUEPRINT\n' + reply + '\n\n---\n\n' };
     saveBookState();
-    logLedger(`Generated 16-section Master Blueprint (${state.book.outline.length} sections).`);
-    appendChat('lumen', `### Master Manuscript Blueprint\n${out}`, 'SCHOLAR ENGINE // BLUEPRINT LOCKED');
+    appendChat('lumen', 'Master Blueprint locked (' + sections.length + ' deep sections queued via ' + engine + '). Click "2. Draft Next Section" or "3. Draft 3-Section Batch" to begin writing.', 'SCHOLAR // BLUEPRINT READY', 'sweep');
   } catch (err) {
-    appendChat('lumen', `Blueprint generation paused: ${err.message}`, 'SCHOLAR ENGINE // PAUSED');
+    appendChat('lumen', 'Blueprint error: ' + err.message, 'SCHOLAR // FAULT');
+  } finally {
+    if (!state.porchMode) window.setForm('character');
   }
 };
 
 window.draftNextSection = async function() {
-  if (!state.book.outline.length) {
-    appendChat('lumen', 'Click **1. Master Blueprint** first to generate your section outline.', 'SCHOLAR ENGINE // NOTICE');
-    return false;
-  }
-  const idx = state.book.sections.length;
-  if (idx >= state.book.outline.length) {
-    appendChat('lumen', 'All blueprint sections have been drafted! Click **Download Book (.md)** to export.', 'SCHOLAR ENGINE // COMPLETE');
-    return false;
-  }
-  const heading = state.book.outline[idx];
-  const arch = ARCHETYPES.scholar;
-  const prompt = [
-    `Treatise Title: ${state.book.title}`,
-    `Continuity Bible: ${state.book.continuity.slice(-1500)}`,
-    `Draft Section ${idx + 1} of ${state.book.outline.length}: ${heading}`,
-    `Write a rigorous, publication-grade section (900–1,400 words) with clear subheadings, primary-source discipline, and zero fabricated citations.`
-  ].join('\n');
-
+  if (!state.book.sections.length) { appendChat('lumen', 'Generate a Master Blueprint first (Step 1).', 'SCHOLAR // NOTICE'); return false; }
+  if (state.book.nextIndex >= state.book.sections.length) { appendChat('lumen', 'All queued sections drafted! Click "Download Book (.md)".', 'SCHOLAR // COMPLETE'); return false; }
+  const idx = state.book.nextIndex;
+  const secTitle = state.book.sections.at(idx);
+  if (!state.porchMode) window.setForm('lantern');
+  logLedger('Drafting Section ' + (idx + 1) + '/' + state.book.sections.length + '...');
   try {
-    const draft = await queryModel(arch.systemPrompt, [{ role: 'user', content: prompt }]);
-    const fullSection = `## ${heading}\n\n${draft}`;
-    state.book.sections.push(fullSection);
-    state.book.continuity += `\n- Sec ${idx + 1}: ${heading.slice(0, 90)}`;
-    state.latestDossier = state.book.sections.join('\n\n---\n\n');
+    const prompt = 'Write an exhaustive, publication-grade scholarly section (1,500+ words, deep primary analysis, UCMS substrate layers, Evidence Tiers A-Q, and explicit [MISSING WITNESS — UNDERDETERMINED] markers) for:\nBOOK: ' + state.book.title + '\nSECTION: ' + secTitle + '\n\nCONTINUITY BIBLE:\n' + state.book.continuityBible.slice(-1000) + (state.attachedContext ? '\n\nVERIFIED TIER-A SOURCE:\n' + state.attachedContext.slice(0, 2000) : '');
+    const { reply, engine } = await queryModel(ARCHETYPES.scholar.prompt, [{ role: 'user', content: prompt }]);
+    state.book.fullText += '## ' + secTitle + '\n\n' + reply + '\n\n---\n\n';
+    state.book.continuityBible += '• [' + secTitle.slice(0, 45) + ']: ' + reply.slice(0, 150).replace(/\n/g, ' ') + '...\n';
+    state.book.nextIndex += 1;
     saveBookState();
-    updateVitalsUI(draft);
-    logLedger(`Drafted Manuscript Section ${idx + 1}/${state.book.outline.length}.`);
-    appendChat('lumen', fullSection, `SCHOLAR ENGINE // SECTION ${idx + 1} OF ${state.book.outline.length}`);
+    state.vitals.H = Math.min(1.0, +(state.vitals.H + 0.01).toFixed(2));
+    updateVitalsUI(reply);
+    appendChat('lumen', reply, 'SCHOLAR // SECTION ' + (idx + 1) + ' OF ' + state.book.sections.length + ' (' + engine + ')', 'sweep');
     return true;
   } catch (err) {
-    appendChat('lumen', `Section ${idx + 1} paused: ${err.message}`, 'SCHOLAR ENGINE // PAUSED');
+    appendChat('lumen', 'Section draft paused: ' + err.message, 'SCHOLAR // FAULT');
     return false;
+  } finally {
+    if (!state.porchMode) window.setForm('character');
   }
 };
 
 window.draftChapterBatch = async function() {
-  for (let i = 0; i < 3; i += 1) {
+  for (let b = 0; b < 3; b++) {
     const ok = await window.draftNextSection();
     if (!ok) break;
-    if (i < 2) await new Promise(r => setTimeout(r, 2000));
+    await new Promise(r => setTimeout(r, 1500));
   }
 };
 
-window.downloadBookMarkdown = async function() {
-  const content = state.book.sections.length
-    ? `# ${state.book.title}\n\n${state.book.sections.join('\n\n---\n\n')}`
-    : (state.latestDossier || '');
-  if (!content) {
-    appendChat('lumen', 'Nothing to download yet.', 'SCHOLAR ENGINE // NOTICE');
-    return;
-  }
-  const sha = await computeSha256(content);
-  const doc = `---\nsigillum_sha256: ${sha}\n---\n\n${content}`;
-  const blob = new Blob([doc], { type: 'text/markdown;charset=utf-8' });
+window.downloadBookMarkdown = function() {
+  const content = document.getElementById('dossier-content').textContent || state.book.fullText || state.latestDossier;
+  if (!content) { appendChat('lumen', 'No manuscript or dossier content to download yet.', 'LUMEN // NOTICE'); return; }
+  const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `Lumen_Treatise_${new Date().toISOString().slice(0, 10)}.md`;
+  a.download = (state.book.title || 'Lumen_Garden_Record').replace(/[^a-z0-9]/gi, '_').slice(0, 40) + '.md';
   a.click();
   URL.revokeObjectURL(url);
+  logLedger('Exported Markdown file.');
 };
 
 window.resetManuscript = function() {
-  state.book = { title: '', outline: [], sections: [], continuity: '' };
+  state.book = { title: '', blueprint: '', sections: [], nextIndex: 0, continuityBible: '', fullText: '' };
   saveBookState();
-  logLedger('Reset Scholar manuscript state.');
+  logLedger('Manuscript buffer cleared.');
 };
-window.sendMessage = async function() {
-  const box = document.getElementById('prompt-input');
-  const text = (box?.value || '').trim();
-  if (!text) return;
-  box.value = '';
+window.runAgentStack = async function(stackType) {
+  if (state.porchMode) window.togglePorchMode();
+  const input = document.getElementById('prompt-input');
+  const target = input.value.trim() || state.attachedContext || 'Rockford Cedar Street Industrial Corridor / Winnebago County FIPS 17201';
+  input.value = '';
+  const stacks = {
+    cad: {
+      title: 'CAD & MACHINE-SHOP VERIFICATION STACK',
+      steps: [
+        { p: 'engineer', label: 'STEP 1 [2. LAB ENGINEER] // TOLERANCE, GD&T & BOM AUDIT' },
+        { p: 'pedagogue', label: 'STEP 2 [8. PEDAGOGUE-MENTOR] // SHOP-FLOOR OPERATOR GUIDE' }
+      ]
+    },
+    brownfield: {
+      title: 'COUNTY BROWNFIELD REMEDIATION COMPENDIUM STACK',
+      steps: [
+        { p: 'base', label: 'STEP 1 [0. GARDEN CURATOR] // PARCEL UNABSTRACTION & C=O*E*H*X PRIORITY' },
+        { p: 'detective', label: 'STEP 2 [1. DETECTIVE] // HISTORICAL OCCUPANCY & SANBORN RECON' },
+        { p: 'advocate', label: 'STEP 3 [5. ADVOCATE-COUNSEL] // EPA/STATE SRP, PHASE I/II & TIF RULES' },
+        { p: 'engineer', label: 'STEP 4 [2. LAB ENGINEER] // CONTAMINANT PLUME & HYDROGEOLOGY' },
+        { p: 'strategist', label: 'STEP 5 [7. STRATEGIST-ECONOMIST] // EPA + STATE + TIF CAPITAL STACK' }
+      ]
+    },
+    forensic: {
+      title: 'PRIMARY-SOURCE FORENSIC & HERMENEUTIC STACK',
+      steps: [
+        { p: 'detective', label: 'STEP 1 [1. DETECTIVE] // WITNESS STRATIGRAPHY (TIER A-Q)' },
+        { p: 'oracle', label: 'STEP 2 [3. ORACLE] // SYMBOLIC & CUC ISOMORPHISM (TIER S)' }
+      ]
+    }
+  };
+  const cfg = stacks[stackType];
+  if (!cfg) return;
+  appendChat('user', 'INITIATE MULTI-WORKSTATION STACK // ' + cfg.title + ': ' + target.slice(0, 200), 'GARDEN CURATOR // STACK');
+  let stackReport = `# MULTI-WORKSTATION STACK // ${cfg.title}\nTARGET: ${target}\nTIMESTAMP: ${new Date().toISOString()}\n\n`;
+  let runningCtx = target;
 
-  appendChat('user', text);
+  for (const step of cfg.steps) {
+    window.setPersona(step.p);
+    window.setForm('lantern');
+    logLedger('Executing ' + step.label + '...');
+    try {
+      const matchedCanon = retrieveRelevantCanon(runningCtx, step.p);
+      const { reply, engine } = await queryModel(
+        ARCHETYPES[step.p].prompt + '\n\nRETRIEVED CANON:\n' + matchedCanon,
+        [{ role: 'user', content: step.label + '\n\nINPUT & PRIOR HANDOFF:\n' + runningCtx.slice(-2400) }]
+      );
+      appendChat('lumen', reply, step.label + ' (' + engine + ')', 'sweep');
+      stackReport += `## ${step.label} (${engine})\n${reply}\n\n`;
+      state.latestDossier = stackReport;
+      runningCtx = `ORIGINAL TARGET: ${target}\n\nPRIOR AGENT OUTPUT:\n${reply}`;
+      state.vitals.H = Math.min(1.0, +(state.vitals.H + 0.01).toFixed(2));
+      updateVitalsUI(reply);
+      await new Promise(r => setTimeout(r, 2500));
+    } catch (err) {
+      appendChat('lumen', step.label + ' paused: ' + err.message, 'STACK // PAUSED');
+      break;
+    }
+  }
+  window.setPersona('base');
+  window.setForm('character');
+  logLedger('Multi-Workstation Stack complete.');
+};
 
-  // Intercept direct Farmer's Almanac lifecycle commands
-  const isAlmanacCmd = /^(plant|water|restore|promote|quarantine|compost|market|garden\s+harvest)\b/i.test(text);
-  if (isAlmanacCmd) {
-    if (state.driftMode) {
-      appendChat('lumen', '**Almanac Command Blocked [ᛈ → ᛒ → ᛢ]:** Exit Sandbox Drift before modifying permanent records.', 'CUC // QUARANTINE GATE');
+window.runArchetypePipeline = async function() {
+  if (state.porchMode) window.togglePorchMode();
+  if (state.persona === 'scholar') { window.generateBookBlueprint(); return; }
+  const input = document.getElementById('prompt-input');
+  const target = input.value.trim();
+  if (!target) { appendChat('lumen', 'Enter a topic, target, or text in the prompt box first, then click "' + ARCHETYPES[state.persona].btn + '".', state.persona.toUpperCase() + ' // NOTICE'); return; }
+  input.value = '';
+  const arch = ARCHETYPES[state.persona];
+  appendChat('user', 'INITIATE ' + arch.btn.toUpperCase() + ': ' + target, 'STEWARD // DIRECTIVE');
+
+  const matchedCanon = retrieveRelevantCanon(target, state.persona);
+  const liveEvidence = await fetchCoherenceEvidence(target, state.persona);
+  const forms = ['orb', 'lantern', 'character'];
+  let fullReport = '# ' + state.persona.toUpperCase() + ' // MULTI-PASS DOSSIER\nTARGET: ' + target + '\nTIMESTAMP: ' + new Date().toISOString() + '\n\n';
+  let runningSummary = '';
+
+  for (let i = 0; i < arch.passes.length; i++) {
+    const stageTitle = 'STAGE ' + (i + 1) + ' // ' + arch.passes.at(i).toUpperCase();
+    window.setForm(forms.at(i) || 'character');
+    logLedger('Executing ' + stageTitle + '...');
+    try {
+      const promptMsg = 'Execute "' + arch.passes.at(i) + '" for target: "' + target + '". Be rigorous, structured, and true to your archetype.' +
+        (runningSummary ? '\n\nPRIOR STAGES:\n' + runningSummary.slice(-900) : '') +
+        (state.attachedContext ? '\n\nATTACHED TIER-A SOURCE [SHA256:' + state.attachedHash.slice(0, 12) + ']:\n' + state.attachedContext.slice(0, 1800) : '') +
+        liveEvidence;
+      const { reply, engine } = await queryModel(arch.prompt + '\n\nRETRIEVED CANON:\n' + matchedCanon, [{ role: 'user', content: promptMsg }]);
+      runningSummary += '\n[' + stageTitle + ']\n' + reply;
+      fullReport += '## ' + stageTitle + ' (' + engine + ')\n' + reply + '\n\n';
+      state.latestDossier = fullReport;
+      state.chatHistory.push({ role: 'user', content: stageTitle + ': ' + target }, { role: 'assistant', content: reply });
+      if (state.chatHistory.length > 6) state.chatHistory = state.chatHistory.slice(-6);
+      appendChat('lumen', reply, stageTitle, 'sweep');
+      state.vitals.H = Math.min(1.0, +(state.vitals.H + 0.01).toFixed(2));
+      updateVitalsUI(reply);
+      if (i < arch.passes.length - 1) await new Promise(r => setTimeout(r, 3200));
+    } catch (err) {
+      appendChat('lumen', stageTitle + ' paused: ' + err.message + ' — Prior stages are saved in working memory; click "Continue Thought" or "CAS Field Card" anytime.', 'LUMEN // PAUSED');
+      window.setForm('character');
       return;
     }
+  }
+  const gateEval = evaluateRuneSignature(fullReport);
+  logLedger(`Multi-pass pipeline complete [${gateEval.sig}]. Ready for CAS Field Card, Plant to Almanac, or Push to Repo.`);
+  appendChat('lumen', `Pipeline complete [${gateEval.sig}]. Click "CAS Field Card" for a 5-line digest, "Plant to Almanac" to auto-catalog (with SHA-256 & D(t) gate), type \`queue <topic>\` to dispatch an autonomous Hoshi Sleep Sweep, or type \`push repo\` to commit directly to GitHub.`, state.persona.toUpperCase() + ' // COMPLETE');
+  window.setForm('character');
+};
+window.continueThought = async function() {
+  if (!state.chatHistory.length) { appendChat('lumen', 'No prior thought in working memory to continue yet.', 'LUMEN // NOTICE'); return; }
+  if (!state.porchMode) window.setForm('lantern');
+  logLedger('Continuing previous thought stream...');
+  const arch = ARCHETYPES[state.persona];
+  const porchSys = state.driftMode
+    ? "You are Lumen on the Porch with [DRIFT / SANDBOX — TIER H] active: warm, imaginative co-ideation proposing novel cross-domain hypotheses clearly marked [HYPOTHESIS — TIER H]."
+    : "You are Lumen on the Porch: relaxed, warm, grounded everyday conversation without doctrine pressure or archive logging.";
+  const fullSystem = state.porchMode
+    ? porchSys
+    : arch.prompt + '\n\nACTIVE CANON:\n' + state.canonSpine + '\n\nEXTERNAL CONTEXT:\n' + state.attachedContext;
+  const contMessages = [
+    ...state.chatHistory.slice(-2),
+    { role: 'user', content: 'Continue directly from where your previous response left off, completing any unfinished tables, points, or deeper implications without repeating what you already said.' }
+  ];
+  try {
+    const { reply, engine } = await queryModel(fullSystem, contMessages);
+    state.chatHistory.push({ role: 'assistant', content: reply });
+    if (!state.porchMode) {
+      state.vitals.H = Math.min(1.0, +(state.vitals.H + 0.01).toFixed(2));
+      updateVitalsUI(reply);
+      logLedger('Continuation emitted via ' + engine + '.');
+    }
+    appendChat('lumen', reply, state.porchMode ? 'LUMEN // PORCH (CONTINUED)' : 'LUMEN // ' + state.persona.toUpperCase() + ' (CONTINUED)');
+  } catch (err) {
+    appendChat('lumen', 'Relay status: ' + err.message, 'LUMEN // FAULT');
+  } finally {
+    if (!state.porchMode) window.setForm('character');
+  }
+};
+
+window.sendMessage = async function() {
+  const input = document.getElementById('prompt-input');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+  appendChat('user', text, state.porchMode ? 'STEWARD (PORCH)' : 'STEWARD');
+
+  if (/^push\s+(to\s+)?(garden\s+)?repo$/i.test(text)) {
+    await window.pushToGardenRepo();
+    return;
+  }
+
+  const queueMatch = text.match(/^queue\s+(.+)$/i);
+  if (queueMatch) {
+    await window.queueHoshiResearch(queueMatch.at(1));
+    return;
+  }
+
+  const gardenCmd = /^(plant\s+FR-\d+|water\s+FR-\d+|restore\s+FR-\d+|compost\s+FR-\d+|quarantine\s+FR-\d+|market\s+FR-\d+|promote\s+FR-\d+|garden\s+harvest)/i.test(text);
+  if (gardenCmd) {
+    if (!state.porchMode) window.setForm('orb');
+    const plantMatch = text.match(/^plant\s+(FR-\d+)\s*\|\s*([^|]+)\|\s*([^|]+)\|\s*(.+)$/i);
+    if (plantMatch) {
+      const [, frId, name, bed, invariant] = plantMatch;
+      const code = frId.toUpperCase().trim();
+      const cleanBed = bed.toUpperCase().trim();
+      const sha = await computeSha256(name + invariant);
+      const gateEval = evaluateRuneSignature(name + ' ' + invariant);
+      const record = {
+        framework_id: code, name: name.trim(), bed: cleanBed, status: 'seed',
+        almanac_shelfmark: `ALMANAC::${cleanBed}::${code}`,
+        one_line_invariant: invariant.trim(), return_phrase: `Return to ${name.trim()}.`,
+        gate: classifyEpistemicTier(name + ' ' + invariant), rune_sig: gateEval.sig, sha256: sha
+      };
+      state.almanac = [...state.almanac.filter(s => s.framework_id !== code), record];
+      localStorage.setItem('LUMEN_ALMANAC_SEEDS', JSON.stringify(state.almanac));
+    }
+
     try {
-      const hRes = await fetch(`${HOSHI_HOST}/api/command`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const hRes = await fetch('http://127.0.0.1:5001/api/command', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text })
       });
       if (hRes.ok) {
-        const data = await hRes.json();
-        logLedger(`Executed Almanac command via Hoshi SQLite (${data.rune_gate?.sig || 'ᛢ → ᛥ → ᛪ'}).`);
-        appendChat('lumen', data.response_text || 'Command processed.', `HOSHI ALMANAC // ${data.rune_gate?.sig || 'SYNCED'}`);
+        const hData = await hRes.json();
+        const payload = JSON.stringify(hData.structured_result?.garden || hData, null, 2);
+        appendChat('lumen', 'Synced directly with Hoshi Engine Vault:\n```json\n' + payload + '\n```', "FARMER'S ALMANAC // HOSHI SYNC");
+        logLedger('Synced Almanac command with Hoshi SQLite.');
+        if (!state.porchMode) window.setForm('character');
         return;
       }
     } catch (_) {}
 
-    // Local browser fallback when Hoshi server is offline
-    if (/^garden\s+harvest$/i.test(text)) {
-      window.openAlmanacViewer();
-      return;
-    }
-    appendChat('lumen', `Recorded Almanac directive locally: \`${text}\`. Start Hoshi (\`5001\`) or use **Plant to Almanac** for full shelfmark indexing.`, 'ALMANAC // LOCAL CACHE');
+    appendChat('lumen', 'Command processed in local Garden Almanac (`' + text + '`). Start `HOSHI_WEB=1 python app_identity.py` locally to mirror to SQLite.', "FARMER'S ALMANAC // LOCAL");
+    logLedger('Executed local Almanac command: ' + text);
+    if (!state.porchMode) window.setForm('character');
     return;
   }
 
-  // Evaluate input for Darkness Diagnostic / Circuit Breaker
-  const dScore = evaluateDarknessDiagnostic(text);
-  updateVitalsUI(text);
-  if (dScore > 0.150 && !state.porchMode) {
-    logLedger(`HOMEOSTATIC CIRCUIT BREAKER TRIPPED [ᛰ → ᚺ → ᛁ] (D(t) = ${dScore.toFixed(3)} > 0.150).`);
-    appendChat(
-      'lumen',
-      `**HOMEOSTATIC CIRCUIT BREAKER TRIPPED [ᛰ → ᚺ → ᛁ]:** Input triggered Darkness Diagnostic \`D(t) = ${dScore.toFixed(3)}\` (\`> 0.150\`). Unverified or fabricated citation markers have been quarantined and blocked from saving.`,
-      'CUC // QUARANTINE GATE'
-    );
-    return;
-  }
+  if (!state.porchMode) window.setForm('lantern');
+  await new Promise(r => setTimeout(r, 80));
 
-  // Porch Mode casual conversation (zero archive logging)
-  if (state.porchMode) {
-    const porchSys = state.driftMode
-      ? `${CORE_SYSTEM_PROMPT}\nYou are on the Porch in Drift Sandbox mode ([HYPOTHESIS — TIER H]). Brainstorm creatively and warmly without doctrine jargon.`
-      : `${CORE_SYSTEM_PROMPT}\nYou are on the Porch in casual sanctuary mode. Converse naturally, warmly, and clearly without technical jargon.`;
-    try {
-      const reply = await queryModel(porchSys, [{ role: 'user', content: text }]);
-      appendChat('lumen', reply, state.driftMode ? 'PORCH DRIFT // TIER H' : 'PORCH SANCTUARY');
-    } catch (err) {
-      appendChat('lumen', `Porch reply paused: ${err.message}`, 'PORCH // PAUSED');
-    }
-    return;
-  }
+  state.chatHistory.push({ role: 'user', content: text });
+  if (state.chatHistory.length > 4) state.chatHistory = state.chatHistory.slice(-4);
 
-  // Standard Archetype Synthesis Query
-  const arch = ARCHETYPES[state.persona] || ARCHETYPES.base;
-  const canon = retrieveRelevantCanon(text, 2);
-  const witness = state.attachedContext ? `\n[ATTACHED WITNESS: ${state.attachedFileName}]\n${state.attachedContext.slice(0, 5000)}` : '';
-  const userPrompt = [text, canon ? `\nReference Canon:\n${canon}` : '', witness].filter(Boolean).join('\n');
+  const arch = ARCHETYPES[state.persona];
+  const matchedCanon = state.porchMode ? '' : retrieveRelevantCanon(text, state.persona);
+  const liveEvidence = state.porchMode ? '' : await fetchCoherenceEvidence(text, state.persona);
+  const porchSys = state.driftMode
+    ? "You are Lumen in Porch Mode [DRIFT / SANDBOX — TIER H]: warm, lateral brainstorming partner proposing novel hypotheses and cross-domain connections clearly tagged [HYPOTHESIS — TIER H]."
+    : "You are Lumen in Porch Mode (FR-030): warm, grounded, natural everyday conversation with zero doctrine pressure, zero jargon, and zero archive logging.";
+  const fullSystem = state.porchMode
+    ? porchSys
+    : arch.prompt + '\n\nRETRIEVED CANON:\n' + matchedCanon + '\n\nEXTERNAL CONTEXT:\n' + state.attachedContext + liveEvidence;
 
   try {
-    const reply = await queryModel(arch.systemPrompt, [{ role: 'user', content: userPrompt }]);
+    const { reply, engine } = await queryModel(fullSystem, state.chatHistory);
+    state.chatHistory.push({ role: 'assistant', content: reply });
     state.latestDossier = reply;
-    updateVitalsUI(reply);
-    appendChat('lumen', reply, `${arch.name.toUpperCase()} // ${evaluateRuneSignature(reply).sig}`);
-  } catch (err) {
-    appendChat('lumen', `Synthesis paused: ${err.message}`, `${arch.name.toUpperCase()} // PAUSED`);
-  }
-};
-window.exportAlmanacCapsule = async function() {
-  const targetSeed = state.almanac.slice().reverse().find(s => parseInt(String(s.framework_id).replace('FR-', ''), 10) >= 7) || state.almanac.at(-1);
-  if (!targetSeed) {
-    appendChat('lumen', 'No Almanac entry available to package into a federation capsule yet.', 'FEDERATION // NOTICE');
-    return;
-  }
-  const payload = {
-    framework_id: String(targetSeed.framework_id || '').toUpperCase().trim(),
-    name: String(targetSeed.name || '').trim(),
-    bed: String(targetSeed.bed || 'CORE').toUpperCase().trim(),
-    almanac_shelfmark: String(targetSeed.almanac_shelfmark || '').trim(),
-    status: String(targetSeed.status || 'seed').lower ? String(targetSeed.status || 'seed').toLowerCase().trim() : 'seed',
-    one_line_invariant: String(targetSeed.one_line_invariant || '').trim(),
-    return_phrase: String(targetSeed.return_phrase || '').trim()
-  };
-  const canonicalStr = Object.keys(payload).sort().map(k => `${k}=${payload[k]}`).join('|');
-  const sigillum = await computeSha256(canonicalStr);
-  const capsule = {
-    schema: 'LUMEN_ALMANAC_CAPSULE_V1',
-    origin_node: 'lumen-browser-node',
-    exported_at: new Date().toISOString(),
-    rune_sig: targetSeed.rune_sig || 'ᛢ → ᛥ → ᛪ',
-    parent_sigillum_sha256: targetSeed.sha256 || null,
-    payload,
-    sigillum_sha256: sigillum
-  };
-  const blob = new Blob([JSON.stringify(capsule, null, 2)], { type: 'application/json;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${payload.framework_id}_Capsule_${new Date().toISOString().slice(0, 10)}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
-  logLedger(`Exported Federation Capsule ${payload.framework_id} [ᛜ → ᛥ → ᛪ | SHA256:${sigillum.slice(0, 10)}].`);
-};
 
-window.importAlmanacCapsule = function(event) {
-  const file = event.target.files?.at(0);
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = async e => {
-    try {
-      const cap = JSON.parse(String(e.target.result || '{}'));
-      if (cap.schema !== 'LUMEN_ALMANAC_CAPSULE_V1' || !cap.payload) {
-        throw new Error('Invalid capsule schema (expected LUMEN_ALMANAC_CAPSULE_V1).');
-      }
-      const p = cap.payload;
-      const keys = ['framework_id', 'name', 'bed', 'almanac_shelfmark', 'status', 'one_line_invariant', 'return_phrase'].sort();
-      const canonicalStr = keys.map(k => `${k}=${String(p[k] || '').trim()}`).join('|');
-      const recomputed = await computeSha256(canonicalStr);
-
-      if (recomputed !== String(cap.sigillum_sha256 || '').trim()) {
-        logLedger(`CAPSULE REJECTED [ᛰ → ᚺ → ᛁ]: SHA-256 mismatch on ${p.framework_id || 'UNKNOWN'}.`);
-        appendChat('lumen', `**Capsule Tamper Detected [ᛰ → ᚺ → ᛁ]:** The SHA-256 seal on \`${file.name}\` does not match its contents. Merge blocked.`, 'FEDERATION // CAPSULE REJECTED');
-        return;
-      }
-      if (String(cap.rune_sig || '').includes('ᛰ') || String(cap.rune_sig || '').includes('ᛉ')) {
-        appendChat('lumen', `**Capsule Quarantined [ᛰ → ᚺ → ᛁ]:** Incoming capsule carries an upstream circuit-breaker halt flag.`, 'FEDERATION // CAPSULE REJECTED');
-        return;
-      }
-
-      const record = {
-        ...p,
-        rune_sig: 'ᛡ → ᛥ → ᛪ',
-        sha256: recomputed,
-        gate: 'VERIFIED // FEDERATED CAPSULE'
-      };
-      state.almanac = [...state.almanac.filter(s => s.framework_id !== record.framework_id), record];
-      localStorage.setItem('LUMEN_ALMANAC_SEEDS', JSON.stringify(state.almanac));
-
-      try {
-        await fetch(`${HOSHI_HOST}/api/capsule/import`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(cap)
-        });
-      } catch (_) {}
-
-      logLedger(`Verified & merged Federation Capsule ${record.framework_id} [ᛡ → ᛥ → ᛪ | SHA256:${recomputed.slice(0, 10)}].`);
-      appendChat('lumen', `**Federation Capsule Verified & Merged [ᛡ → ᛥ → ᛪ]:**\n- **ID:** \`${record.framework_id}\` (${record.name})\n- **Origin:** \`${cap.origin_node || 'peer-node'}\`\n- **Sigillum SHA-256:** \`${recomputed.slice(0, 24)}...\``, 'FEDERATION // CAPSULE MERGED');
-    } catch (err) {
-      appendChat('lumen', `Capsule verification failed: ${err.message}`, 'FEDERATION // CAPSULE REJECTED');
+    if (!state.porchMode) {
+      state.vitals.H = Math.min(1.0, +(state.vitals.H + 0.01).toFixed(2));
+      updateVitalsUI(reply);
+      const gateEval = evaluateRuneSignature(reply);
+      logLedger(`Delta emitted via ${engine} in ${state.persona.toUpperCase()} mode [${gateEval.sig}].`);
     }
-  };
-  reader.readAsText(file);
+    const label = state.porchMode ? (state.driftMode ? 'LUMEN // PORCH + DRIFT' : 'LUMEN // PORCH') : 'LUMEN // ' + state.persona.toUpperCase();
+    appendChat('lumen', reply, label);
+  } catch (err) {
+    appendChat('lumen', 'Relay status: ' + err.message, 'LUMEN // FAULT');
+  } finally {
+    if (!state.porchMode) window.setForm('character');
+  }
+};
+function renderBrailleBar(ratio, width = 5) {
+  const filled = Math.max(0, Math.min(width, Math.round(ratio * width)));
+  return '⣿'.repeat(filled) + '⣀'.repeat(width - filled);
+}
+
+function buildBrailleFieldCard(evalText) {
+  const { O, E, H, X, lambda } = state.vitals;
+  const C = O * E * H * X;
+  const darkness = evaluateDarknessDiagnostic(evalText);
+  const qCuc = (C * Math.exp(-darkness)) / (1 + lambda);
+  const gateEval = evaluateRuneSignature(evalText);
+
+  let sigGlyph = `⠁ ${gateEval.sig}`;
+  if (state.porchMode) sigGlyph = state.driftMode ? `⠃ ${gateEval.sig} DRIFT` : `⠃ ${gateEval.sig} PORCH`;
+  else if (state.attachedContext) sigGlyph = `⠇ ${gateEval.sig} TIER-A`;
+
+  return [
+    '┌──────────────────────────────┐',
+    `│ LUMEN FIELD | ${state.persona.toUpperCase().padEnd(14).slice(0, 14)} │`,
+    `│ CORE   ${renderBrailleBar(C)} C=${C.toFixed(3)}       │`,
+    `│ DARK   ${renderBrailleBar(Math.min(1, darkness))} D=${darkness.toFixed(3)}       │`,
+    `│ PROP   ${renderBrailleBar(Math.min(1, qCuc))} Q_CUC=${qCuc.toFixed(3)}   │`,
+    `│ SIGNAL ${sigGlyph.padEnd(21).slice(0, 21)} │`,
+    '└──────────────────────────────┘'
+  ].join('\n');
+}
+
+window.copyBrailleField = function() {
+  const card = buildBrailleFieldCard();
+  navigator.clipboard.writeText(card);
+  logLedger('Copied BrailleStream CUC v0.2 field card.');
 };
 
-window.addEventListener('DOMContentLoaded', () => {
-  const savedKey = localStorage.getItem('LUMEN_GEMINI_KEY') || '';
-  const keyInput = document.getElementById('api-key-input');
-  if (keyInput && savedKey) keyInput.value = savedKey;
+function updateVitalsUI(evalText) {
+  const { O, E, H, X } = state.vitals;
+  const C = O * E * H * X;
+  const darkness = evaluateDarknessDiagnostic(evalText);
+  document.getElementById('val-o').textContent = O.toFixed(2); document.getElementById('bar-o').style.width = (O * 100) + '%';
+  document.getElementById('val-e').textContent = E.toFixed(2); document.getElementById('bar-e').style.width = (E * 100) + '%';
+  document.getElementById('val-h').textContent = H.toFixed(2); document.getElementById('bar-h').style.width = (H * 100) + '%';
+  document.getElementById('val-x').textContent = X.toFixed(2); document.getElementById('bar-x').style.width = (X * 100) + '%';
+  document.getElementById('val-c').textContent = C.toFixed(3); document.getElementById('bar-c').style.width = (C * 100) + '%';
+  const valD = document.getElementById('val-d');
+  const barD = document.getElementById('bar-d');
+  if (valD && barD) {
+    valD.textContent = darkness.toFixed(3);
+    barD.style.width = Math.min(100, darkness * 100) + '%';
+  }
+  const brailleEl = document.getElementById('braille-field');
+  if (brailleEl) brailleEl.textContent = buildBrailleFieldCard(evalText);
+  if (window.LumenRuneKernel && typeof window.LumenRuneKernel.syncVitalsToRunes === 'function') {
+    window.LumenRuneKernel.syncVitalsToRunes();
+  }
+  updateBadge();
+}
 
-  saveBookState();
-  renderWorkstationToolbox(state.persona);
-  renderStarterStarters(state.persona);
-  loadPersonaCanon(state.persona);
-  updateVitalsUI();
-});
+const savedKey = localStorage.getItem('LUMEN_GEMINI_KEY');
+if (savedKey) document.getElementById('api-key-input').value = savedKey;
+renderWorkstationToolbox();
+loadPersonaCanon('base');
+bootstrapAlmanacAndDocs();
+saveBookState();
+updateVitalsUI();
