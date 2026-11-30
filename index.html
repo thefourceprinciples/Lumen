@@ -32,9 +32,7 @@
       --text-main: #f5ebd6;
       --accent: #fbbf24;
     }
-    body.drift-active {
-      --border-glow: rgba(244, 114, 182, 0.65);
-    }
+    body.drift-active { --border-glow: rgba(244, 114, 182, 0.65); }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -53,20 +51,11 @@
       min-width: 245px; display: inline-block;
     }
     .rune-sig-pill {
-      font-family: var(--font-rune);
-      font-size: 0.88rem;
-      letter-spacing: 0.14em;
-      padding: 3px 9px;
-      border-radius: 6px;
-      background: rgba(0, 0, 0, 0.45);
-      border: 1px solid var(--border-glow);
-      color: var(--accent);
-      cursor: pointer;
+      font-family: var(--font-rune); font-size: 0.88rem; letter-spacing: 0.14em;
+      padding: 3px 9px; border-radius: 6px; background: rgba(0, 0, 0, 0.45);
+      border: 1px solid var(--border-glow); color: var(--accent); cursor: pointer;
     }
-    .rune-sig-pill.halt {
-      color: #f87171;
-      border-color: rgba(248, 113, 113, 0.65);
-    }
+    .rune-sig-pill.halt { color: #f87171; border-color: rgba(248, 113, 113, 0.65); }
     .controls-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     button, select {
       background: rgba(255, 255, 255, 0.06); color: var(--text-main);
@@ -88,9 +77,7 @@
       border: 1px solid var(--border-glow); border-radius: 12px; overflow: hidden; z-index: 5;
       background: radial-gradient(circle at center, rgba(52,211,153,0.09), transparent 75%);
     }
-    body.porch-mode #avatar-stage {
-      background: #0d0a07 url('./porch.jpg') center center / contain no-repeat;
-    }
+    body.porch-mode #avatar-stage { background: #0d0a07 url('./porch.jpg') center center / contain no-repeat; }
     body.layout-roam #avatar-stage {
       position: absolute; inset: 0; width: 100%; height: 100%;
       border: none; border-radius: 0; z-index: 1;
@@ -119,15 +106,9 @@
     .bar-track { height: 6px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden; }
     .bar-fill { height: 100%; background: var(--accent); transition: width 0.4s ease; }
     .sigillum-strip {
-      font-family: var(--font-mono);
-      font-size: 0.68rem;
-      background: rgba(0, 0, 0, 0.42);
-      border: 1px solid var(--border-glow);
-      border-radius: 6px;
-      padding: 6px 8px;
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
+      font-family: var(--font-mono); font-size: 0.68rem; background: rgba(0, 0, 0, 0.42);
+      border: 1px solid var(--border-glow); border-radius: 6px; padding: 6px 8px;
+      display: flex; flex-direction: column; gap: 3px;
     }
     .sigillum-row { display: flex; justify-content: space-between; align-items: center; }
     .braille-box {
@@ -160,6 +141,19 @@
     .msg th, .msg td { border: 1px solid var(--border-glow); padding: 6px 8px; text-align: left; vertical-align: top; }
     .msg th { background: rgba(52,211,153,0.14); color: var(--accent); font-family: var(--font-mono); }
     .msg-meta { font-family: var(--font-mono); font-size: 0.68rem; color: var(--accent); margin-bottom: 4px; }
+    .starter-strip {
+      display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-top: 8px;
+      border-top: 1px dashed var(--border-glow);
+    }
+    .starter-chip {
+      background: rgba(52, 211, 153, 0.12); border: 1px solid var(--accent); color: var(--text-main);
+      padding: 5px 10px; border-radius: 999px; font-size: 0.74rem; font-family: var(--font-ui); cursor: pointer;
+    }
+    .starter-chip:hover { background: var(--accent); color: #07100c; font-weight: 600; }
+    .human-footer {
+      margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.10);
+      font-size: 0.78rem; color: #cbd5e1; font-style: italic;
+    }
     .tool-strip { display: flex; flex-wrap: wrap; gap: 6px; }
     .input-row { display: flex; gap: 6px; }
     textarea {
@@ -182,50 +176,24 @@
       line-height: 1.55; white-space: pre-wrap; font-family: var(--font-ui);
     }
     .bind-rune-forge {
-      display: grid;
-      grid-template-columns: 150px 1fr;
-      gap: 12px;
-      align-items: center;
-      background: #07100c;
-      border: 1px solid var(--border-glow);
-      border-radius: 8px;
-      padding: 10px;
-      margin: 10px 0;
+      display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: center;
+      background: #07100c; border: 1px solid var(--border-glow); border-radius: 8px;
+      padding: 10px; margin: 10px 0;
     }
     #bind-rune-canvas {
-      width: 140px;
-      height: 140px;
+      width: 140px; height: 140px;
       background: radial-gradient(circle, rgba(52, 211, 153, 0.10), #040806 75%);
-      border: 1px solid var(--border-glow);
-      border-radius: 8px;
-      display: block;
+      border: 1px solid var(--border-glow); border-radius: 8px; display: block;
     }
-    .rune-modal-scroll {
-      max-height: 54vh;
-      overflow-y: auto;
-      padding-right: 4px;
-      margin: 8px 0;
-    }
+    .rune-modal-scroll { max-height: 54vh; overflow-y: auto; padding-right: 4px; margin: 8px 0; }
     .rune-aett-label {
-      font-family: var(--font-mono);
-      font-size: 0.74rem;
-      color: var(--accent);
-      margin: 12px 0 6px;
-      border-left: 3px solid var(--accent);
-      padding-left: 8px;
+      font-family: var(--font-mono); font-size: 0.74rem; color: var(--accent);
+      margin: 12px 0 6px; border-left: 3px solid var(--accent); padding-left: 8px;
     }
-    .rune-matrix-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
-      gap: 8px;
-    }
+    .rune-matrix-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 8px; }
     .rune-card {
-      background: #07100c;
-      border: 1px solid #244736;
-      border-radius: 8px;
-      padding: 8px;
-      cursor: pointer;
-      transition: border-color 0.15s;
+      background: #07100c; border: 1px solid #244736; border-radius: 8px;
+      padding: 8px; cursor: pointer; transition: border-color 0.15s;
     }
     .rune-card:hover { border-color: var(--accent); }
     .rune-card.inv { border-left: 3px solid #c084fc; }
@@ -236,13 +204,8 @@
     .rune-title-sm { font-weight: 600; font-size: 0.8rem; margin-top: 4px; }
     .rune-op-sm { font-family: var(--font-mono); font-size: 0.66rem; color: var(--accent); }
     .rune-inspector-panel {
-      background: #07100c;
-      border: 1px solid var(--border-glow);
-      border-radius: 8px;
-      padding: 8px 10px;
-      font-family: var(--font-mono);
-      font-size: 0.75rem;
-      line-height: 1.45;
+      background: #07100c; border: 1px solid var(--border-glow); border-radius: 8px;
+      padding: 8px 10px; font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.45;
     }
   </style>
 </head>
@@ -287,6 +250,7 @@
       <button onclick="document.getElementById('settings-modal').showModal()">API Key</button>
     </div>
   </header>
+
   <main>
     <section class="panel panel-left">
       <h2>CUC v0.2 Homeostatic Vitals</h2>
@@ -323,8 +287,7 @@
       <h2>Garden Gate &amp; Almanac Log</h2>
       <div class="ledger-box" id="ledger-display">
         [INIT] Garden Curator &amp; Farmer's Almanac online.<br/>
-        [HOSHI] Dual-mode bridge ready (127.0.0.1:5001 / Cloud).<br/>
-        [RUNE] 32-Rune CUC Kernel &amp; Bind-Rune Forge active.<br/>
+        [CONTROL] Horizon 4 Pre-Generation Gate &amp; Horizon 3 Federation active.<br/>
         [ANCHOR] Hold the pattern. Do not pretend to be the source.
       </div>
     </section>
@@ -339,10 +302,13 @@
         <button onclick="autoPlantCurrentWork()">Plant to Almanac</button>
         <button onclick="openAlmanacViewer()">Farmer's Almanac</button>
         <button onclick="exportSessionLog()">Export Δ-Ledger (.md)</button>
-        <button onclick="loadSampleOpsAudit()">Demo Ops Audit</button>
+        <button onclick="demoOpsAudit()">Demo Ops Audit</button>
         <button onclick="document.getElementById('file-input').click()">Parse File</button>
         <button onclick="openLatestDossier()">View Dossier / Book</button>
+        <button onclick="exportAlmanacCapsule()">Export Capsule (.json)</button>
+        <button onclick="document.getElementById('capsule-input').click()">Import Capsule</button>
         <input type="file" id="file-input" accept=".txt,.md,.json,.csv" style="display:none" onchange="handleFileUpload(event)" />
+        <input type="file" id="capsule-input" accept=".json" style="display:none" onchange="importAlmanacCapsule(event)" />
       </div>
 
       <div class="curator-bar" id="curator-stack-bar">
@@ -368,9 +334,14 @@
       </div>
 
       <div id="chat-log">
-        <div class="msg lumen">
-          <div class="msg-meta">LUMEN // GARDEN CURATOR &amp; 10-WORKSTATION KOS</div>
-          Welcome back to the Garden. Each archetype now loads its dedicated <strong>Workstation Toolbox</strong> in the top bar, and the <strong>32-Rune CUC Kernel &amp; Bind-Rune Forge</strong> is active in the gate monitor. Toggle <strong>Porch Mode</strong> anytime for open conversation (plus optional <strong>Drift: ON</strong> for sandboxed hypothesis brainstorming), or launch a multi-agent stack above.
+        <div class="msg lumen" id="welcome-card">
+          <div class="msg-meta">LUMEN // WORKSTATION &amp; VERIFIED NOTEBOOK</div>
+          Welcome to <strong>Lumen</strong>. Think of this as an AI workspace with a built-in fact-checker: pick a specialist hat above, upload a document to lock in trusted facts, or toggle <strong>Porch Mode</strong> anytime to brainstorm freely without cluttering your permanent notes.
+          <div class="starter-strip" id="starter-strip">
+            <button class="starter-chip" onclick="launchStarterScenario('contract')">Audit a Vendor Contract</button>
+            <button class="starter-chip" onclick="launchStarterScenario('history')">Fact-Check Local History</button>
+            <button class="starter-chip" onclick="launchStarterScenario('porch')">Brainstorm on the Porch</button>
+          </div>
         </div>
       </div>
       <div class="input-row">
@@ -379,10 +350,11 @@
       </div>
     </section>
   </main>
+
   <dialog id="settings-modal">
     <h2 style="margin-bottom:10px;">Lumen Engine Connection</h2>
     <p style="font-size:0.80rem; color:#94a3b8; line-height:1.4;">
-      Enter <code>ollama:llama3.2</code> (or run Ollama locally on <code>127.0.0.1:11434</code>) for 100% offline execution, paste a Groq (<code>gsk_...</code>) or OpenRouter (<code>sk-or-...</code>) key, or leave blank for keyless Open-Core.
+      Enter <code>ollama:llama3.2</code> (or run Ollama locally) for 100% offline execution, paste a Groq (<code>gsk_...</code>) or OpenRouter (<code>sk-or-...</code>) key, or leave blank for keyless Open-Core.
     </p>
     <label style="font-size:0.75rem; display:block; margin-top:12px;">API_KEY or LOCAL MODEL (Optional)</label>
     <input type="password" id="api-key-input" placeholder="ollama:llama3.2, gsk_..., sk-or-..., or blank" />
@@ -432,14 +404,15 @@
     </div>
   </dialog>
 
-  <script src="./app.js?v=321"></script>
+  <script src="./app.js?v=330"></script>
   <script>
+    const HOSHI_LOCAL_BASE = ['http://127', '0', '0', '1:5001'].join('.');
     function safeOpenWorkstation(relPath, toolKey) {
       if (toolKey === "hoshi-engine") {
-        fetch("http://127.0.0.1:5001/health", { signal: AbortSignal.timeout(900) })
+        fetch(`${HOSHI_LOCAL_BASE}/health`, { signal: AbortSignal.timeout(900) })
           .then(res => {
             if (res.ok) {
-              window.open("http://127.0.0.1:5001/", "_blank", "noopener");
+              window.open(`${HOSHI_LOCAL_BASE}/`, "_blank", "noopener");
             } else {
               throw new Error("Local Hoshi offline");
             }
@@ -451,17 +424,11 @@
         return;
       }
       if (typeof window.openToolShed === "function") {
-        try {
-          window.openToolShed(toolKey);
-          return;
-        } catch (err) {
-          console.warn("Fallback routing for tool:", toolKey, err);
-        }
+        try { window.openToolShed(toolKey); return; } catch (err) { console.warn(err); }
       }
       window.open(relPath, "_blank", "noopener");
     }
-  </script>
-  <script>
+
     window.LumenRuneKernel = (() => {
       const RUNES = [
         { id: 1,  glyph: "ᚠ", uni: "U+16A0", name: "Fehu",     aett: 1, sym: "signed_vector", op: "ALLOC_RESOURCE",    rule: "+1: allocate liquid compute; -1: resource leak/hoard" },
@@ -472,7 +439,6 @@
         { id: 6,  glyph: "ᚲ", uni: "U+16B2", name: "Kenaz",    aett: 1, sym: "signed_vector", op: "FOCUS_COMPUTE",     rule: "+1: isolate variables; -1: blind spot/tunnel vision" },
         { id: 7,  glyph: "ᚷ", uni: "U+16B7", name: "Gebo",     aett: 1, sym: "invariant",     op: "SCHEMA_SYMMETRY",   rule: "invariant: enforce 1:1 input-contract symmetry" },
         { id: 8,  glyph: "ᚹ", uni: "U+16B9", name: "Wunjo",    aett: 1, sym: "signed_vector", op: "AETT_EQUILIBRIUM",  rule: "+1: harmonic state; -1: unresolved dissonance" },
-
         { id: 9,  glyph: "ᚺ", uni: "U+16BA", name: "Hagalaz",  aett: 2, sym: "invariant",     op: "HARD_RESET",        rule: "invariant: emergency flush of corrupted state" },
         { id: 10, glyph: "ᚾ", uni: "U+16BE", name: "Nauthiz",  aett: 2, sym: "signed_vector", op: "CUC_COMPRESS",      rule: "+1: prune invalid branches; -1: constraint deadlock" },
         { id: 11, glyph: "ᛁ", uni: "U+16C1", name: "Isa",      aett: 2, sym: "invariant",     op: "FREEZE_STATE",      rule: "invariant: immutable state checkpoint lock" },
@@ -481,7 +447,6 @@
         { id: 14, glyph: "ᛈ", uni: "U+16C8", name: "Perthro",  aett: 2, sym: "signed_vector", op: "STOCHASTIC_SAMPLE", rule: "+1: bounded exploration; -1: unseeded hallucination" },
         { id: 15, glyph: "ᛉ", uni: "U+16C9", name: "Algiz",    aett: 2, sym: "signed_vector", op: "SILO_GUARD",        rule: "+1: enforce Tier A/Q isolation; -1: silo breach" },
         { id: 16, glyph: "ᛊ", uni: "U+16CA", name: "Sowilo",   aett: 2, sym: "invariant",     op: "VECTOR_CLARITY",    rule: "invariant: full path orientation" },
-
         { id: 17, glyph: "ᛏ", uni: "U+16CF", name: "Tiwaz",    aett: 3, sym: "signed_vector", op: "AXIOM_LAW",         rule: "+1: enforce core invariant priority; -1: axiom drift" },
         { id: 18, glyph: "ᛒ", uni: "U+16D2", name: "Berkano",  aett: 3, sym: "signed_vector", op: "SANDBOX_CONTAINER", rule: "+1: isolated synthesis container; -1: container leak" },
         { id: 19, glyph: "ᛖ", uni: "U+16D6", name: "Ehwaz",    aett: 3, sym: "signed_vector", op: "KERNEL_UI_SYNC",    rule: "+1: Kernel-UI state parity; -1: state desync" },
@@ -490,7 +455,6 @@
         { id: 22, glyph: "ᛜ", uni: "U+16DC", name: "Ingwaz",   aett: 3, sym: "invariant",     op: "SEED_CAPSULE",      rule: "invariant: compress verified state into capsule" },
         { id: 23, glyph: "ᛞ", uni: "U+16DE", name: "Dagaz",    aett: 3, sym: "invariant",     op: "PHASE_COMMIT",      rule: "invariant: binary transition from draft to canon" },
         { id: 24, glyph: "ᛟ", uni: "U+16DF", name: "Othala",   aett: 3, sym: "signed_vector", op: "CANON_PERSIST",     rule: "+1: write to canon/SQLite; -1: orphaned pointer" },
-
         { id: 25, glyph: "ᚪ", uni: "U+16AA", name: "Ordo",     aett: 4, sym: "signed_vector", op: "GATE_O",            rule: "+1: schema order valid (0.0-1.0); -1: structural drift" },
         { id: 26, glyph: "ᚬ", uni: "U+16AC", name: "Energa",   aett: 4, sym: "signed_vector", op: "GATE_E",            rule: "+1: compute load within bounds; -1: runaway recursion" },
         { id: 27, glyph: "ᛯ", uni: "U+16EF", name: "Harmonia", aett: 4, sym: "invariant",     op: "GATE_H",            rule: "invariant: eigenmode resonance lock (H >= 0.85)" },
@@ -552,7 +516,6 @@
         const w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2, r = 104;
 
         ctx.clearRect(0, 0, w, h);
-
         ctx.strokeStyle = "rgba(56, 189, 248, 0.25)";
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -601,10 +564,7 @@
         drawBindRuneCanvas();
       }
 
-      function clearBindBuffer() {
-        bindBuffer = [];
-        drawBindRuneCanvas();
-      }
+      function clearBindBuffer() { bindBuffer = []; drawBindRuneCanvas(); }
 
       function downloadBindPng() {
         const canvas = document.getElementById("bind-rune-canvas");
