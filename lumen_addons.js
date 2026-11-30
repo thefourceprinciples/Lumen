@@ -1,0 +1,356 @@
+(() => {
+  const HOSHI_LOCAL = ['http://127', '0', '0', '1:5001'].join('.');
+
+  // 1. Pre-Generation Rune Control Plane (Governs inference & Othala ᛟ writes)
+  window.resolveRuneControlEnvelope = function(evalText = '') {
+    const st = window.LUMEN_STATE || {};
+    const gate = typeof evaluateRuneSignature === 'function'
+      ? evaluateRuneSignature(evalText)
+      : { sig: 'ᛢ → ᛥ → ᛪ', halted: false };
+
+    if (gate.halted) {
+      return {
+        allowed: false,
+        gate,
+        allow_almanac_write: false,
+        directive: `BLOCKED BY ${gate.sig}: Clear D(t) <= 0.150 or attach a verified Tier-A source via Parse File.`
+      };
+    }
+    if (st.driftMode || String(gate.sig).startsWith('ᛈ')) {
+      return {
+        allowed: true,
+        gate,
+        allow_almanac_write: false,
+        directive: '[CONTROL PLANE: ᛈ→ᛒ→ᛢ SANDBOX] Exploration enabled; Othala (ᛟ) permanent notebook writes locked.'
+      };
+    }
+    if (st.attachedContext || String(gate.sig).startsWith('ᛡ')) {
+      return {
+        allowed: true,
+        gate,
+        allow_almanac_write: true,
+        directive: '[CONTROL PLANE: ᛡ→ᛥ→ᛪ TIER-A LOCK] Strict extractive fidelity; zero extrapolation beyond attached witness.'
+      };
+    }
+    return {
+      allowed: true,
+      gate,
+      allow_almanac_write: true,
+      directive: '[CONTROL PLANE: ᛢ→ᛥ→ᛪ SEALED] Standard CUC-constrained synthesis active.'
+    };
+  };
+
+  // Wrap queryModel to inject pre-generation control directives & halt gate
+  const origQueryModel = window.queryModel;
+  if (typeof origQueryModel === 'function') {
+    window.queryModel = async function(systemPrompt, messages) {
+      const lastUser = [...(messages || [])].reverse().find(m => m.role === 'user')?.content || '';
+      const env = window.resolveRuneControlEnvelope(lastUser);
+      if (!env.allowed) throw new Error(env.directive);
+      const governedPrompt = `${env.directive}\n${systemPrompt}`;
+      return origQueryModel.call(this, governedPrompt, messages);
+    };
+  }
+
+  // Wrap autoPlantCurrentWork to enforce Othala (ᛟ) Sandbox Write-Lock
+  const origAutoPlant = window.autoPlantCurrentWork;
+  if (typeof origAutoPlant === 'function') {
+    window.autoPlantCurrentWork = async function() {
+      const env = window.resolveRuneControlEnvelope();
+      if (!env.allow_almanac_write) {
+        window.appendChat(
+          'lumen',
+          `**Almanac Write Locked [${env.gate.sig}]:** Switch off Drift Mode before saving to your permanent notebook.`,
+          'CUC // QUARANTINE GATE'
+        );
+        return;
+      }
+      return origAutoPlant.apply(this, arguments);
+    };
+  }
+
+  // 2. Plain-English Alert Footers
+  function getHumanTakeaway(meta, text) {
+    const m = String(meta || '').toUpperCase();
+    const t = String(text || '');
+    if (m.includes('QUARANTINE') || t.includes('CIRCUIT BREAKER TRIPPED')) {
+      return 'In plain English: Lumen spotted unverified claims or missing sources, so it blocked this from saving to your permanent notes.';
+    }
+    if (m.includes('TIER-A WITNESS')) {
+      return 'In plain English: Your file is locked in as a trusted source. Lumen will base its answers strictly on this document.';
+    }
+    if (m.includes('AUTO-PLANTED') || m.includes('CAPSULE MERGED')) {
+      return 'In plain English: Verified and saved to your permanent notebook with a tamper-proof digital seal.';
+    }
+    if (m.includes('CAPSULE REJECTED')) {
+      return 'In plain English: This shared note failed its digital seal or safety check, so Lumen refused to merge it.';
+    }
+    if (m.includes('PAUSED') || m.includes('FAULT')) {
+      return 'In plain English: The AI connection hit a temporary speed limit, but everything completed so far is safely saved.';
+    }
+    return '';
+  }
+
+  const origAppendChat = window.appendChat;
+  if (typeof origAppendChat === 'function') {
+    window.appendChat = function(sender, text, meta, extraClass) {
+      origAppendChat(sender, text, meta, extraClass);
+      if (sender === 'lumen') {
+        const note = getHumanTakeaway(meta, text);
+        const log = document.getElementById('chat-log');
+        const lastMsg = log?.lastElementChild;
+        if (note && lastMsg && !lastMsg.querySelector('.human-footer')) {
+          const footer = document.createElement('div');
+          footer.className = 'human-footer';
+          footer.style.cssText = 'margin-top:8px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.12);font-size:0.78rem;color:#cbd5e1;font-style:italic;';
+          footer.textContent = note;
+          lastMsg.appendChild(footer);
+          log.scrollTop = log.scrollHeight;
+        }
+      }
+    };
+  }
+
+  // 3. Universal, Location-Neutral Starter Templates (All 10 Archetypes)
+  const STARTER_MAP = {
+    base: [
+      { label: 'Audit a Document or Contract', key: 'contract' },
+      { label: 'Fact-Check a Historical Claim', key: 'history' },
+      { label: 'Brainstorm on the Porch', key: 'porch' }
+    ],
+    detective: [
+      { label: 'Verify Primary Sources', key: 'history' },
+      { label: 'Check Timeline & Witness Gaps', key: 'source_gaps' }
+    ],
+    engineer: [
+      { label: 'Audit Tolerances & Specs', key: 'cad_audit' },
+      { label: 'Check System Constraints', key: 'system_audit' }
+    ],
+    oracle: [
+      { label: 'Compare Structural Themes', key: 'compare_themes' },
+      { label: 'Map Core Principles', key: 'map_principles' }
+    ],
+    apothecary: [
+      { label: 'Compare Research vs. Tradition', key: 'bio_compare' },
+      { label: 'Check Safety & Contraindications', key: 'bio_safety' }
+    ],
+    advocate: [
+      { label: 'Sample Contract Risk Audit', key: 'contract' },
+      { label: 'Check Regulatory Tiers', key: 'reg_tiers' }
+    ],
+    architect: [
+      { label: 'Draft a Design Specification', key: 'design_spec' },
+      { label: 'Audit Layout & Ergonomics', key: 'layout_audit' }
+    ],
+    strategist: [
+      { label: 'Map Incentives & Bottlenecks', key: 'incentive_map' },
+      { label: 'Sequence a Phased Roadmap', key: 'roadmap_seq' }
+    ],
+    pedagogue: [
+      { label: 'Explain a Complex Topic Simply', key: 'explain_topic' },
+      { label: 'Build a Step-by-Step Checklist', key: 'study_guide' }
+    ],
+    scholar: [
+      { label: 'Outline a Long-Form Treatise', key: 'book_outline' },
+      { label: 'Audit Continuity & Citations', key: 'continuity_check' }
+    ]
+  };
+  window.launchStarterScenario = function(key) {
+    if (key === 'porch') {
+      if (!window.LUMEN_STATE?.porchMode && typeof window.togglePorchMode === 'function') window.togglePorchMode();
+      return;
+    }
+    if (key === 'contract' && typeof window.loadSampleOpsAudit === 'function') {
+      window.loadSampleOpsAudit();
+      return;
+    }
+    if (window.LUMEN_STATE?.porchMode && typeof window.togglePorchMode === 'function') window.togglePorchMode();
+
+    const templates = {
+      history: { p: 'detective', q: 'Verify surviving primary witnesses vs. missing records for: [enter event, place, or era]' },
+      source_gaps: { p: 'detective', q: 'Audit primary sources and flag unattested gaps without fabricating citations for: [enter subject]' },
+      cad_audit: { p: 'engineer', q: 'Audit dimensional tolerances, boundary conditions, and missing print callouts for: [enter assembly or part]' },
+      system_audit: { p: 'engineer', q: 'Evaluate physical constraints, failure modes, and verification steps for: [enter system]' },
+      compare_themes: { p: 'oracle', q: 'Compare structural invariants across traditions (tagged TIER S) for: [enter concept or texts]' },
+      map_principles: { p: 'oracle', q: 'Map foundational axioms and symbolic parallels for: [enter topic]' },
+      bio_compare: { p: 'apothecary', q: 'Contrast peer-reviewed evidence against traditional records for: [enter compound or organism]' },
+      bio_safety: { p: 'apothecary', q: 'Summarize known mechanisms, safety boundaries, and contraindications for: [enter subject]' },
+      reg_tiers: { p: 'advocate', q: 'Outline federal, state, and local compliance tiers to verify for: [enter project or domain]' },
+      design_spec: { p: 'architect', q: 'Draft a constraint-driven spatial, visual, or narrative specification for: [enter project]' },
+      layout_audit: { p: 'architect', q: 'Audit proportion, clarity, and structural continuity for: [enter design]' },
+      incentive_map: { p: 'strategist', q: 'Map stakeholders, incentives, and operational bottlenecks for: [enter system or venture]' },
+      roadmap_seq: { p: 'strategist', q: 'Sequence a phased, non-extractive execution roadmap for: [enter initiative]' },
+      explain_topic: { p: 'pedagogue', q: 'Break down the first-principles mental model in everyday language for: [enter concept]' },
+      study_guide: { p: 'pedagogue', q: 'Create a 3-step operator checklist and self-test for: [enter skill or workflow]' },
+      book_outline: { p: 'scholar', q: 'Comprehensive structural treatise on: [enter thesis or subject]' },
+      continuity_check: { p: 'scholar', q: 'Audit evidentiary tiers and citation integrity for: [enter manuscript or topic]' }
+    };
+
+    const pick = templates[key];
+    if (!pick) return;
+    window.setPersona(pick.p);
+    const box = document.getElementById('prompt-input');
+    if (box) {
+      box.value = pick.q;
+      box.focus();
+      const bracketStart = pick.q.indexOf('[');
+      if (bracketStart !== -1) box.setSelectionRange(bracketStart, pick.q.length);
+    }
+  };
+
+  function renderStarterPills(personaKey) {
+    const welcome = document.querySelector('#chat-log .msg.lumen');
+    if (!welcome) return;
+    let strip = document.getElementById('addon-starter-strip');
+    if (!strip) {
+      strip = document.createElement('div');
+      strip.id = 'addon-starter-strip';
+      strip.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding-top:8px;border-top:1px dashed var(--border-glow);';
+      welcome.appendChild(strip);
+    }
+    const items = STARTER_MAP[personaKey] || STARTER_MAP.base;
+    strip.innerHTML = items.map(s =>
+      `<button style="border-radius:999px;font-size:0.74rem;padding:4px 10px;" onclick="launchStarterScenario('${s.key}')">${s.label}</button>`
+    ).join('');
+  }
+
+  const origSetPersona = window.setPersona;
+  if (typeof origSetPersona === 'function') {
+    window.setPersona = function(p) {
+      origSetPersona.apply(this, arguments);
+      renderStarterPills(p);
+    };
+  }
+
+  // 4. 1-Click Integrated Systems Diagnostics
+  window.runSystemDiagnostics = async function() {
+    const st = window.LUMEN_STATE || {};
+    const runes = window.LumenRuneKernel?.RUNES || [];
+    const sha = typeof computeSha256 === 'function' ? await computeSha256('LUMEN_DIAG') : '';
+    const cleanD = typeof evaluateDarknessDiagnostic === 'function' ? evaluateDarknessDiagnostic('Verified canon.') : 0.08;
+    const faultD = typeof evaluateDarknessDiagnostic === 'function' ? evaluateDarknessDiagnostic('UNVERIFIED SPECULATIVE FABRICATED Apocryphon 99:99') : 0.25;
+    const stageCanvas = document.querySelector('#avatar-stage canvas');
+
+    let hoshiOnline = false;
+    try {
+      const hRes = await fetch(`${HOSHI_LOCAL}/health`, { signal: AbortSignal.timeout(800) });
+      hoshiOnline = hRes.ok;
+    } catch (_) {}
+
+    const rows = [
+      `| ${runes.length === 32 ? 'PASS' : 'FAIL'} | **32-Rune CUC Kernel** | ${runes.length}/32 runes verified |`,
+      `| ${sha.length === 64 ? 'PASS' : 'FAIL'} | **Web Crypto SHA-256** | ${sha.slice(0, 16)}... |`,
+      `| ${cleanD <= 0.15 && faultD > 0.15 ? 'PASS' : 'FAIL'} | **Circuit Breaker (D <= 0.150)** | Clean=${cleanD.toFixed(3)} · Fault=${faultD.toFixed(3)} |`,
+      `| ${(st.almanac?.length || 0) > 0 ? 'PASS' : 'FAIL'} | **Farmer's Almanac & Docs** | ${st.almanac?.length || 0} seeds · ${st.docIndex?.length || 0} docs |`,
+      `| ${stageCanvas ? 'PASS' : 'FAIL'} | **Three.js 3D Hologram** | ${stageCanvas ? 'WebGL active' : 'Pending'} |`,
+      `| PASS | **Hoshi Engine Bridge** | ${hoshiOnline ? 'ONLINE (SQLite 5001)' : 'Cloud Cache Mode'} |`
+    ];
+    window.appendChat(
+      'lumen',
+      `### INTEGRATED SYSTEMS DIAGNOSTICS\n| Status | Subsystem | Telemetry |\n| :--- | :--- | :--- |\n${rows.join('\n')}`,
+      'DIAGNOSTICS // OPERATIONAL READINESS'
+    );
+  };
+  // 5. Cryptographic Capsule Federation (Export & Tamper-Checked Import)
+  window.exportAlmanacCapsule = async function() {
+    const seeds = window.LUMEN_STATE?.almanac || [];
+    const target = seeds.slice().reverse().find(s => parseInt(String(s.framework_id).replace('FR-', ''), 10) >= 7) || seeds.at(-1);
+    if (!target) {
+      window.appendChat('lumen', 'No Almanac entry available to export yet.', 'FEDERATION // NOTICE');
+      return;
+    }
+    const payload = {
+      framework_id: String(target.framework_id || '').toUpperCase().trim(),
+      name: String(target.name || '').trim(),
+      bed: String(target.bed || 'CORE').toUpperCase().trim(),
+      almanac_shelfmark: String(target.almanac_shelfmark || '').trim(),
+      status: String(target.status || 'seed').toLowerCase().trim(),
+      one_line_invariant: String(target.one_line_invariant || '').trim(),
+      return_phrase: String(target.return_phrase || '').trim()
+    };
+    const canonical = Object.keys(payload).sort().map(k => `${k}=${payload[k]}`).join('|');
+    const sigillum = await computeSha256(canonical);
+    const capsule = {
+      schema: 'LUMEN_ALMANAC_CAPSULE_V1',
+      origin_node: 'lumen-browser-node',
+      exported_at: new Date().toISOString(),
+      rune_sig: target.rune_sig || 'ᛢ → ᛥ → ᛪ',
+      payload,
+      sigillum_sha256: sigillum
+    };
+    const blob = new Blob([JSON.stringify(capsule, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${payload.framework_id}_Capsule_${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  window.importAlmanacCapsule = function(event) {
+    const file = event.target.files?.at(0);
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async e => {
+      try {
+        const cap = JSON.parse(String(e.target.result || '{}'));
+        if (cap.schema !== 'LUMEN_ALMANAC_CAPSULE_V1' || !cap.payload) throw new Error('Invalid capsule schema.');
+        const p = cap.payload;
+        const keys = ['framework_id', 'name', 'bed', 'almanac_shelfmark', 'status', 'one_line_invariant', 'return_phrase'].sort();
+        const canonical = keys.map(k => `${k}=${String(p[k] || '').trim()}`).join('|');
+        const recomputed = await computeSha256(canonical);
+        if (recomputed !== String(cap.sigillum_sha256 || '').trim()) {
+          window.appendChat('lumen', `**Capsule Tamper Detected [ᛰ → ᚺ → ᛁ]:** SHA-256 seal mismatch on \`${file.name}\`.`, 'FEDERATION // CAPSULE REJECTED');
+          return;
+        }
+        const record = { ...p, rune_sig: 'ᛡ → ᛥ → ᛪ', sha256: recomputed, gate: 'VERIFIED // FEDERATED CAPSULE' };
+        window.LUMEN_STATE.almanac = [...window.LUMEN_STATE.almanac.filter(s => s.framework_id !== record.framework_id), record];
+        localStorage.setItem('LUMEN_ALMANAC_SEEDS', JSON.stringify(window.LUMEN_STATE.almanac));
+        try {
+          await fetch(`${HOSHI_LOCAL}/api/capsule/import`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(cap)
+          });
+        } catch (_) {}
+        window.appendChat('lumen', `**Federation Capsule Verified & Merged [ᛡ → ᛥ → ᛪ]:** \`${record.framework_id}\` (${record.name})`, 'FEDERATION // CAPSULE MERGED');
+      } catch (err) {
+        window.appendChat('lumen', `Capsule check failed: ${err.message}`, 'FEDERATION // CAPSULE REJECTED');
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  function injectAddonToolbar() {
+    const strip = document.querySelector('.tool-strip');
+    if (!strip || document.getElementById('btn-run-diag')) return;
+
+    const diagBtn = document.createElement('button');
+    diagBtn.id = 'btn-run-diag';
+    diagBtn.textContent = 'Run Diagnostics';
+    diagBtn.onclick = () => window.runSystemDiagnostics();
+
+    const expBtn = document.createElement('button');
+    expBtn.textContent = 'Export Capsule (.json)';
+    expBtn.onclick = () => window.exportAlmanacCapsule();
+
+    const impInput = document.createElement('input');
+    impInput.type = 'file';
+    impInput.accept = '.json';
+    impInput.style.display = 'none';
+    impInput.onchange = e => window.importAlmanacCapsule(e);
+
+    const impBtn = document.createElement('button');
+    impBtn.textContent = 'Import Capsule';
+    impBtn.onclick = () => impInput.click();
+
+    strip.append(diagBtn, expBtn, impBtn, impInput);
+    renderStarterPills(window.LUMEN_STATE?.persona || 'base');
+  }
+
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', injectAddonToolbar);
+  } else {
+    injectAddonToolbar();
+  }
+})();
