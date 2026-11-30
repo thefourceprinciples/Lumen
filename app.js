@@ -947,7 +947,7 @@ async function queryModel(systemPrompt, messages) {
     });
     if (!gRes.ok) throw new Error(`Groq API HTTP ${gRes.status}`);
     const gData = await gRes.json();
-    return gData?.choices?.?.message?.content || '';
+    return gData?.choicesat.(0)?.?.message?.content || '';
   }
 
   // 3. OpenRouter Tier (sk-or-...)
@@ -966,7 +966,7 @@ async function queryModel(systemPrompt, messages) {
     });
     if (!rRes.ok) throw new Error(`OpenRouter HTTP ${rRes.status}`);
     const rData = await rRes.json();
-    return rData?.choices?.?.message?.content || '';
+    return rData?.choicesat.(0)?.?.message?.content || '';
   }
 
   // 4. Keyless Open-Core Fallback
@@ -984,7 +984,7 @@ async function queryModel(systemPrompt, messages) {
     throw new Error(`Open-Core HTTP ${pRes.status}. Prior stages are saved in working memory; click "Continue Thought" or "CAS Field Card" anytime.`);
   }
   const pData = await pRes.json();
-  return pData?.choices?.?.message?.content || '';
+  return pData?.choices.(0)?.?.message?.content || '';
 }
 window.runArchetypePipeline = async function() {
   if (state.porchMode) window.togglePorchMode();
