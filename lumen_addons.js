@@ -40,7 +40,6 @@
     };
   };
 
-  // Wrap queryModel to inject pre-generation control directives & halt gate
   const origQueryModel = window.queryModel;
   if (typeof origQueryModel === 'function') {
     window.queryModel = async function(systemPrompt, messages) {
@@ -52,7 +51,6 @@
     };
   }
 
-  // Wrap autoPlantCurrentWork to enforce Othala (ᛟ) Sandbox Write-Lock
   const origAutoPlant = window.autoPlantCurrentWork;
   if (typeof origAutoPlant === 'function') {
     window.autoPlantCurrentWork = async function() {
@@ -110,7 +108,6 @@
       }
     };
   }
-
   // 3. Universal, Location-Neutral Starter Templates (All 10 Archetypes)
   const STARTER_MAP = {
     base: [
@@ -155,6 +152,7 @@
       { label: 'Audit Continuity & Citations', key: 'continuity_check' }
     ]
   };
+
   window.launchStarterScenario = function(key) {
     if (key === 'porch') {
       if (!window.LUMEN_STATE?.porchMode && typeof window.togglePorchMode === 'function') window.togglePorchMode();
@@ -324,6 +322,25 @@
   function injectAddonToolbar() {
     const strip = document.querySelector('.tool-strip');
     if (!strip || document.getElementById('btn-run-diag')) return;
+
+    // Make Agent Stack Presets collapsible to double vertical chat height
+    const stackBar = document.getElementById('curator-stack-bar');
+    if (stackBar && !stackBar.dataset.collapsible) {
+      stackBar.dataset.collapsible = '1';
+      const headerRow = stackBar.firstElementChild;
+      const stackBtns = [...stackBar.querySelectorAll('button')];
+      let open = false;
+      stackBtns.forEach(b => (b.style.display = 'none'));
+      if (headerRow) {
+        headerRow.style.cursor = 'pointer';
+        headerRow.lastElementChild.textContent = '[+ EXPAND STACKS]';
+        headerRow.onclick = () => {
+          open = !open;
+          stackBtns.forEach(b => (b.style.display = open ? 'inline-block' : 'none'));
+          headerRow.lastElementChild.textContent = open ? '[- COLLAPSE]' : '[+ EXPAND STACKS]';
+        };
+      }
+    }
 
     const diagBtn = document.createElement('button');
     diagBtn.id = 'btn-run-diag';
