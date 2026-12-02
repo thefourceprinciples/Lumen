@@ -375,12 +375,19 @@
 
     strip.append(diagBtn, expBtn, impBtn, impInput);
         // Plug standalone oracle-astrolabe repo into 3. Oracle (Symbol-Lexicon)
-    const ASTRO_URL = 'https://github.io';
+    const ASTRO_URL = 'https://thefourceprinciples.github.io/oracle-astrolabe/';
     const astroBtn = document.createElement('button');
     astroBtn.textContent = 'Oracle Astrolabe';
     astroBtn.onclick = () => window.open(ASTRO_URL, '_blank');
     strip.appendChild(astroBtn);
-
+    document.querySelectorAll('button').forEach(b => {
+      if (b.textContent.trim() === 'Symbol-Lexicon') {
+        b.disabled = false;
+        b.style.opacity = '1';
+        b.style.cursor = 'pointer';
+        b.title = 'Open Oracle Study Astrolabe & Divination Atlas';
+      }
+    });
     document.addEventListener('click', e => {
       if (e.target?.tagName === 'BUTTON' && e.target.textContent.trim() === 'Symbol-Lexicon') {
         e.preventDefault();
