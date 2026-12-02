@@ -46,7 +46,11 @@
       const lastUser = [...(messages || [])].reverse().find(m => m.role === 'user')?.content || '';
       const env = window.resolveRuneControlEnvelope(lastUser);
       if (!env.allowed) throw new Error(env.directive);
-      const governedPrompt = `${env.directive}\n${systemPrompt}`;
+         const isMultiPass = /STAGE \d \/\/|PASS \d/i.test(String(systemPrompt || ''));
+   const brevityRule = isMultiPass
+     ? ''
+     : '\n[DIRECT FOLLOW-UP MODE]: Answer the user\'s question directly and completely without repeating multi-section report skeletons unless explicitly requested.';
+   const governedPrompt = `${env.directive}${brevityRule}\n${systemPrompt}`;
       return origQueryModel.call(this, governedPrompt, messages);
     };
   }
