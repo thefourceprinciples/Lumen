@@ -374,6 +374,20 @@
     impBtn.onclick = () => impInput.click();
 
     strip.append(diagBtn, expBtn, impBtn, impInput);
+        // Plug standalone oracle-astrolabe repo into 3. Oracle (Symbol-Lexicon)
+    const ASTRO_URL = 'https://github.io';
+    const astroBtn = document.createElement('button');
+    astroBtn.textContent = 'Oracle Astrolabe';
+    astroBtn.onclick = () => window.open(ASTRO_URL, '_blank');
+    strip.appendChild(astroBtn);
+
+    document.addEventListener('click', e => {
+      if (e.target?.tagName === 'BUTTON' && e.target.textContent.trim() === 'Symbol-Lexicon') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        window.open(ASTRO_URL, '_blank');
+      }
+    }, true);
     renderStarterPills(window.LUMEN_STATE?.persona || 'base');
   }
 
