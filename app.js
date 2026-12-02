@@ -34,8 +34,8 @@ const WORKSTATION_TOOLBOXES = {
   ],
   oracle: [
     { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true },
-    { label: 'Symbol-Lexicon', repo: 'symbol-lexicon', live: false },
-    { label: 'Chronovisor', repo: 'Chronovisor', live: false }
+    { label: 'Symbol-Lexicon', repo: 'symbol-lexicon', live: true },
+    { label: 'Chronovisor', repo: 'Chronovisor', live: true }
   ],
   apothecary: [
     { label: 'Bio-Lattice', repo: 'bio-lattice', live: false },
