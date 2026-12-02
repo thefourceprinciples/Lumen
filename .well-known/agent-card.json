@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0.0",
+  "protocol": "A2A-CUC-32",
+  "name": "Lumen — Garden Curator & 10-Workstation KOS",
+  "description": "Local-first Neuro-Symbolic Knowledge Operating System wrapping probabilistic LLMs inside Coherence Under Constraint (C = O * E * H * X), 32-Rune pre-inference control gates, SHA-256 provenance, and Tenebris circuit breakers (D(t) <= 0.150).",
+  "url": "https://github.io",
+  "llms_txt": "https://github.iollms.txt",
+  "governing_protocol": "https://github.iodocs/GARDEN_PROTOCOL.md",
+  "license": "AGPL-3.0-only",
+  "provider": {
+    "organization": "The Fource Principles",
+    "url": "https://github.com"
+  },
+  "capabilities": {
+    "deterministic_cuc_gating": true,
+    "darkness_circuit_breaker_max": 0.150,
+    "cryptographic_capsules": "LUMEN_ALMANAC_CAPSULE_V1",
+    "hash_algorithm": "SHA-256",
+    "telemetry_format": "BrailleStream-6Line",
+    "offline_local_inference": ["Ollama", "WebCrypto"]
+  },
+  "archetypes": [
+    { "id": 0, "key": "base", "name": "Garden Curator (Steward)", "zone": "ZONE-000" },
+    { "id": 1, "key": "detective", "name": "Detective (Chronovisor & History)", "zone": "ZONE-200" },
+    { "id": 2, "key": "engineer", "name": "Lab Engineer (Fource, CAD & Materials)", "zone": "ZONE-100" },
+    { "id": 3, "key": "oracle", "name": "Oracle (Theology & Synthesis)", "zone": "ZONE-200" },
+    { "id": 4, "key": "apothecary", "name": "Apothecary-Shaman (Genetics & Healing)", "zone": "ZONE-200" },
+    { "id": 5, "key": "advocate", "name": "Advocate-Counsel (Law & Governance)", "zone": "ZONE-300" },
+    { "id": 6, "key": "architect", "name": "Architect-Artisan (Design, Art & Narrative)", "zone": "ZONE-100" },
+    { "id": 7, "key": "strategist", "name": "Strategist-Economist (Systems & Game Theory)", "zone": "ZONE-300" },
+    { "id": 8, "key": "pedagogue", "name": "Pedagogue-Mentor (Cognition & Learning)", "zone": "ZONE-400" },
+    { "id": 9, "key": "scholar", "name": "Scholar-Author (900-Page Monograph Engine)", "zone": "ZONE-100" }
+  ],
+  "ecosystem_nodes": {
+    "hoshi_engine": "https://github.io",
+    "rune_forge": "https://github.com/rune-forge",
+    "fource_cuc_core": "https://github.com/fource-cuc-core",
+    "fource_md_kernel": "https://github.com/fource-md-kernel",
+    "oracle_astrolabe": "https://github.io"
+  }
+}
