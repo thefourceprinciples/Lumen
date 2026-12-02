@@ -323,6 +323,14 @@
     const strip = document.querySelector('.tool-strip');
     if (!strip || document.getElementById('btn-run-diag')) return;
 
+    // Bind GARDEN_PROTOCOL.md v2.2 directly into 0. Garden Curator (Steward)
+    if (typeof ARCHETYPES !== 'undefined' && ARCHETYPES.base?.docs && !ARCHETYPES.base.docs.includes('GARDEN_PROTOCOL.md')) {
+      ARCHETYPES.base.docs.push('GARDEN_PROTOCOL.md');
+      if (typeof loadPersonaCanon === 'function' && window.LUMEN_STATE?.persona === 'base') {
+        loadPersonaCanon('base');
+      }
+    }
+
     // Make Agent Stack Presets collapsible to double vertical chat height
     const stackBar = document.getElementById('curator-stack-bar');
     if (stackBar && !stackBar.dataset.collapsible) {
