@@ -1,7 +1,8 @@
 (() => {
   const HOSHI_LOCAL = ['http://127', '0', '0', '1:5001'].join('.');
-  const HOSHI_CLOUD_URL = 'https://github.io';
-  const ASTRO_URL = 'https://github.io';
+  const GH_ROOT = window.location.origin;
+  const HOSHI_CLOUD_URL = `${GH_ROOT}/hoshi-engine/hoshi/index.html`;
+  const ASTRO_URL = `${GH_ROOT}/oracle-astrolabe/`;
 
   // 1. Pre-Generation Rune Control Plane (Governs inference & Othala ᛟ writes)
   window.resolveRuneControlEnvelope = function(evalText = '') {
