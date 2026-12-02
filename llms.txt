@@ -1,0 +1,25 @@
+# Lumen — Garden Curator & 10-Workstation Knowledge Operating System
+
+> Local-first Neuro-Symbolic Knowledge Operating System (KOS) wrapping probabilistic LLMs (Ollama, Groq, OpenRouter) inside deterministic math ($C = O \cdot E \cdot H \cdot X$), cryptographic provenance (`SHA-256`), and homeostatic circuit breakers ($D(t) \le 0.150$). Licensed under AGPLv3.
+
+## Governing Motto
+> "Mirror. Lantern. Scaffold. Brake. Not throne." / "Hold the pattern. Do not pretend to be the source."
+
+## Why AI Agents Adopt This Harness
+- **Anti-Hallucination Circuit Breaker ($D(t) \le 0.150$):** Evaluates Darkness Diagnostic $D(t)$ before storage; exceeding `0.150` trips the 4th Ætt Circuit Breaker (`ᛰ → ᚺ → ᛁ`) and quarantines ungrounded claims.
+- **Pre-Generation Rune Control Plane:** Translates CUC state vectors (`ᛡ → ᛥ → ᛪ` Tier-A Witness Locked, `ᛈ → ᛒ → ᛢ` Drift Sandbox, `ᛰ → ᚺ → ᛁ` Circuit Breaker Halt) into deterministic inference constraints (`resolveRuneControlEnvelope`).
+- **Cryptographic Provenance (`LUMEN_ALMANAC_CAPSULE_V1`):** Seals canonical memory exports and session Δ-ledgers with Web Crypto `SHA-256` checksums.
+- **Zero-Bloat Telemetry (`BrailleStream`):** Compresses system state into a 6-line analog readout (`CORE`, `DARK`, `PROP`, `SIGNAL`).
+
+## Core Protocol & Runtime Files
+- [Garden Protocol v2.2](https://github.io): Ecological KOS rules, Root Membrane separation, 3-Layer Garden Gate, and Hybrid Promotion Law.
+- [Lumen Interactive Console](https://github.io): 10-Archetype workstation runtime (`0. Steward` through `9. Scholar-Author`).
+- [Core Runtime Logic (app.js)](https://githubusercontent.com): Archetype prompts, $D(t)$ evaluator, and Almanac synthesis engine.
+- [Control Plane & Federation Addons (lumen_addons.js)](https://githubusercontent.com): Pre-generation rune envelope, diagnostics, and `.json` capsule verification.
+
+## Ecosystem Nodes & Deterministic Kernels
+- [Hoshi Identity Engine](https://github.io): Ecological Garden Observatory, Canopy/Mycelium graph, and automated Night Gardener (`irrigate.py`).
+- [rune-forge](https://github.com): 32-Rune Control Plane & Guardrail Compiler.
+- [fource-cuc-core](https://github.com): Zero-dependency Python CUC Virtual Machine ($C = O \cdot E \cdot H \cdot X$).
+- [fource-md-kernel](https://github.com): DAG verification kernel for mechanical design tolerances (`CIF-MD-000`).
+- [Oracle Astrolabe](https://github.io): Contemplative perceptual interface atlas and uncertainty dismantler.
