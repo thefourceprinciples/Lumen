@@ -1,5 +1,7 @@
 (() => {
   const HOSHI_LOCAL = ['http://127', '0', '0', '1:5001'].join('.');
+  const HOSHI_CLOUD_URL = 'https://github.io';
+  const ASTRO_URL = 'https://github.io';
 
   // 1. Pre-Generation Rune Control Plane (Governs inference & Othala ᛟ writes)
   window.resolveRuneControlEnvelope = function(evalText = '') {
@@ -39,18 +41,17 @@
       directive: '[CONTROL PLANE: ᛢ→ᛥ→ᛪ SEALED] Standard CUC-constrained synthesis active.'
     };
   };
-
   const origQueryModel = window.queryModel;
   if (typeof origQueryModel === 'function') {
     window.queryModel = async function(systemPrompt, messages) {
       const lastUser = [...(messages || [])].reverse().find(m => m.role === 'user')?.content || '';
       const env = window.resolveRuneControlEnvelope(lastUser);
       if (!env.allowed) throw new Error(env.directive);
-         const isMultiPass = /STAGE \d \/\/|PASS \d/i.test(String(systemPrompt || ''));
-   const brevityRule = isMultiPass
-     ? ''
-     : '\n[DIRECT FOLLOW-UP MODE]: Answer the user\'s question directly and completely without repeating multi-section report skeletons unless explicitly requested.';
-   const governedPrompt = `${env.directive}${brevityRule}\n${systemPrompt}`;
+      const isMultiPass = /STAGE \d \/\/|PASS \d/i.test(String(systemPrompt || ''));
+      const brevityRule = isMultiPass
+        ? ''
+        : '\n[DIRECT FOLLOW-UP MODE]: Answer the user\'s question directly and completely without repeating multi-section report skeletons unless explicitly requested.';
+      const governedPrompt = `${env.directive}${brevityRule}\n${systemPrompt}`;
       return origQueryModel.call(this, governedPrompt, messages);
     };
   }
@@ -92,7 +93,6 @@
     }
     return '';
   }
-
   const origAppendChat = window.appendChat;
   if (typeof origAppendChat === 'function') {
     window.appendChat = function(sender, text, meta, extraClass) {
@@ -112,6 +112,7 @@
       }
     };
   }
+
   // 3. Universal, Location-Neutral Starter Templates (All 10 Archetypes)
   const STARTER_MAP = {
     base: [
@@ -156,7 +157,6 @@
       { label: 'Audit Continuity & Citations', key: 'continuity_check' }
     ]
   };
-
   window.launchStarterScenario = function(key) {
     if (key === 'porch') {
       if (!window.LUMEN_STATE?.porchMode && typeof window.togglePorchMode === 'function') window.togglePorchMode();
@@ -216,11 +216,28 @@
     ).join('');
   }
 
+  function enableOracleButtons() {
+    document.querySelectorAll('button').forEach(b => {
+      const label = b.textContent.trim();
+      if (label === 'Symbol-Lexicon' || label === 'Chronovisor') {
+        b.disabled = false;
+        b.classList.remove('disabled', 'muted', 'placeholder');
+        b.style.opacity = '1';
+        b.style.filter = 'none';
+        b.style.pointerEvents = 'auto';
+        b.style.cursor = 'pointer';
+        b.title = label === 'Symbol-Lexicon'
+          ? 'Open Oracle Study Astrolabe & Divination Atlas'
+          : 'Open Hoshi Chronovisor & Ecological Garden Vault';
+      }
+    });
+  }
   const origSetPersona = window.setPersona;
   if (typeof origSetPersona === 'function') {
     window.setPersona = function(p) {
       origSetPersona.apply(this, arguments);
       renderStarterPills(p);
+      setTimeout(enableOracleButtons, 30);
     };
   }
 
@@ -322,7 +339,6 @@
     };
     reader.readAsText(file);
   };
-
   function injectAddonToolbar() {
     const strip = document.querySelector('.tool-strip');
     if (!strip || document.getElementById('btn-run-diag')) return;
@@ -373,29 +389,27 @@
     impBtn.textContent = 'Import Capsule';
     impBtn.onclick = () => impInput.click();
 
-    strip.append(diagBtn, expBtn, impBtn, impInput);
-        // Plug standalone oracle-astrolabe repo into 3. Oracle (Symbol-Lexicon)
-    const ASTRO_URL = 'https://thefourceprinciples.github.io/oracle-astrolabe/';
     const astroBtn = document.createElement('button');
     astroBtn.textContent = 'Oracle Astrolabe';
     astroBtn.onclick = () => window.open(ASTRO_URL, '_blank');
-    strip.appendChild(astroBtn);
-    document.querySelectorAll('button').forEach(b => {
-      if (b.textContent.trim() === 'Symbol-Lexicon') {
-        b.disabled = false;
-        b.style.opacity = '1';
-        b.style.cursor = 'pointer';
-        b.title = 'Open Oracle Study Astrolabe & Divination Atlas';
-      }
-    });
+
+    strip.append(diagBtn, expBtn, impBtn, impInput, astroBtn);
+
     document.addEventListener('click', e => {
-      if (e.target?.tagName === 'BUTTON' && e.target.textContent.trim() === 'Symbol-Lexicon') {
+      const label = e.target?.tagName === 'BUTTON' ? e.target.textContent.trim() : '';
+      if (label === 'Symbol-Lexicon') {
         e.preventDefault();
         e.stopImmediatePropagation();
         window.open(ASTRO_URL, '_blank');
+      } else if (label === 'Chronovisor') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        window.open(HOSHI_CLOUD_URL, '_blank');
       }
     }, true);
+
     renderStarterPills(window.LUMEN_STATE?.persona || 'base');
+    enableOracleButtons();
   }
 
   if (document.readyState === 'loading') {
