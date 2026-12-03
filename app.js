@@ -18,7 +18,7 @@ const WORKSTATION_TOOLBOXES = {
     { label: 'Fource-MD', repo: 'fource-md-kernel', live: true },
     { label: 'HTE Lab', repo: 'hte-resonance-observatory/web', live: true },
     { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true },
-    { label: 'Rune-Forge', action: "window.open('https://github.com', '_blank')", live: true }
+    { label: 'Rune-Forge', action: "window.open('https://thefourceprinciples.github.io/rune-forge/', '_blank')", live: true }
   ],
   detective: [
     { label: 'Chronovisor', repo: 'Chronovisor', live: true },
