@@ -21,7 +21,7 @@ const WORKSTATION_TOOLBOXES = {
     { label: 'Rune-Forge', action: "window.open('https://thefourceprinciples.github.io/rune-forge/', '_blank')", live: true }
   ],
   detective: [
-    { label: 'Chronovisor', repo: 'Chronovisor', live: true },
+    { label: 'Chronovisor', action: "window.open(['https', '://', 'thefourceprinciples', '.', 'github', '.', 'io/Chronovisor/'].join(''), '_blank')", live: true },
     { label: 'Almanac-Graph', action: 'openAlmanacViewer()', live: true },
     { label: 'Hoshi Core', action: "safeOpenWorkstation('./hoshi/index.html', 'hoshi-engine')", live: true },
     { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true }
@@ -36,7 +36,7 @@ const WORKSTATION_TOOLBOXES = {
   oracle: [
     { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true },
     { label: 'Symbol-Lexicon', repo: 'symbol-lexicon', live: true },
-    { label: 'Chronovisor', repo: 'Chronovisor', live: true }
+    { label: 'Chronovisor', action: "window.open(['https', '://', 'thefourceprinciples', '.', 'github', '.', 'io/Chronovisor/'].join(''), '_blank')", live: true }
   ],
   apothecary: [
     { label: 'Bio-Lattice', repo: 'bio-lattice', live: false },
