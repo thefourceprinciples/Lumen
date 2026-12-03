@@ -405,7 +405,7 @@
       } else if (label === 'Chronovisor') {
         e.preventDefault();
         e.stopImmediatePropagation();
-        window.open(HOSHI_CLOUD_URL, '_blank');
+        window.open(GH_ROOT + '/Chronovisor/', '_blank');
       }
     }, true);
 
