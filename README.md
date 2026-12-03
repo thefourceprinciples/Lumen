@@ -4,6 +4,8 @@
 **Full Technical & Operator Manual:** [`USER_GUIDE.md`](./USER_GUIDE.md)  
 **Backend Database & Harvester Engine:** [https://thefourceprinciples.github.io/hoshi-engine/hoshi/index.html]
 
+> **AI & Agent Discovery:** [`llms.txt`](https://github.io) · [A2A `agent-card.json`](https://github.io) · [`governance.json`](https://github.io) · [MCP Server (`rune-forge`)](https://github.com)
+
 **Lumen** is a zero-dependency, browser-based **AI verification workstation and local knowledge manager**. Instead of trusting a language model's raw text output, Lumen wraps local and cloud LLMs (Ollama, Groq, OpenRouter) inside a deterministic rule engine that **scores source grounding, blocks unverified claims from saving to your database, hashes every ingested document with SHA-256, and structures complex research into multi-stage audits**.
 
 ---
