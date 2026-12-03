@@ -437,6 +437,10 @@
   <script src="./lumen_addons.js?v=1"></script>
   <script>
     function safeOpenWorkstation(relPath, toolKey) {
+            if (toolKey === "Chronovisor" || toolKey === "chronovisor") {
+        window.open("https://thefourceprinciples.github.io/Chronovisor/", "_blank", "noopener");
+        return;
+      }
       if (toolKey === "hoshi-engine") {
         fetch("http://127.0.0.1:5001/health", { signal: AbortSignal.timeout(900) })
           .then(res => {
