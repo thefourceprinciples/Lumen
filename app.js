@@ -18,6 +18,7 @@ const WORKSTATION_TOOLBOXES = {
     { label: 'Fource-MD', repo: 'fource-md-kernel', live: true },
     { label: 'HTE Lab', repo: 'hte-resonance-observatory/web', live: true },
     { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true }
+    { label: 'Rune-Forge', action: "window.open('https://thefourceprinciples.github.io/rune-forge/', '_blank')", live: true }
   ],
   detective: [
     { label: 'Chronovisor', repo: 'Chronovisor', live: true },
@@ -806,7 +807,7 @@ window.exportSessionLog = async function() {
   const cVal = gateEval.C.toFixed(3);
   const body = state.chatHistory.map((m, i) => '## Δ_' + (i + 1) + ' // ' + m.role.toUpperCase() + '\n\n' + m.content).join('\n\n---\n\n');
   const sha = await computeSha256(body);
-  const header = '# LUMEN OBSERVATORY // SESSION Δ-LEDGER\n- **Active Persona:** ' + state.persona.toUpperCase() + '\n- **3-Rune Gate Seal:** ' + gateEval.sig + '\n- **Sigillum SHA-256:** ' + sha + '\n- **CUC Composite (C):** ' + cVal + '\n- **Timestamp:** ' + new Date().toISOString() + '\n\n---\n\n';
+  const header = '# LUMEN OBSERVATORY // SESSION Δ-LEDGER\n- **Active Persona:** ' + state.persona.toUpperCase() + '\n- **3-Rune Gate Seal:** ' + gateEval.sig + '\n- **Sigillum SHA-256:** ' + sha + '\n- **CUC Composite (C):** ' + cVal + '\n- **Protocol Spec:** https://github.io\n- **Timestamp:** ' + new Date().toISOString() + '\n\n---\n\n';
   const blob = new Blob([header + body], { type: 'text/markdown;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
