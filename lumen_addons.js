@@ -418,4 +418,39 @@
   } else {
     injectAddonToolbar();
   }
+  // 6. Live Homeostatic Breath Pulse (Continuous Vitals & BrailleStream Telemetry)
+  let breathPhase = 0;
+  setInterval(() => {
+    if (document.hidden || !window.LUMEN_STATE?.vitals) return;
+    const st = window.LUMEN_STATE;
+    const base = st.vitals;
+    const speed = st.driftMode ? 0.42 : (st.porchMode ? 0.18 : 0.28);
+    breathPhase = (breathPhase + speed) % (Math.PI * 2);
+    const wave = Math.sin(breathPhase);
+
+    const oLive = st.attachedContext ? 1.00 : Math.min(1, Math.max(0.85, base.O + wave * 0.006));
+    const eLive = Math.min(1, Math.max(0.85, base.E + Math.cos(breathPhase) * 0.007));
+    const hLive = Math.min(1, Math.max(0.85, base.H + Math.sin(breathPhase + 1.1) * 0.006));
+    const xLive = Math.min(1, Math.max(0.85, base.X + Math.cos(breathPhase + 0.7) * 0.005));
+    const cLive = oLive * eLive * hLive * xLive;
+    const dLive = Math.min(0.148, Math.max(0.01, 0.25 * (1 - cLive) + 0.25 * base.lambda + (st.attachedContext ? 0.0025 : 0)));
+
+    const setMeter = (valId, barId, num, digits, pct) => {
+      const vEl = document.getElementById(valId);
+      const bEl = document.getElementById(barId);
+      if (vEl) vEl.textContent = num.toFixed(digits);
+      if (bEl) bEl.style.width = Math.min(100, pct) + '%';
+    };
+    setMeter('val-o', 'bar-o', oLive, 2, oLive * 100);
+    setMeter('val-e', 'bar-e', eLive, 2, eLive * 100);
+    setMeter('val-h', 'bar-h', hLive, 2, hLive * 100);
+    setMeter('val-x', 'bar-x', xLive, 2, xLive * 100);
+    setMeter('val-c', 'bar-c', cLive, 3, cLive * 100);
+    setMeter('val-d', 'bar-d', dLive, 3, dLive * 100);
+
+    const badge = document.getElementById('status-badge');
+    if (badge) {
+      badge.textContent = badge.textContent.replace(/C=\d+\.\d+/, 'C=' + cLive.toFixed(3));
+    }
+  }, 1800);
 })();
