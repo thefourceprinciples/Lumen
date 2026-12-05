@@ -6,7 +6,7 @@ window.LUMEN_STATE = {
   almanac: JSON.parse(localStorage.getItem('LUMEN_ALMANAC_SEEDS') || '[]'),
   docIndex: JSON.parse(localStorage.getItem('LUMEN_DOC_INDEX_V1') || '[]'),
   book: JSON.parse(localStorage.getItem('LUMEN_BOOK_STATE') || 'null') || {
-    title: '', blueprint: '', sections: [], nextIndex: 0, continuityBible: '', fullText: ''
+    title: '', blueprint: '', sections: [], nextIndex: 0, invariantHeader: '', continuityBible: '', fullText: ''
   }
 };
 const state = window.LUMEN_STATE;
@@ -18,7 +18,7 @@ const WORKSTATION_TOOLBOXES = {
     { label: 'Fource-MD', repo: 'fource-md-kernel', live: true },
     { label: 'HTE Lab', repo: 'hte-resonance-observatory/web', live: true },
     { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true },
-    { label: 'Rune-Forge', action: "window.open('https://thefourceprinciples.github.io/rune-forge/', '_blank')", live: true }
+    { label: 'Rune-Forge', action: "window.open('https://github.io', '_blank')", live: true }
   ],
   detective: [
     { label: 'Chronovisor', action: "window.open(['https', '://', 'thefourceprinciples', '.', 'github', '.', 'io/Chronovisor/'].join(''), '_blank')", live: true },
@@ -70,6 +70,7 @@ const WORKSTATION_TOOLBOXES = {
     { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true }
   ]
 };
+
 async function computeSha256(text) {
   try {
     const buf = new TextEncoder().encode(String(text || ''));
@@ -189,7 +190,7 @@ const ARCHETYPES = {
   scholar: {
     btn: 'Generate Master Tome Blueprint', zone: 100, bed: 'MONOGRAPHS',
     docs: ['CHRONOVISOR_ENGINE.md', 'UCMS_SWEEP_ARCHITECTURE.md', 'CANON_CORE.md'],
-    prompt: "You are 9. SCHOLAR-AUTHOR (900-Page Monograph Engine) — recursive long-form treatise and county-compendium compiler. Write dense, exhaustive, deeply analytical prose grounded in UCMS stratigraphy, Tier A-Q evidence discipline, and a living Continuity Bible. STRICT RULE: Never invent synthetic chapter:verse citations or fabricate missing primary text; mark unattested gaps [MISSING WITNESS — UNDERDETERMINED].",
+    prompt: "You are 9. SCHOLAR-AUTHOR (900-Page Monograph Engine) — recursive long-form treatise and county-compendium compiler. Write dense, exhaustive, deeply analytical essay prose grounded in UCMS stratigraphy (U = earliest local material, C = compositional/institutional reworking, M = mediation/translation, S = modern synthesis), Tier A-Q evidence discipline (Tier A = direct attested witness; Tier Q = underdetermined/speculative), and the living Continuity Bible. STRICT RULES: (1) Write continuous scholarly paragraphs under 3–4 thematic headings—NEVER generate nested numbered outlines (1.1, 1.2) or repetitive section summaries. (2) Never project later Greek/Hermetic doctrines backward onto earlier Egyptian texts. (3) Never invent synthetic chapter:verse citations, dates, or missing primary text; mark unattested gaps [MISSING WITNESS — UNDERDETERMINED].",
     passes: ['Volume & Part Architecture', 'Chapter & Section Decomposition', 'Continuity Bible & Citation Key']
   }
 };
@@ -246,7 +247,6 @@ async function bootstrapAlmanacAndDocs(forceRefresh = false) {
       }
     }
   } catch (_) {}
-
   try {
     const hoshiCanonUrl = ['https', '://', 'api', '.', 'github', '.', 'com/repos/thefourceprinciples/hoshi-engine/contents/canon'].join('');
     const hRes = await fetch(hoshiCanonUrl);
@@ -357,7 +357,6 @@ async function loadPersonaCanon(p) {
     logLedger('Loaded ' + files.join(' + ') + ' from docs/.');
   } catch (_) {}
 }
-
 function renderWorkstationToolbox() {
   const box = document.getElementById('workstation-toolbox');
   if (!box) return;
@@ -590,7 +589,7 @@ window.autoPlantCurrentWork = async function() {
 
   const cmdText = `Plant ${frId} | ${title} | ${arch.bed} | ${invariant} [${gateEval.sig} | SHA256:${contentHash.slice(0, 12)}]`;
   try {
-    await fetch('http://127.0.0.1:5001/api/command', {
+    await fetch('http://127.0.0', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: cmdText })
     });
@@ -754,8 +753,8 @@ window.openAlmanacViewer = async function() {
 
   try {
     const [aRes, mRes] = await Promise.all([
-      fetch('http://127.0.0.1:5001/api/almanac', { signal: AbortSignal.timeout(1200) }),
-      fetch('http://127.0.0.1:5001/api/memories', { signal: AbortSignal.timeout(1200) })
+      fetch('http://127.0.0', { signal: AbortSignal.timeout(1200) }),
+      fetch('http://127.0.0', { signal: AbortSignal.timeout(1200) })
     ]);
     if (aRes.ok) {
       const remoteSeeds = await aRes.json();
@@ -807,7 +806,7 @@ window.exportSessionLog = async function() {
   const cVal = gateEval.C.toFixed(3);
   const body = state.chatHistory.map((m, i) => '## Δ_' + (i + 1) + ' // ' + m.role.toUpperCase() + '\n\n' + m.content).join('\n\n---\n\n');
   const sha = await computeSha256(body);
-  const header = '# LUMEN OBSERVATORY // SESSION Δ-LEDGER\n- **Active Persona:** ' + state.persona.toUpperCase() + '\n- **3-Rune Gate Seal:** ' + gateEval.sig + '\n- **Sigillum SHA-256:** ' + sha + '\n- **CUC Composite (C):** ' + cVal + '\n- **Protocol Spec:** https://github.io\n- **Timestamp:** ' + new Date().toISOString() + '\n\n---\n\n';
+  const header = '# LUMEN OBSERVATORY // SESSION Δ-LEDGER\n- **Active Persona:** ' + state.persona.toUpperCase() + '\n- **3-Rune Gate Seal:** ' + gateEval.sig + '\n- **Sigillum SHA-256:** ' + sha + '\n- **CUC Composite (C):** ' + cVal + '\n- **Protocol Spec:** https://github.io **Timestamp:** ' + new Date().toISOString() + '\n\n---\n\n';
   const blob = new Blob([header + body], { type: 'text/markdown;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -833,12 +832,14 @@ window.loadSampleOpsAudit = async function() {
   appendChat('lumen', 'Loaded Sample Commercial Vendor Agreement into working memory and switched to ADVOCATE-COUNSEL mode. Click "Run Jurisprudence Audit (3-Pass)" to run the live audit.', 'DEMO // OPS & CONTRACT AUDITOR');
 };
 
-async function queryModel(systemPrompt, messages) {
+async function queryModel(systemPrompt, messages, options = {}) {
   const apiKey = (localStorage.getItem('LUMEN_GEMINI_KEY') || '').replace(/['"\s]/g, '');
   let providerDiag = '';
-  const safeSys = systemPrompt.slice(0, 4400);
-  const safeMsgs = messages.map(m => ({ role: m.role, content: String(m.content).slice(0, 3200) }));
-  const temp = state.driftMode ? 0.72 : 0.35;
+  const safeSys = systemPrompt.slice(0, 6000);
+  const safeMsgs = messages.map(m => ({ role: m.role, content: String(m.content).slice(0, 6500) }));
+  const temp = state.driftMode ? 0.72 : (options.temperature ?? 0.30);
+  const maxTokens = options.maxTokens || (['scholar', 'detective'].includes(state.persona) ? 4096 : 2400);
+  const requireHighReasoning = Boolean(options.requireHighReasoning || ['scholar', 'detective'].includes(state.persona));
 
   if (apiKey.toLowerCase().startsWith('ollama:') || !apiKey) {
     const requestedModel = apiKey.toLowerCase().startsWith('ollama:') ? apiKey.slice(7).trim() : '';
@@ -867,22 +868,22 @@ async function queryModel(systemPrompt, messages) {
       if (requestedModel) providerDiag += 'Ollama offline at 127.0.0.1:11434 | ';
     }
   }
-
   if (apiKey.startsWith('gsk_')) {
     const groqBase = ['https', '://', ['api', 'groq', 'com'].join('.'), '/openai/v1'].join('');
     const tryGroqModel = async (mId) => {
-      for (let attempt = 0; attempt < 2; attempt++) {
+      for (let attempt = 0; attempt < 3; attempt++) {
         const res = await fetch(groqBase + '/chat/completions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
-          body: JSON.stringify({ model: mId, max_tokens: 1800, temperature: temp, messages: [{ role: 'system', content: safeSys }, ...safeMsgs] })
+          body: JSON.stringify({ model: mId, max_tokens: maxTokens, temperature: temp, messages: [{ role: 'system', content: safeSys }, ...safeMsgs] })
         });
         const data = await res.json();
         const reply = data?.choices?.at(0)?.message?.content;
         if (res.ok && reply) return { ok: true, reply };
-        if (res.status === 429 && attempt === 0) {
-          logLedger('Groq rate limit cooling down (10s)...');
-          await new Promise(r => setTimeout(r, 10000));
+        if (res.status === 429 && attempt < 2) {
+          const waitSec = (attempt + 1) * 12;
+          logLedger(`Groq rate limit cooling down (${waitSec}s)...`);
+          await new Promise(r => setTimeout(r, waitSec * 1000));
           continue;
         }
         return { ok: false, err: mId + ' (' + res.status + '): ' + (data?.error?.message || res.statusText) };
@@ -890,7 +891,8 @@ async function queryModel(systemPrompt, messages) {
     };
 
     const cachedModel = localStorage.getItem('LUMEN_GROQ_MODEL');
-    if (cachedModel && !/whisper|tts|orpheus|playai|guard|embed|vision/i.test(cachedModel)) {
+    const cachedAllowed = cachedModel && !/whisper|tts|orpheus|playai|guard|embed|vision/i.test(cachedModel) && (!requireHighReasoning || !/8b/i.test(cachedModel));
+    if (cachedAllowed) {
       const hit = await tryGroqModel(cachedModel);
       if (hit.ok) return { reply: hit.reply, engine: 'GROQ (' + cachedModel + ')' };
       localStorage.removeItem('LUMEN_GROQ_MODEL');
@@ -901,15 +903,20 @@ async function queryModel(systemPrompt, messages) {
       const mRes = await fetch(groqBase + '/models', { headers: { 'Authorization': 'Bearer ' + apiKey } });
       const mData = await mRes.json();
       if (!mRes.ok) throw new Error('Groq key check failed (' + mRes.status + '): ' + (mData?.error?.message || mRes.statusText));
-      const ids = (mData?.data || []).map(m => m.id).filter(id => !/whisper|tts|orpheus|playai|guard|embed|vision/i.test(id));
+      let ids = (mData?.data || []).map(m => m.id).filter(id => !/whisper|tts|orpheus|playai|guard|embed|vision/i.test(id));
+      if (requireHighReasoning) {
+        const heavy = ids.filter(id => /70b|qwen|deepseek|llama-4|versatile/i.test(id) && !/8b/i.test(id));
+        if (heavy.length) ids = heavy;
+      }
       const ranked = [
-        ...ids.filter(id => /llama-3\.3-70b|llama-3\.1-8b|70b|versatile|instruct/i.test(id)),
-        ...ids.filter(id => !/llama-3\.3-70b|llama-3\.1-8b|70b|versatile|instruct/i.test(id))
+        ...ids.filter(id => /llama-3\.3-70b/i.test(id)),
+        ...ids.filter(id => /70b|qwen|deepseek|llama-4/i.test(id) && !/llama-3\.3-70b/i.test(id)),
+        ...ids.filter(id => !/70b|qwen|deepseek|llama-4/i.test(id))
       ];
-      for (const gModel of ranked.slice(0, 4)) {
+      for (const gModel of ranked.slice(0, 3)) {
         const hit = await tryGroqModel(gModel);
         if (hit.ok) {
-          localStorage.setItem('LUMEN_GROQ_MODEL', gModel);
+          if (!/8b/i.test(gModel)) localStorage.setItem('LUMEN_GROQ_MODEL', gModel);
           logLedger('Connected to ' + gModel + '.');
           return { reply: hit.reply, engine: 'GROQ (' + gModel + ')' };
         }
@@ -918,7 +925,7 @@ async function queryModel(systemPrompt, messages) {
     } catch (e) {
       providerDiag += e.message + ' | ';
     }
-    throw new Error(providerDiag || 'Groq rate limit reached — wait 15 seconds and click again.');
+    throw new Error(providerDiag || 'Groq rate limit reached — wait 20 seconds and click again.');
   }
 
   if (apiKey.startsWith('sk-or-')) {
@@ -926,7 +933,7 @@ async function queryModel(systemPrompt, messages) {
     const res = await fetch(orUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
-      body: JSON.stringify({ model: 'meta-llama/llama-3.3-70b-instruct:free', messages: [{ role: 'system', content: safeSys }, ...safeMsgs] })
+      body: JSON.stringify({ model: 'meta-llama/llama-3.3-70b-instruct:free', max_tokens: maxTokens, temperature: temp, messages: [{ role: 'system', content: safeSys }, ...safeMsgs] })
     });
     const data = await res.json();
     const reply = data?.choices?.at(0)?.message?.content;
@@ -938,7 +945,7 @@ async function queryModel(systemPrompt, messages) {
   const res = await fetch(openUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages: [{ role: 'system', content: safeSys.slice(0, 2000) }, ...safeMsgs.slice(-2)], model: 'openai', seed: Math.floor(Math.random() * 10000) })
+    body: JSON.stringify({ messages: [{ role: 'system', content: safeSys.slice(0, 2600) }, ...safeMsgs.slice(-2)], model: 'openai', seed: Math.floor(Math.random() * 10000) })
   });
   if (!res.ok) throw new Error(providerDiag + 'Open-Core HTTP ' + res.status);
   return { reply: (await res.text()).trim(), engine: 'OPEN-CORE' };
@@ -951,6 +958,16 @@ function saveBookState() {
   if (stats) stats.textContent = words.toLocaleString() + ' words (~' + (words ? pages : 0) + ' pages) | Sec ' + state.book.nextIndex + '/' + state.book.sections.length;
 }
 
+function extractSectionSummary(secTitle, replyText) {
+  const cleanParas = String(replyText || '')
+    .split('\n')
+    .map(l => l.trim())
+    .filter(l => l.length > 60 && !l.startsWith('#') && !l.startsWith('Title:') && !l.startsWith('Section ') && !l.startsWith('Chapter '));
+  const coreInsight = (cleanParas.at(0) || '').slice(0, 220);
+  const secondInsight = (cleanParas.at(1) || '').slice(0, 180);
+  return `• [${secTitle.slice(0, 55)}]: ${coreInsight} ${secondInsight}`.trim() + '\n';
+}
+
 window.generateBookBlueprint = async function() {
   const input = document.getElementById('prompt-input');
   const lastUserMsg = [...state.chatHistory].reverse().find(m => m.role === 'user')?.content || '';
@@ -961,10 +978,21 @@ window.generateBookBlueprint = async function() {
   logLedger('Generating Master Tome Blueprint...');
   try {
     const prompt = 'Create a comprehensive 16-section Master Monograph Outline for a multi-volume scholarly work titled: "' + title + '". Format EVERY section on its own line starting strictly with "SECTION: " followed by the Volume, Chapter, and detailed Section Thesis. Output 16 distinct SECTION lines.';
-    const { reply, engine } = await queryModel(ARCHETYPES.scholar.prompt, [{ role: 'user', content: prompt }]);
+    const { reply, engine } = await queryModel(ARCHETYPES.scholar.prompt, [{ role: 'user', content: prompt }], { requireHighReasoning: true, maxTokens: 3200 });
     const lines = reply.split('\n').map(l => l.trim()).filter(l => l.startsWith('SECTION:')).map(l => l.replace(/^SECTION:\s*/, ''));
     const sections = lines.length >= 4 ? lines : reply.split('\n').map(l => l.trim()).filter(l => l.length > 15).slice(0, 16);
-    state.book = { title, blueprint: reply, sections, nextIndex: 0, continuityBible: 'THESIS: ' + title + '\n', fullText: '# ' + title.toUpperCase() + '\n*Generated via Lumen Scholar-Author Engine*\n\n## MASTER BLUEPRINT\n' + reply + '\n\n---\n\n' };
+    const invariantHeader =
+      'MASTER THESIS: ' + title + '\n' +
+      'METHODOLOGY LOCK: Separate Egyptian, Greek, Hellenistic, and modern reception layers; never project later Hermetic doctrine backward onto earlier Egyptian texts.\n' +
+      'UCMS STRATIGRAPHY: U = earliest local witness; C = compositional/institutional reworking; M = mediation/translation; S = modern synthesis.\n' +
+      'EVIDENCE TIERS: Tier A = direct securely dated witness; Tier B = secondary/comparative witness; Tier Q = underdetermined/unattested link -> mark [MISSING WITNESS — UNDERDETERMINED].\n';
+
+    state.book = {
+      title, blueprint: reply, sections, nextIndex: 0,
+      invariantHeader,
+      continuityBible: '',
+      fullText: '# ' + title.toUpperCase() + '\n*Generated via Lumen Scholar-Author Engine*\n\n## MASTER BLUEPRINT\n' + reply + '\n\n---\n\n'
+    };
     saveBookState();
     appendChat('lumen', 'Master Blueprint locked (' + sections.length + ' deep sections queued via ' + engine + '). Click "2. Draft Next Section" or "3. Draft 3-Section Batch" to begin writing.', 'SCHOLAR // BLUEPRINT READY', 'sweep');
   } catch (err) {
@@ -979,13 +1007,36 @@ window.draftNextSection = async function() {
   if (state.book.nextIndex >= state.book.sections.length) { appendChat('lumen', 'All queued sections drafted! Click "Download Book (.md)".', 'SCHOLAR // COMPLETE'); return false; }
   const idx = state.book.nextIndex;
   const secTitle = state.book.sections.at(idx);
+  const prevSec = idx > 0 ? state.book.sections.at(idx - 1) : 'None (Opening Chapter)';
+  const nextSec = idx + 1 < state.book.sections.length ? state.book.sections.at(idx + 1) : 'None (Concluding Chapter)';
+
   if (!state.porchMode) window.setForm('lantern');
   logLedger('Drafting Section ' + (idx + 1) + '/' + state.book.sections.length + '...');
   try {
-    const prompt = 'Write an exhaustive, publication-grade scholarly section (1,500+ words, deep primary analysis, UCMS substrate layers, Evidence Tiers A-Q, and explicit [MISSING WITNESS — UNDERDETERMINED] markers) for:\nBOOK: ' + state.book.title + '\nSECTION: ' + secTitle + '\n\nCONTINUITY BIBLE:\n' + state.book.continuityBible.slice(-1000) + (state.attachedContext ? '\n\nVERIFIED TIER-A SOURCE:\n' + state.attachedContext.slice(0, 2000) : '');
-    const { reply, engine } = await queryModel(ARCHETYPES.scholar.prompt, [{ role: 'user', content: prompt }]);
+    const matchedCanon = retrieveRelevantCanon(secTitle, 'scholar');
+    const liveEvidence = await fetchCoherenceEvidence(secTitle, 'scholar');
+    const lockedInvariants = state.book.invariantHeader || ('MASTER THESIS: ' + state.book.title + '\n');
+    const rollingLedger = (state.book.continuityBible || '').slice(-2400);
+
+    const prompt =
+      'Write a complete, publication-grade scholarly essay chapter (1,400–2,000 words) for:\n' +
+      'BOOK: ' + state.book.title + '\n' +
+      'CURRENT SECTION (' + (idx + 1) + ' of ' + state.book.sections.length + '): ' + secTitle + '\n' +
+      'PRECEDING SECTION: ' + prevSec + '\n' +
+      'FOLLOWING SECTION (do not prematurely cover): ' + nextSec + '\n\n' +
+      'FORMAT & CONTINUITY CONSTRAINTS:\n' +
+      '- Organize into 3 to 5 clear thematic subheadings (### Heading) with full, analytical paragraphs under each.\n' +
+      '- DO NOT generate multi-level numbered outlines (1.1, 1.2, a, b) or repetitive section-by-section previews.\n' +
+      '- Finish with a complete concluding synthesis paragraph.\n\n' +
+      'LOCKED INVARIANTS (PERMANENT):\n' + lockedInvariants + '\n' +
+      'ROLLING CONTINUITY LEDGER (PRIOR CHAPTERS):\n' + (rollingLedger || 'Opening chapter — establish baseline definitions cleanly.') +
+      (state.attachedContext ? '\n\nATTACHED TIER-A SOURCE:\n' + state.attachedContext.slice(0, 2800) : '') +
+      (matchedCanon ? '\n\nHOSHI / LUMEN CANONICAL ANCHORS:\n' + matchedCanon.slice(0, 1800) : '') +
+      liveEvidence;
+
+    const { reply, engine } = await queryModel(ARCHETYPES.scholar.prompt, [{ role: 'user', content: prompt }], { requireHighReasoning: true, maxTokens: 4096 });
     state.book.fullText += '## ' + secTitle + '\n\n' + reply + '\n\n---\n\n';
-    state.book.continuityBible += '• [' + secTitle.slice(0, 45) + ']: ' + reply.slice(0, 150).replace(/\n/g, ' ') + '...\n';
+    state.book.continuityBible = (state.book.continuityBible || '') + extractSectionSummary(secTitle, reply);
     state.book.nextIndex += 1;
     saveBookState();
     state.vitals.H = Math.min(1.0, +(state.vitals.H + 0.01).toFixed(2));
@@ -1004,7 +1055,10 @@ window.draftChapterBatch = async function() {
   for (let b = 0; b < 3; b++) {
     const ok = await window.draftNextSection();
     if (!ok) break;
-    await new Promise(r => setTimeout(r, 1500));
+    if (b < 2) {
+      logLedger('Cooling down 6.5s between chapters to preserve 70B model lock...');
+      await new Promise(r => setTimeout(r, 6500));
+    }
   }
 };
 
@@ -1022,7 +1076,7 @@ window.downloadBookMarkdown = function() {
 };
 
 window.resetManuscript = function() {
-  state.book = { title: '', blueprint: '', sections: [], nextIndex: 0, continuityBible: '', fullText: '' };
+  state.book = { title: '', blueprint: '', sections: [], nextIndex: 0, invariantHeader: '', continuityBible: '', fullText: '' };
   saveBookState();
   logLedger('Manuscript buffer cleared.');
 };
@@ -1206,7 +1260,7 @@ window.sendMessage = async function() {
     }
 
     try {
-      const hRes = await fetch('http://127.0.0.1:5001/api/command', {
+      const hRes = await fetch('http://127.0.0', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text })
       });
