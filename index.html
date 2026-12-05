@@ -273,6 +273,7 @@
       <button onclick="safeOpenWorkstation('./fource-md-kernel/index.html', 'fource-md-kernel')">Fource-MD</button>
       <button onclick="safeOpenWorkstation('./hte-resonance-observatory/web/index.html', 'hte-resonance-observatory/web')">HTE Lab</button>
       <button onclick="LumenRuneKernel.openModal()">32-Rune Kernel</button>
+      <button onclick="LumenProvenanceHub.openModal()">Verify Provenance</button>
       <button onclick="toggleAllTools()">All Tools</button>
     </div>
     <div class="controls-group">
@@ -429,6 +430,23 @@
         <button onclick="LumenRuneKernel.copyJsonSchema()">Copy 32-Rune JSON</button>
         <button class="active" onclick="document.getElementById('rune-modal').close()">Close</button>
       </div>
+    </div>
+  </dialog>
+  <dialog id="provenance-modal" style="max-width:740px;">
+    <h2>LUMEN // CROSS-WORKSTATION SHA-256 PROVENANCE VERIFIER (ᛪ)</h2>
+    <p style="font-size:0.78rem; color:#94a3b8; margin:6px 0 10px;">
+      Upload any signed JSON export (<code>Fource-A</code>, <code>Fource-MD Δ19</code>) or paste a Markdown Audit Payload to verify its cryptographic digest and log it into the Garden Gate.
+    </p>
+    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+      <input type="file" id="prov-file-input" accept=".json,.md,.txt" style="display:none" onchange="LumenProvenanceHub.handleFile(event)" />
+      <button class="active" onclick="document.getElementById('prov-file-input').click()">Upload Signed JSON / .md</button>
+      <button onclick="LumenProvenanceHub.verifyPasted()">Verify Pasted Payload</button>
+      <button onclick="LumenProvenanceHub.clear()">Clear</button>
+    </div>
+    <textarea id="prov-paste-input" placeholder="Or paste a Fource-MD / Fource-A SHA-256 payload here..." style="width:100%; height:95px; margin-bottom:8px; font-family:var(--font-mono); font-size:0.76rem;"></textarea>
+    <div class="dossier-body" id="prov-result-box" style="max-height:36vh; margin:6px 0 10px;">Awaiting JSON file or pasted payload...</div>
+    <div style="display:flex; justify-content:flex-end; gap:8px;">
+      <button class="active" onclick="document.getElementById('provenance-modal').close()">Close</button>
     </div>
   </dialog>
 
@@ -739,6 +757,98 @@
       };
     })();
   </script>
+    <script>
+    window.LumenProvenanceHub = (() => {
+      async function sha256Hex(str) {
+        if (!window.crypto || !crypto.subtle) return "unavailable-offline";
+        const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+      }
+
+      function logToGardenGate(statusTag, detail) {
+        const ledger = document.getElementById("ledger-display");
+        if (ledger) {
+          ledger.innerHTML += `<br/>[${statusTag}] ${detail}`;
+          ledger.scrollTop = ledger.scrollHeight;
+        }
+      }
+
+      async function verifyText(rawText, fileName = "Pasted Payload") {
+        const out = document.getElementById("prov-result-box");
+        const trimmed = (rawText || "").trim();
+        if (!trimmed) {
+          out.textContent = "Please upload a file or paste a payload first.";
+          return;
+        }
+
+        if (trimmed.startsWith("{")) {
+          try {
+            const obj = JSON.parse(trimmed);
+            const claimedTag = obj.provenance_tag || "";
+            const clone = { ...obj };
+            delete clone.provenance_tag;
+            const recomputed = "sha256:" + await sha256Hex(JSON.stringify(clone));
+            const hasTag = Boolean(claimedTag);
+            const matched = hasTag && (claimedTag === recomputed);
+            const modName = obj.module || obj.spec || "JSON Telemetry";
+
+            out.textContent =
+              `SOURCE: ${fileName} (${modName})\n` +
+              `CLAIMED TAG:    ${claimedTag || "(Unsigned Export — Computing Fresh Seal)"}\n` +
+              `COMPUTED HASH:  ${recomputed}\n` +
+              `GATE VERDICT:   ${hasTag ? (matched ? "VERIFIED MATCH (ᛪ SEALED)" : "HASH MISMATCH — PAYLOAD MODIFIED") : "FRESHLY SEALED AT GATE (ᛪ)"}\n` +
+              `--------------------------------------------------\n` +
+              JSON.stringify(obj.metrics || obj.scores || obj.pairwise || obj, null, 2);
+
+            logToGardenGate(matched || !hasTag ? "ᛪ SEALED" : "ᛰ ALERT", `${modName} -> ${recomputed.slice(0, 22)}…`);
+            return;
+          } catch (err) {
+            out.textContent = "JSON Parse Error: " + err.message;
+            return;
+          }
+        }
+        const splitMarker = "\n\n---\n**SHA-256 Provenance Digest:**";
+        const idx = trimmed.indexOf(splitMarker);
+        const coreBody = idx !== -1 ? trimmed.slice(0, idx) : trimmed;
+        const digestMatch = trimmed.match(/Provenance Digest:\*\*\s*`([a-f0-9]{64})`/i);
+        const claimedDigest = digestMatch ? digestMatch[1] : "";
+        const recomputedDigest = await sha256Hex(coreBody);
+        const matched = Boolean(claimedDigest) && (claimedDigest === recomputedDigest);
+
+        out.textContent =
+          `SOURCE: ${fileName} (Markdown Audit Payload)\n` +
+          `CLAIMED DIGEST:  ${claimedDigest || "(None embedded)"}\n` +
+          `COMPUTED DIGEST: ${recomputedDigest}\n` +
+          `GATE VERDICT:    ${claimedDigest ? (matched ? "VERIFIED MATCH (ᛪ SEALED)" : "DIGEST MISMATCH — TEXT ALTERED") : "COMPUTED FRESH SHA-256"}\n` +
+          `--------------------------------------------------\n` +
+          coreBody.slice(0, 1200);
+
+        logToGardenGate(matched || !claimedDigest ? "ᛪ AUDIT" : "ᛰ ALERT", `${fileName} -> sha256:${recomputedDigest.slice(0, 16)}…`);
+      }
+
+      function handleFile(evt) {
+        const file = evt.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = e => {
+          document.getElementById("prov-paste-input").value = e.target.result;
+          verifyText(e.target.result, file.name);
+        };
+        reader.readAsText(file);
+      }
+
+      return {
+        openModal: () => document.getElementById("provenance-modal").showModal(),
+        verifyPasted: () => verifyText(document.getElementById("prov-paste-input").value),
+        handleFile,
+        clear: () => {
+          document.getElementById("prov-paste-input").value = "";
+          document.getElementById("prov-result-box").textContent = "Cleared. Ready for next packet.";
+        }
+      };
+    })();
+  </script>
+
   <script>
     function loadAvatar3D() {
       if (!window.THREE) return;
