@@ -1,8 +1,10 @@
 # Lumen — Deterministic AI Governance & Multi-Domain Research Workstation
 
-**Live App:** https://thefourceprinciples.github.io/Lumen/ 
-**Full Technical & Operator Manual:** [`USER_GUIDE.md`](./USER_GUIDE.md)  
-**Backend Database & Harvester Engine:** [https://thefourceprinciples.github.io/hoshi-engine/hoshi/index.html]
+## Live Demo & What This Does
+
+* **Live Browser Console (No Install Required):** [https://thefourceprinciples.github.io/Lumen/]
+* **What It Does:** A deterministic AI verification workstation and audit gate. Paste a SHA-256 audit payload from [https://thefourceprinciples.github.io/fource-md-kernel/] or [https://thefourceprinciples.github.io/Chronovisor/] into **2. Systems & CAD Engineer** or **1. Historical Forensics** to cross-check tolerances, flag calculation mismatches, and generate a formal **Hold / Release** disposition.
+* **Full Technical & Operator Manual:** [USER_GUIDE.md](USER_GUIDE.md) | **Backend Engine:** [https://thefourceprinciples.github.io/hoshi-engine/hoshi/index.html]
 
 > **AI & Agent Discovery:** [`llms.txt`](https://github.io) · [A2A `agent-card.json`](https://github.io) · [`governance.json`](https://github.io) · [MCP Server (`rune-forge`)](https://github.com)
 
