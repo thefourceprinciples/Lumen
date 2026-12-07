@@ -112,5 +112,9 @@ Lumen/
 └── README.md           # Project overview, quickstart & data integrity specification
 ```
 
-## License
-GNU AGPLv3
+## License & Copyright
+**Lumen** (`Lumen-Core` / `thefourceprinciples/Lumen`) is licensed under the **GNU Affero General Public License v3.0 (`AGPL-3.0`)**.  
+Copyright © 2025–2026 Gage Michael Fry (`The Fource Principles`). All rights reserved.
+
+* **Open-Source Copyleft (`AGPL-3.0`):** Anyone may inspect, run, or fork this public repository under `AGPL-3.0` terms, provided all original copyright notices, author attributions, and license terms remain intact, and any modified or network-hosted derivatives are released under `AGPL-3.0`.
+* **Commercial & Private Deployments:** For private enterprise builds, custom offline Knowledge Operating System (KOS) integrations, or bespoke verification workflows without `AGPL-3.0` disclosure requirements, contact **Gage Fry** (`The Fource Principles`) for commercial licensing.
