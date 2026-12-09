@@ -326,14 +326,18 @@
         const record = { ...p, rune_sig: 'ᛡ → ᛥ → ᛪ', sha256: recomputed, gate: 'VERIFIED // FEDERATED CAPSULE' };
         window.LUMEN_STATE.almanac = [...window.LUMEN_STATE.almanac.filter(s => s.framework_id !== record.framework_id), record];
         localStorage.setItem('LUMEN_ALMANAC_SEEDS', JSON.stringify(window.LUMEN_STATE.almanac));
+                let hoshiSynced = false;
         try {
-          await fetch(`${HOSHI_LOCAL}/api/capsule/import`, {
+          const hRes = await fetch(`${HOSHI_LOCAL}/api/capsule/import`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(cap)
+            body: JSON.stringify(cap),
+            signal: AbortSignal.timeout(1000)
           });
+          hoshiSynced = hRes.ok;
         } catch (_) {}
-        window.appendChat('lumen', `**Federation Capsule Verified & Merged [ᛡ → ᛥ → ᛪ]:** \`${record.framework_id}\` (${record.name})`, 'FEDERATION // CAPSULE MERGED');
+        const syncNote = hoshiSynced ? 'Synced to Hoshi SQLite (5001) + browser cache.' : 'Saved to browser cache (local Hoshi SQLite offline).';
+        window.appendChat('lumen', `**Federation Capsule Verified & Merged [ᛡ → ᛥ → ᛪ]:** \`${record.framework_id}\` (${record.name}) — ${syncNote}`, 'FEDERATION // CAPSULE MERGED');
       } catch (err) {
         window.appendChat('lumen', `Capsule check failed: ${err.message}`, 'FEDERATION // CAPSULE REJECTED');
       }
