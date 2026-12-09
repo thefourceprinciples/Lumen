@@ -458,3 +458,35 @@
     }
   }, 1800);
 })();
+
+// Auto-detect incoming Hoshi Garden handoff payload on load or tab focus
+(function attachHoshiHandoffReceiver() {
+  function checkHoshiHandoff() {
+    try {
+      const raw = localStorage.getItem('HOSHI_LUMEN_HANDOFF_PAYLOAD');
+      if (!raw) return;
+      const pkt = JSON.parse(raw);
+      if (!pkt || !pkt.content) return;
+      localStorage.removeItem('HOSHI_LUMEN_HANDOFF_PAYLOAD');
+
+      const promptBox = document.getElementById('user-input') || document.querySelector('textarea');
+      if (promptBox) {
+        promptBox.value = `Analyze and synthesize this verified Hoshi Garden capsule (${pkt.framework_id || 'HOSHI-BUNDLE'}):\n\n${pkt.content}`;
+        promptBox.dispatchEvent(new Event('input', { bubbles: true }));
+        promptBox.focus();
+      }
+      if (typeof window.appendChat === 'function') {
+        window.appendChat(
+          'lumen',
+          `**Hoshi Handoff Received [ᛡ → ᛥ → ᛪ]:** Loaded \`${pkt.framework_id || 'HOSHI-BUNDLE'}\` (${pkt.content.length.toLocaleString()} chars) into the workstation input box—press **Send** to synthesize.`,
+          'BRIDGE // HOSHI HANDOFF'
+        );
+      }
+    } catch (_) {}
+  }
+
+  window.addEventListener('DOMContentLoaded', checkHoshiHandoff);
+  window.addEventListener('focus', checkHoshiHandoff);
+  setTimeout(checkHoshiHandoff, 600);
+})();
+
