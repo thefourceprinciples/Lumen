@@ -1,6 +1,6 @@
 # Lumen — Deterministic Epistemic Workstation & SPC Verification Runtime
 
-<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/b8a617c0-1d0e-4d99-acd4-7a534b68c3e8" />
+[![DOI](https://zenodo.org)](https://doi.org/10.5281/zenodo.25135579)
 
 ## Live Demo & Falsifiable Verification Surface
 
