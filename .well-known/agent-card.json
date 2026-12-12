@@ -3,13 +3,13 @@
   "protocol": "A2A-CUC-32",
   "name": "Lumen — Garden Curator & 10-Workstation KOS",
   "description": "Local-first Neuro-Symbolic Knowledge Operating System wrapping probabilistic LLMs inside Coherence Under Constraint (C = O * E * H * X), 32-Rune pre-inference control gates, SHA-256 provenance, and Tenebris circuit breakers (D(t) <= 0.150).",
-  "url": "https://github.io",
-  "llms_txt": "https://github.iollms.txt",
-  "governing_protocol": "https://github.iodocs/GARDEN_PROTOCOL.md",
+  "url": "https://thefourceprinciples.github.io/Lumen/"
+  "llms_txt": "https://thefourceprinciples.github.io/Lumen/llms.txt",
+  "governing_protocol": "https://thefourceprinciples.github.io/Lumen/GARDEN_PROTOCOL.md",
   "license": "AGPL-3.0-only",
   "provider": {
     "organization": "The Fource Principles",
-    "url": "https://github.com"
+    "url": "https://thefourceprinciples.github.io/Lumen/"
   },
   "capabilities": {
     "deterministic_cuc_gating": true,
