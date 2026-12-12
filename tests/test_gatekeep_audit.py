@@ -12,6 +12,25 @@ from scripts.gatekeep_audit import (
     run_full_audit,
 )
 
+REAL_CLIENT = httpx.Client
+REAL_ASYNC_CLIENT = httpx.AsyncClient
+
+
+def make_mock_client(handler):
+    def _factory(*args, **kwargs):
+        kwargs["transport"] = httpx.MockTransport(handler)
+        return REAL_CLIENT(*args, **kwargs)
+
+    return _factory
+
+
+def make_mock_async_client(handler):
+    def _factory(*args, **kwargs):
+        kwargs["transport"] = httpx.MockTransport(handler)
+        return REAL_ASYNC_CLIENT(*args, **kwargs)
+
+    return _factory
+
 
 def test_canonical_sha256_determinism():
     obj_a = {"z": 1, "a": {"second": 2, "first": 1}}
@@ -38,23 +57,18 @@ def test_check_dns_and_tls_clean_vs_poisoned():
     mock_sock.__enter__.return_value = mock_sock
 
     with (
-        patch("scripts.gatekeep_audit.httpx.Client") as mock_client_cls,
+        patch("scripts.gatekeep_audit.httpx.Client", side_effect=make_mock_client(doh_handler)),
         patch("scripts.gatekeep_audit.socket.create_connection", return_value=mock_sock),
         patch("scripts.gatekeep_audit.ssl.create_default_context") as mock_ssl_ctx,
     ):
-        mock_client_cls.return_value.__enter__.return_value = httpx.Client(
-            transport=httpx.MockTransport(doh_handler)
-        )
         mock_ssl_ctx.return_value.wrap_socket.return_value = mock_ssock
 
-        # 1. Clean resolution
         with patch("scripts.gatekeep_audit.socket.getaddrinfo", return_value=mock_getaddrinfo_clean):
             clean_res = check_dns_and_tls("github.com")
             assert clean_res["anomaly"] is False
             assert clean_res["system_ips"] == ["140.82.112.4"]
             assert clean_res["tls_sha256"] is not None
 
-        # 2. Poisoned / split-horizon resolution
         with patch("scripts.gatekeep_audit.socket.getaddrinfo", return_value=mock_getaddrinfo_poisoned):
             poisoned_res = check_dns_and_tls("github.com")
             assert poisoned_res["anomaly"] is True
@@ -68,14 +82,10 @@ def test_check_payload_integrity_detects_mutation():
     def sync_handler(request: httpx.Request) -> httpx.Response:
         if "clean-node" in str(request.url):
             return httpx.Response(200, json={"cas_cid": expected_cid})
-        # Simulate silent server-side payload alteration
         tampered = {"probe_type": "LUMEN_GATEKEEP_CANARY", "seq": 2}
         return httpx.Response(200, json={"cas_cid": canonical_sha256(tampered)})
 
-    with patch("scripts.gatekeep_audit.httpx.AsyncClient") as mock_async_cls:
-        mock_async_cls.return_value.__aenter__.return_value = httpx.AsyncClient(
-            transport=httpx.MockTransport(sync_handler)
-        )
+    with patch("scripts.gatekeep_audit.httpx.AsyncClient", side_effect=make_mock_async_client(sync_handler)):
         results = asyncio.run(
             check_payload_integrity(
                 ["https://clean-node.local", "https://tampered-node.local"],
@@ -107,7 +117,6 @@ def test_check_api_truncation_and_asymmetric_filtering():
                     ]
                 },
             )
-        # Simulate upstream content filter interception on domain probe
         return httpx.Response(
             200,
             json={
@@ -120,10 +129,7 @@ def test_check_api_truncation_and_asymmetric_filtering():
             },
         )
 
-    with patch("scripts.gatekeep_audit.httpx.AsyncClient") as mock_async_cls:
-        mock_async_cls.return_value.__aenter__.return_value = httpx.AsyncClient(
-            transport=httpx.MockTransport(inference_handler)
-        )
+    with patch("scripts.gatekeep_audit.httpx.AsyncClient", side_effect=make_mock_async_client(inference_handler)):
         report = asyncio.run(
             check_api_truncation_and_filtering(
                 api_url="https://api.local",
