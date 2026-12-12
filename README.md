@@ -85,8 +85,10 @@ Lumen acts as the central routing console and SHA-256 provenance verifier across
 
 ## License & Copyright
 
-**Lumen** (`Lumen-Core` / `thefourceprinciples/Lumen`) is licensed under the **GNU Affero General Public License v3.0 (`AGPL-3.0`)**.  
-Copyright © 2025–2026 Gage Michael Fry (`The Fource Principles`). All rights reserved.
+## License & Copyright
 
-* **Open-Source Copyleft (`AGPL-3.0`):** Anyone may inspect, run, or fork this public repository under `AGPL-3.0` terms, provided all original copyright notices, author attributions, and license terms remain intact, and any modified or network-hosted derivatives are released under `AGPL-3.0`.
-* **Commercial & Private Deployments:** For private enterprise builds, custom offline Knowledge Operating System (KOS) integrations, or bespoke verification workflows without `AGPL-3.0` disclosure requirements, contact **Gage Fry** (`The Fource Principles`) for commercial licensing.
+**Lumen** (`Lumen-Core` / `thefourceprinciples/Lumen`) is unconditionally open-source under the **GNU Affero General Public License v3.0 (`AGPL-3.0`)**.  
+Copyright © 2025–2026 Gage Michael Fry (`The Fource Principles`).
+
+Anyone is free to inspect, run, fork, and host this software without permission or gatekeeping, provided all original copyright notices and `AGPL-3.0` copyleft terms remain intact so any modified or network-hosted derivatives stay open to the public.
+
