@@ -863,7 +863,17 @@
     astroBtn.textContent = 'Oracle Astrolabe';
     astroBtn.onclick = () => window.open(ASTRO_URL, '_blank');
 
-    strip.append(diagBtn, expBtn, impBtn, impInput, astroBtn);
+    const physBtn = document.createElement('button');
+    physBtn.textContent = 'Physical Audit';
+    physBtn.title = 'Run Double-Entry Physical Conservation Audit (ΔE, ΔM, ΔQ)';
+    physBtn.onclick = () => window.verifyPhysicalConservation?.({
+      facilityId: 'FACILITY-ALPHA',
+      energyInKwh: 100, energyOutKwh: 98.5,
+      massInKg: 100, massOutKg: 72.0,
+      airflowInCfm: 1200, airflowOutCfm: 1192
+    });
+
+    strip.append(diagBtn, expBtn, impBtn, impInput, astroBtn, physBtn);
 
     document.addEventListener('click', e => {
       const label = e.target?.tagName === 'BUTTON' ? e.target.textContent.trim() : '';
