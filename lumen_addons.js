@@ -74,6 +74,25 @@
     if (humanMoveOutput) humanMoveOutput.value = '0.65';
     refreshGameArenaUI();
   });
+    const resetBtn = document.getElementById('btn-arena-reset');
+  if (resetBtn && !document.getElementById('btn-arena-commit')) {
+    const crBtn = document.createElement('button');
+    crBtn.id = 'btn-arena-commit';
+    crBtn.type = 'button';
+    crBtn.textContent = 'Commit-Reveal Round';
+    crBtn.onclick = async () => {
+      if (!arena?.commitMove) return;
+      const move = Number(humanMoveSlider?.value ?? 0.65);
+      const salt = Math.random().toString(36).slice(2, 10);
+      const { commitmentHash } = await arena.commitMove('Human Steward', move, salt);
+      const check = await arena.revealMove('Human Steward', move, salt);
+      arena.playRound(check.verified ? move : 0.65);
+      refreshGameArenaUI();
+      const log = document.getElementById('arena-round-log');
+      if (log) log.textContent += `\n[COMMIT-REVEAL] Hash=${commitmentHash.slice(0, 14)}… -> ${check.verified ? 'VERIFIED' : 'SLASHED'}`;
+    };
+    resetBtn.insertAdjacentElement('afterend', crBtn);
+  }
   document.getElementById('btn-arena-ask-strategist')?.addEventListener('click', () => {
     if (!arena) return;
     window.LUMEN_STATE.persona = 'strategist';
