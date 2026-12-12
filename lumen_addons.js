@@ -111,18 +111,36 @@
     }
   }
 
-  async function pollHardwareStatus() {
+  let hwFailCount = 0;
+  let hwNextPollAt = 0;
+  const IS_GITHUB_HOST = /\.github\.io$/i.test(window.location.hostname);
+
+  async function pollHardwareStatus(force = false) {
+    if (!force && IS_GITHUB_HOST && !window.LUMEN_HARDWARE_API_URL) return;
+    if (!force && Date.now() < hwNextPollAt) return;
+
     try {
-      const response = await fetch(`${HARDWARE_API}/hardware/status`);
-      if (response.ok) updateHardwareTelemetry(await response.json());
+      const response = await fetch(`${HARDWARE_API}/hardware/status`, {
+        signal: AbortSignal.timeout(900)
+      });
+      if (response.ok) {
+        hwFailCount = 0;
+        hwNextPollAt = 0;
+        updateHardwareTelemetry(await response.json());
+      } else {
+        throw new Error(`HTTP ${response.status}`);
+      }
     } catch (_) {
-      // The workstation remains usable when the optional local API is offline.
+      hwFailCount += 1;
+      const backoffMs = Math.min(60000, 1800 * Math.pow(2, hwFailCount));
+      hwNextPollAt = Date.now() + backoffMs;
     }
   }
 
   document.getElementById('pulse-hardware')?.addEventListener('click', async event => {
     const button = event.currentTarget;
     button.disabled = true;
+    hwNextPollAt = 0;
     try {
       const response = await fetch(`${HARDWARE_API}/hardware/step`, {
         method: 'POST',
@@ -133,15 +151,19 @@
           noise_sigma: 0.05
         })
       });
-      if (response.ok) updateHardwareTelemetry(await response.json());
+      if (response.ok) {
+        hwFailCount = 0;
+        updateHardwareTelemetry(await response.json());
+      }
     } catch (_) {
-      // Ignore offline API errors in standalone browser mode.
+      hwFailCount += 1;
+      hwNextPollAt = Date.now() + 30000;
     } finally {
       button.disabled = false;
     }
   });
   pollHardwareStatus();
-  setInterval(pollHardwareStatus, 1800);
+  setInterval(() => pollHardwareStatus(false), 1800);
 
   function updateToposTelemetryBadges() {
     const guard = window.LumenToposGuard;
