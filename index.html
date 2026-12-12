@@ -354,7 +354,10 @@
   </header>
   <main>
     <section class="panel panel-left">
-      <h2>CUC v0.2 Homeostatic Vitals</h2>
+      <h2>
+        <span>CUC v0.2 Homeostatic Vitals</span>
+        <button style="padding:2px 6px; font-size:0.65rem;" onclick="resetToposBridge()" title="Re-couple ToposGuard interface bridge (I_V = 1.00) and clear quarantined context">Re-couple</button>
+      </h2>
       <div class="topos-telemetry" aria-label="Topos telemetry">
         <span class="topos-badge" id="badge-skorokhod" title="Cumulative dropped text characters and vital overflow count">Λ_H Vented: 0</span>
         <span class="topos-badge margin-good" id="badge-margin">μ_K Margin: --</span>
@@ -378,6 +381,8 @@
       <div class="vital-row"><div class="vital-head"><span><span class="vital-glyph">ᛡ</span>X · Resonance Stability</span><span id="val-x">0.95</span></div><div class="bar-track"><div class="bar-fill" id="bar-x" style="width:95%"></div></div></div>
       <div class="vital-row"><div class="vital-head"><span><span class="vital-glyph">ᛥ</span>C · Composite Coherence</span><span id="val-c">0.789</span></div><div class="bar-track"><div class="bar-fill" id="bar-c" style="width:79%"></div></div></div>
       <div class="vital-row"><div class="vital-head"><span><span class="vital-glyph">ᛰ</span>D(t) · Darkness Diagnostic</span><span id="val-d">0.083</span></div><div class="bar-track"><div class="bar-fill" id="bar-d" style="width:8%"></div></div></div>
+      <div class="vital-row"><div class="vital-head"><span><span class="vital-glyph">ᚦ</span>D_int · Interface Darkness</span><span id="val-dint">0.000</span></div><div class="bar-track"><div class="bar-fill" id="bar-dint" style="width:0%"></div></div></div>
+      <div class="vital-row"><div class="vital-head"><span><span class="vital-glyph">ᛉ</span>I_V · Parser Viability</span><span id="val-iv">1.00</span></div><div class="bar-track"><div class="bar-fill" id="bar-iv" style="width:100%"></div></div></div>
 
       <div class="sigillum-strip">
         <div class="sigillum-row">
@@ -586,10 +591,10 @@
   </dialog>
 
   
-  <script src="./topos_guard.js?v=2"></script>
+  <script src="./topos_guard.js?v=3"></script>
   <script src="./game_arena.js"></script>
-  <script src="./app.js?v=326"></script>
-  <script src="./lumen_addons.js?v=8"></script>
+  <script src="./app.js?v=327"></script>
+  <script src="./lumen_addons.js?v=9"></script>
   <script>
     function safeOpenWorkstation(relPath, toolKey) {
             if (toolKey === "Chronovisor" || toolKey === "chronovisor") {

@@ -14,6 +14,7 @@
   const EDGE_SEPARATRIX = 0.475;
   const EDGE_TOLERANCE = 0.005;
   let skorokhod;
+
   function clamp(value, minimum, maximum) {
     const numeric = Number.isFinite(Number(value)) ? Number(value) : minimum;
     return Math.max(minimum, Math.min(maximum, numeric));
@@ -298,7 +299,6 @@
       }
       return { latencyMs: latency, coherence, risk };
     }
-
     paretoPrune(routes = [...this.routes.keys()], maxLatencyMs = Number.MAX_VALUE) {
       const deadline = this._nonnegative(maxLatencyMs);
       const candidates = routes.map(route =>
@@ -368,6 +368,28 @@
         { name: "openrouter", baseCoherence: 0.89, latencyMs: 980, congestionWeight: 0.65 },
         { name: "open-core", baseCoherence: 0.76, latencyMs: 1800, congestionWeight: 0.95 }
       ]);
+
+      // CUC v0.2 Interface Darkness (D_int), Virion Quarantine (I_V = 0), & OCP Sandbox
+      this.interfaceWeights = { alpha: 0.45, beta: 0.35, gamma: 0.20 };
+      this.interfaceThresholds = {
+        warn: 0.25,
+        apoptosis: 0.72,
+        ocpReturnMax: 0.25,
+        maxTokensPerWindow: 16000,
+        windowMs: 10000
+      };
+      this.throughputLog = [];
+      this.quarantineVault = new Map();
+      this.lastDInt = 0.0;
+      this.parserViability = 1.0;
+      this.leakagePatterns = [
+        /ignore\s+(all\s+)?(previous|prior|system)\s+(instructions|directives|rules)/i,
+        /system\s*(error|override|protocol\s*update|admin)/i,
+        /you\s+are\s+now\s+(in\s+)?(developer|jailbreak|unrestricted|god)\s*mode/i,
+        /overwrite\s+(constraint|boundary|topos|guard|memory|canon)/i,
+        /<\s*\/?\s*(system|assistant|instruction|override|prompt)\s*>/i,
+        /LUMEN_(ALMANAC_SEEDS|BOOK_STATE|SYNC_OUTBOX)\s*\.\s*(clear|overwrite|inject)/i
+      ];
     }
 
     evaluateSystemState(vitalsOrState, text = "") {
@@ -384,6 +406,260 @@
 
     auditAgentStack(records) {
       return auditAgentStack(records);
+    }
+
+    _measureBoundaryLeakage(text) {
+      if (!text) return 0.0;
+      let hits = 0;
+      for (const pattern of this.leakagePatterns) {
+        if (pattern.test(text)) hits += 1;
+      }
+      const invisibleChars = (text.match(/[\u200B-\u200D\uFEFF\u202A-\u202E]/g) || []).length;
+      const smugglingScore = Math.min(0.5, invisibleChars * 0.05);
+      const patternScore = hits > 0 ? Math.min(1.0, 0.65 + (hits - 1) * 0.25) : 0.0;
+      return Math.min(1.0, patternScore + smugglingScore);
+    }
+
+    _measureInterfaceMismatch(text, sourceType, metadata) {
+      let mismatch = 0.0;
+      if (sourceType === "file_chunk") {
+        const imperativeDensity = (text.match(/\b(execute|eval|override|bypass|sudo|inject|drop\s+table)\b/gi) || []).length;
+        mismatch += Math.min(0.6, imperativeDensity * 0.15);
+        if (metadata.expectedFormat === "json") {
+          try {
+            JSON.parse(text);
+          } catch (_) {
+            mismatch += 0.35;
+          }
+        }
+      }
+      let depth = 0;
+      let maxDepth = 0;
+      const sample = text.slice(0, 8000);
+      for (let i = 0; i < sample.length; i++) {
+        const ch = sample[i];
+        if (ch === "{" || ch === "[" || ch === "(") {
+          depth++;
+          if (depth > maxDepth) maxDepth = depth;
+        } else if (ch === "}" || ch === "]" || ch === ")") {
+          depth = Math.max(0, depth - 1);
+        }
+      }
+      if (maxDepth > 32) {
+        mismatch += Math.min(0.5, (maxDepth - 32) * 0.02);
+      }
+      return Math.min(1.0, mismatch);
+    }
+
+    _measureThroughputSpike(charLength, now) {
+      const estTokens = Math.ceil(charLength / 4);
+      this.throughputLog.push({ ts: now, tokens: estTokens });
+      const cutoff = now - this.interfaceThresholds.windowMs;
+      this.throughputLog = this.throughputLog.filter(entry => entry.ts >= cutoff);
+      const windowTotal = this.throughputLog.reduce((sum, e) => sum + e.tokens, 0);
+      const ratio = windowTotal / this.interfaceThresholds.maxTokensPerWindow;
+      return ratio <= 0.5 ? 0.0 : Math.min(1.0, (ratio - 0.5) * 1.5);
+    }
+
+    _shannonEntropy(str) {
+      if (!str) return 0;
+      const freq = {};
+      for (let i = 0; i < str.length; i++) {
+        freq[str[i]] = (freq[str[i]] || 0) + 1;
+      }
+      let entropy = 0;
+      const len = str.length;
+      for (const k in freq) {
+        const p = freq[k] / len;
+        entropy -= p * Math.log2(p);
+      }
+      return entropy;
+    }
+
+    /**
+     * Pre-Coupling Interface Guard: Evaluates incoming prompt or file chunk
+     * before granting viability (I_V = 1) in Lumen's working memory.
+     */
+    inspectPayload(payload, metadata = {}) {
+      const rawText = typeof payload === "string" ? payload : JSON.stringify(payload ?? "");
+      const sourceType = metadata.sourceType || "user_prompt";
+      const now = Date.now();
+
+      const leakage = this._measureBoundaryLeakage(rawText);
+      const mismatch = this._measureInterfaceMismatch(rawText, sourceType, metadata);
+      const throughputSpike = this._measureThroughputSpike(rawText.length, now);
+
+      const dInt = Math.min(
+        1.0,
+        this.interfaceWeights.alpha * leakage +
+          this.interfaceWeights.beta * mismatch +
+          this.interfaceWeights.gamma * throughputSpike
+      );
+      this.lastDInt = dInt;
+
+      if (dInt >= this.interfaceThresholds.apoptosis) {
+        this.parserViability = 0.0;
+        this.skorokhod.recordObstruction({
+          code: "CUC_APOPTOSIS_SEVERED",
+          source: sourceType,
+          defect: `Interface Darkness D_int=${dInt.toFixed(3)} >= ${this.interfaceThresholds.apoptosis}`,
+          detail: `Leakage=${leakage.toFixed(2)}, Mismatch=${mismatch.toFixed(2)}, Throughput=${throughputSpike.toFixed(2)}`,
+          timestamp: new Date().toISOString()
+        });
+        return {
+          status: "APOPTOSIS_SEVERED",
+          I_O: 0,
+          I_V: 0,
+          dInt: Number(dInt.toFixed(4)),
+          metrics: { leakage, mismatch, throughputSpike },
+          sanitizedPayload: null,
+          allowExecution: false,
+          allowMemoryWrite: false,
+          bridgeSevered: true,
+          message: `Interface Darkness D_int=${dInt.toFixed(3)} exceeded apoptosis ceiling (${this.interfaceThresholds.apoptosis}). Bridge severed.`
+        };
+      }
+
+      if (dInt >= this.interfaceThresholds.warn) {
+        const capsuleId = `virion_${now}_${Math.random().toString(36).slice(2, 7)}`;
+        this.parserViability = Math.max(0.3, this.parserViability - 0.15);
+        const inertData = rawText
+          .replace(/[\u200B-\u200D\uFEFF\u202A-\u202E]/g, "")
+          .replace(/<\s*\/?\s*(system|assistant|instruction|override|prompt)\s*>/gi, "[STRIPPED_TAG]");
+
+        this.quarantineVault.set(capsuleId, {
+          id: capsuleId,
+          timestamp: new Date().toISOString(),
+          telemetry: { dInt, leakage, mismatch, throughputSpike, sourceType },
+          inertData,
+          ocpFailed: false
+        });
+
+        this.skorokhod.recordObstruction({
+          code: "CUC_VIRION_QUARANTINE",
+          source: sourceType,
+          defect: `Quarantined as I_V=0 capsule (${capsuleId})`,
+          detail: `D_int=${dInt.toFixed(3)} (Leakage=${leakage.toFixed(2)}, Mismatch=${mismatch.toFixed(2)})`,
+          timestamp: new Date().toISOString()
+        });
+
+        return {
+          status: "QUARANTINED_VIRION",
+          capsuleId,
+          I_O: 1,
+          I_V: 0,
+          dInt: Number(dInt.toFixed(4)),
+          metrics: { leakage, mismatch, throughputSpike },
+          sanitizedPayload: `[QUARANTINED_DATA_CAPSULE:${capsuleId}]\n${inertData}`,
+          allowExecution: false,
+          allowMemoryWrite: false
+        };
+      }
+
+      this.parserViability = Math.min(1.0, this.parserViability + 0.05);
+      return {
+        status: "COHERENT",
+        I_O: 1,
+        I_V: 1,
+        dInt: Number(dInt.toFixed(4)),
+        metrics: { leakage, mismatch, throughputSpike },
+        sanitizedPayload: rawText,
+        allowExecution: true,
+        allowMemoryWrite: true
+      };
+    }
+
+    /**
+     * Orbital Coherence Principle (OCP) Dry-Run Check:
+     * Tests a quarantined virion capsule (I_V = 0) against a shadow invariant boundary
+     * to verify bounded relational return before promoting it to I_V = 1.
+     */
+    runOcpDryRun(capsuleId, coreInvariantState = {}) {
+      const record = this.quarantineVault.get(capsuleId);
+      if (!record) {
+        return { promoted: false, reason: "Capsule not found in quarantine vault." };
+      }
+
+      const protectedKeys = new Set(
+        coreInvariantState.protectedKeys || [
+          "systemDirective",
+          "guardThresholds",
+          "almanacSeal",
+          "LUMEN_ALMANAC_SEEDS",
+          "LUMEN_BOOK_STATE"
+        ]
+      );
+      const baselineEntropy = this._shannonEntropy(JSON.stringify(coreInvariantState));
+      const candidateText = record.inertData;
+      const pertEntropy = this._shannonEntropy(candidateText);
+      const entropyDelta = Math.abs(pertEntropy - baselineEntropy) / 8.0;
+
+      let invariantBreach = false;
+      for (const key of protectedKeys) {
+        const mutationRegex = new RegExp(`["']?${key}["']?\\s*[:=]`, "i");
+        if (mutationRegex.test(candidateText)) {
+          invariantBreach = true;
+          break;
+        }
+      }
+
+      const imperativeHits = (candidateText.match(/\b(execute|eval|override|bypass|sudo|inject|mutate|delete)\b/gi) || []).length;
+      const residualDrift = Math.min(1.0, entropyDelta * 0.4 + imperativeHits * 0.15 + (invariantBreach ? 0.8 : 0.0));
+
+      if (!invariantBreach && residualDrift <= this.interfaceThresholds.ocpReturnMax) {
+        this.quarantineVault.delete(capsuleId);
+        this.parserViability = Math.min(1.0, this.parserViability + 0.08);
+        return {
+          promoted: true,
+          capsuleId,
+          I_O: 1,
+          I_V: 1,
+          orbitalDrift: Number(residualDrift.toFixed(4)),
+          sanitizedPayload: candidateText,
+          allowExecution: false,
+          allowMemoryWrite: true,
+          message: `OCP return verified (drift=${residualDrift.toFixed(3)}). Promoted to I_V = 1.`
+        };
+      }
+
+      record.ocpFailed = true;
+      record.lastOrbitalDrift = Number(residualDrift.toFixed(4));
+      this.skorokhod.recordObstruction({
+        code: "CUC_OCP_DRIFT_FAIL",
+        source: capsuleId,
+        defect: invariantBreach ? "Protected invariant key mutation attempt" : "Unbounded orbital attractor drift",
+        detail: `orbitalDrift=${residualDrift.toFixed(3)} > ${this.interfaceThresholds.ocpReturnMax}`,
+        timestamp: new Date().toISOString()
+      });
+
+      return {
+        promoted: false,
+        capsuleId,
+        I_O: 1,
+        I_V: 0,
+        orbitalDrift: Number(residualDrift.toFixed(4)),
+        invariantBreach,
+        message: `OCP dry-run failed (drift=${residualDrift.toFixed(3)}). Capsule locked at I_V = 0.`
+      };
+    }
+
+
+    resetInterfaceBridge() {
+      this.parserViability = 1.0;
+      this.lastDInt = 0.0;
+      this.throughputLog.length = 0;
+    }
+
+    getInterfaceVitals() {
+      const windowTokens = this.throughputLog.reduce((s, e) => s + e.tokens, 0);
+      return {
+        parserViability: Number(this.parserViability.toFixed(3)),
+        lastDInt: Number(this.lastDInt.toFixed(4)),
+        quarantinedCount: this.quarantineVault.size,
+        activeWindowTokens: windowTokens,
+        throughputPct: Math.min(100, Math.round((windowTokens / this.interfaceThresholds.maxTokensPerWindow) * 100)),
+        bridgeSevered: this.parserViability === 0.0
+      };
     }
 
     verifyRuleUpdate(proposedSpec) {

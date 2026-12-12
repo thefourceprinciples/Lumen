@@ -2,7 +2,8 @@ window.LUMEN_STATE = {
   persona: 'base', form: 'character', layout: 'docked', porchMode: false,
   driftMode: false, allToolsOpen: false,
   vitals: { O: 0.96, E: 0.94, H: 0.92, X: 0.95, lambda: 0.12 },
-  attachedContext: '', attachedHash: '', canonSpine: '', chatHistory: [], latestDossier: '',
+  attachedContext: '', attachedHash: '', attachedQuarantined: false,
+  canonSpine: '', chatHistory: [], latestDossier: '',
   almanac: JSON.parse(localStorage.getItem('LUMEN_ALMANAC_SEEDS') || '[]'),
   docIndex: JSON.parse(localStorage.getItem('LUMEN_DOC_INDEX_V1') || '[]'),
   book: JSON.parse(localStorage.getItem('LUMEN_BOOK_STATE') || 'null') || {
@@ -115,6 +116,7 @@ function classifyEpistemicTier(filenameOrText) {
   }
   return 'PROSPECTIVE // BENCH-PENDING';
 }
+
 const ARCHETYPES = {
   base: {
     btn: 'Run Steward Synthesis (3-Pass)', zone: 0, bed: 'CORE',
@@ -181,6 +183,7 @@ const ARCHETYPES = {
     passes: ['Volume & Part Architecture', 'Chapter & Section Decomposition', 'Continuity Bible & Citation Key']
   }
 };
+
 async function bootstrapAlmanacAndDocs(forceRefresh = false) {
   const coreRepos = [
     { framework_id: 'FR-001', name: 'Fource-CUC Core VM', bed: 'CORE', status: 'tree', almanac_shelfmark: 'ALMANAC::ZONE-000::CORE::FR-001', one_line_invariant: 'Coherence Under Constraint (C = O*E*H*X) algebraic virtual machine.', return_phrase: 'Return to Fource-CUC Core.', gate: 'CANONICAL // CORE AXIOM' },
@@ -199,7 +202,6 @@ async function bootstrapAlmanacAndDocs(forceRefresh = false) {
 
   const indexed = [];
   const newSeeds = [];
-
   try {
     const lumenDocsUrl = ['https', '://', 'api', '.', 'github', '.', 'com/repos/thefourceprinciples/Lumen/contents/docs'].join('');
     const dirRes = await fetch(lumenDocsUrl);
@@ -234,6 +236,7 @@ async function bootstrapAlmanacAndDocs(forceRefresh = false) {
       }
     }
   } catch (_) {}
+
   try {
     const hoshiCanonUrl = ['https', '://', 'api', '.', 'github', '.', 'com/repos/thefourceprinciples/hoshi-engine/contents/canon'].join('');
     const hRes = await fetch(hoshiCanonUrl);
@@ -290,6 +293,7 @@ function retrieveRelevantCanon(queryText, personaKey) {
   scored.sort((a, b) => b.score - a.score);
   return scored.slice(0, 4).map(s => s.doc.excerpt).join('\n\n---\n\n').slice(0, 4200);
 }
+
 async function fetchCoherenceEvidence(queryText, personaKey) {
   if (state.attachedContext || state.porchMode) return '';
   if (!['apothecary', 'engineer', 'detective', 'scholar'].includes(personaKey)) return '';
@@ -344,6 +348,7 @@ async function loadPersonaCanon(p) {
     logLedger('Loaded ' + files.join(' + ') + ' from docs/.');
   } catch (_) {}
 }
+
 function renderWorkstationToolbox() {
   const box = document.getElementById('workstation-toolbox');
   if (!box) return;
@@ -423,6 +428,7 @@ window.openToolShed = function(repo, isLive = true) {
   const url = ['https', '://', 'thefourceprinciples', '.', 'github', '.', 'io/', repo, '/'].join('');
   window.open(url, '_blank');
 };
+
 function updateBadge() {
   const c = (state.vitals.O * state.vitals.E * state.vitals.H * state.vitals.X).toFixed(3);
   const modeTag = state.porchMode
@@ -526,6 +532,8 @@ window.copyDossier = function() {
   navigator.clipboard.writeText(content);
   logLedger('Copied viewer text to clipboard.');
 };
+
+
 function nextAlmanacIdForZone(zoneStart) {
   const used = state.almanac
     .map(s => parseInt(String(s.framework_id).replace('FR-', ''), 10))
@@ -535,6 +543,12 @@ function nextAlmanacIdForZone(zoneStart) {
 }
 
 window.autoPlantCurrentWork = async function() {
+  if (state.attachedQuarantined) {
+    logLedger('Almanac write blocked: active attached context is locked in I_V=0 Virion Quarantine.');
+    appendChat('lumen', '**Almanac Write Locked ($I_V = 0$):** Active working memory contains a quarantined virion capsule that failed OCP orbital verification. Clear or replace the attached file before planting to the Almanac.', 'CUC // QUARANTINE GATE');
+    return;
+  }
+
   const latest = state.latestDossier || (state.chatHistory.slice().reverse().find(m => m.role === 'assistant') || {}).content || '';
   if (!latest) {
     appendChat('lumen', 'Generate a synthesis or response first, then click "Plant to Almanac" to auto-assign an FR-xxx shelfmark.', 'ALMANAC // NOTICE');
@@ -586,6 +600,12 @@ window.autoPlantCurrentWork = async function() {
   appendChat('lumen', `Auto-cataloged into The Farmer's Almanac:\n- **Shelfmark:** \`${record.almanac_shelfmark}\`\n- **Title:** ${title}\n- **3-Rune Seal:** \`${gateEval.sig}\`\n- **SHA-256 Digest:** \`${contentHash.slice(0, 24)}...\`\n- **Epistemic Gate:** \`${tier}\`\n- **Invariant:** ${invariant}`, "FARMER'S ALMANAC // AUTO-PLANTED");
 };
 window.pushToGardenRepo = async function(customFilename) {
+  if (state.attachedQuarantined) {
+    logLedger('GitHub push blocked: active attached context is locked in I_V=0 Virion Quarantine.');
+    appendChat('lumen', '**GitHub Push Locked ($I_V = 0$):** Active working memory contains a quarantined virion capsule that failed OCP orbital verification. Clear or replace the attached file before committing to the repository.', 'CUC // QUARANTINE GATE');
+    return;
+  }
+
   const content = state.book.fullText || state.latestDossier || (state.chatHistory.slice().reverse().find(m => m.role === 'assistant') || {}).content || '';
   if (!content) {
     appendChat('lumen', 'No dossier or manuscript available to push yet.', 'GITHUB SYNC // NOTICE');
@@ -768,22 +788,82 @@ window.openAlmanacViewer = async function() {
 };
 
 window.handleFileUpload = function(event) {
-  const file = event.target.files.at(0);
+  const fileInput = event.target;
+  const file = fileInput.files?.at(0);
   if (!file) return;
+
   const reader = new FileReader();
   reader.onload = async e => {
-    const rawText = String(e.target.result || '');
-    const sha = await computeSha256(rawText);
-    const clipped = clipTextThroughTopos(rawText, 8000, 'attached-context');
-    state.attachedContext = clipped.text;
-    state.attachedHash = sha;
-    state.vitals.O = 1.00;
-    updateVitalsUI();
-    const ventNotice = clipped.vented
-      ? ` | Skorokhod vent: ${clipped.originalLength - clipped.retainedLength} chars clipped`
-      : '';
-    logLedger(`Loaded Tier-A file: ${file.name} (${state.attachedContext.length} chars) [ᛡ → ᛥ → ᛪ | SHA256:${sha.slice(0, 12)}${ventNotice}].`);
-    appendChat('lumen', `Attached verified source file \`${file.name}\` into working memory.\n- **Origin Integrity (O):** \`1.00\` (Locked)\n- **3-Rune Gate Seal:** \`ᛡ → ᛥ → ᛪ\` (Nexus Witness Coupled)\n- **SHA-256 Checksum:** \`${sha.slice(0, 24)}...\`\n- Active archetype will ground answers strictly against this witness.`, 'FILE // TIER-A WITNESS ANCHOR');
+    try {
+      const rawText = String(e.target.result || '');
+      const sha = await computeSha256(rawText);
+      const ext = file.name.split('.').pop()?.toLowerCase() || 'text';
+      const expectedFormat = ext === 'json' ? 'json' : 'text';
+
+      const guard = window.LumenToposGuard;
+      const CHUNK_SIZE = 4096;
+      const totalChunks = Math.max(1, Math.ceil(rawText.length / CHUNK_SIZE));
+      const acceptedChunks = [];
+      let quarantinedFlag = false;
+      let ocpPromotedCount = 0;
+
+      for (let i = 0; i < totalChunks; i++) {
+        const chunk = rawText.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
+        let verdict = guard?.inspectPayload
+          ? guard.inspectPayload(chunk, {
+              sourceType: 'file_chunk',
+              expectedFormat: totalChunks === 1 ? expectedFormat : 'text'
+            })
+          : { status: 'COHERENT', I_V: 1, dInt: 0, sanitizedPayload: chunk };
+
+        if (verdict.status === 'APOPTOSIS_SEVERED') {
+          state.vitals.O = 0.0;
+          updateVitalsUI(chunk);
+          logLedger(`APOPTOSIS CIRCUIT-BREAKER TRIPPED on ${file.name} (chunk ${i + 1}/${totalChunks}): D_int=${verdict.dInt.toFixed(3)}.`);
+          appendChat('lumen', `**APOPTOSIS CIRCUIT-BREAKER TRIPPED [ᛰ → ᚺ → ᛁ]**\n\nFile \`${file.name}\` triggered severe Interface Darkness (**D_int = ${verdict.dInt.toFixed(3)}**) on chunk ${i + 1}/${totalChunks}. Bridge coupling was severed to protect the Almanac and Hoshi outbox.`, 'CUC // APOPTOSIS GATE');
+          return;
+        }
+
+        if (verdict.status === 'QUARANTINED_VIRION' && guard?.runOcpDryRun) {
+          const ocp = guard.runOcpDryRun(verdict.capsuleId, {
+            invariantHash: state.attachedHash || 'CUC_K_LOCKED',
+            protectedKeys: ['LUMEN_ALMANAC_SEEDS', 'LUMEN_BOOK_STATE', 'LUMEN_GEMINI_KEY', 'systemDirective']
+          });
+          if (ocp.promoted) {
+            ocpPromotedCount += 1;
+            verdict = { ...verdict, status: 'OCP_PROMOTED', I_V: 1, sanitizedPayload: ocp.sanitizedPayload };
+          } else {
+            quarantinedFlag = true;
+          }
+        }
+
+        acceptedChunks.push(verdict.sanitizedPayload);
+      }
+
+      const assembled = acceptedChunks.join('');
+      const clipped = clipTextThroughTopos(assembled, 8000, 'attached-context');
+      state.attachedContext = clipped.text;
+      state.attachedHash = sha;
+      state.attachedQuarantined = quarantinedFlag;
+      state.vitals.O = quarantinedFlag ? 0.50 : 1.00;
+      updateVitalsUI(clipped.text);
+
+      const ventNotice = clipped.vented
+        ? ` | Skorokhod vent: ${clipped.originalLength - clipped.retainedLength} chars clipped`
+        : '';
+      const ivStatus = guard?.getInterfaceVitals ? guard.getInterfaceVitals() : { lastDInt: 0 };
+
+      if (quarantinedFlag) {
+        logLedger(`Quarantined file ${file.name} as I_V=0 Virion Capsule [D_int=${ivStatus.lastDInt.toFixed(3)} | SHA256:${sha.slice(0, 12)}${ventNotice}].`);
+        appendChat('lumen', `Loaded \`${file.name}\` in **Virion Quarantine Sandbox ($I_O = 1, I_V = 0$)**.\n- **Interface Darkness ($D_{\\text{int}}$):** \`${ivStatus.lastDInt.toFixed(3)}\` (Failed OCP shadow orbit check)\n- **Write Protection:** Almanac planting and Hoshi sync are locked while this capsule is active.\n- **SHA-256 Checksum:** \`${sha.slice(0, 24)}...\``, 'FILE // VIRION QUARANTINE (I_V = 0)');
+      } else {
+        const ocpNote = ocpPromotedCount > 0 ? `\n- **OCP Shadow Test:** ${ocpPromotedCount} quarantined chunk(s) verified within bounded orbit and promoted to $I_V = 1$.` : '';
+        logLedger(`Loaded Tier-A file: ${file.name} (${state.attachedContext.length} chars) [ᛡ → ᛥ → ᛪ | D_int=${ivStatus.lastDInt.toFixed(3)} | SHA256:${sha.slice(0, 12)}${ventNotice}].`);
+        appendChat('lumen', `Attached verified source file \`${file.name}\` into working memory.\n- **Origin Integrity (O):** \`1.00\` (Locked)\n- **Interface Darkness ($D_{\\text{int}}$):** \`${ivStatus.lastDInt.toFixed(3)}\`\n- **3-Rune Gate Seal:** \`ᛡ → ᛥ → ᛪ\` (Nexus Witness Coupled)\n- **SHA-256 Checksum:** \`${sha.slice(0, 24)}...\`${ocpNote}`, 'FILE // TIER-A WITNESS ANCHOR');
+      }
+    } finally {
+      fileInput.value = '';
+    }
   };
   reader.readAsText(file);
 };
@@ -807,6 +887,7 @@ window.exportSessionLog = async function() {
   URL.revokeObjectURL(url);
   logLedger(`Exported Δ-chain session ledger (.md) [${gateEval.sig} | SHA256:${sha.slice(0, 10)}].`);
 };
+
 window.loadSampleOpsAudit = async function() {
   if (state.porchMode) window.togglePorchMode();
   const sampleText =
@@ -817,6 +898,7 @@ window.loadSampleOpsAudit = async function() {
     '4. INDEMNIFICATION & DOWNTIME: Client indemnifies Vendor against all third-party claims arising from equipment failure; Vendor liability is capped at one (1) month of base service fees with zero SLA credit for emergency downtime.';
   state.attachedContext = sampleText;
   state.attachedHash = await computeSha256(sampleText);
+  state.attachedQuarantined = false;
   window.setPersona('advocate');
   document.getElementById('prompt-input').value = 'Commercial Vendor & Equipment Service Agreement (36-month auto-renewal, 14% price hike, POS data license, liability cap)';
   logLedger('Loaded Sample Commercial Ops & Vendor Agreement into working memory.');
@@ -893,7 +975,6 @@ async function queryModel(systemPrompt, messages, options = {}) {
         }
         throw new Error('Groq rate limit retry budget exhausted.');
       };
-
       const cachedModel = localStorage.getItem('LUMEN_GROQ_MODEL');
       const cachedAllowed = cachedModel &&
         !/whisper|tts|orpheus|playai|guard|embed|vision/i.test(cachedModel) &&
@@ -990,6 +1071,7 @@ async function queryModel(systemPrompt, messages, options = {}) {
   }
   throw new Error(diagnostics.join(' | ') || 'All available providers failed.');
 }
+
 function saveBookState() {
   localStorage.setItem('LUMEN_BOOK_STATE', JSON.stringify(state.book));
   const words = (state.book.fullText.match(/\S+/g) || []).length;
@@ -1120,6 +1202,7 @@ window.resetManuscript = function() {
   saveBookState();
   logLedger('Manuscript buffer cleared.');
 };
+
 window.runAgentStack = async function(stackType) {
   if (state.porchMode) window.togglePorchMode();
   const input = document.getElementById('prompt-input');
@@ -1269,6 +1352,7 @@ window.runArchetypePipeline = async function() {
   appendChat('lumen', `Pipeline complete [${gateEval.sig}]. Click "CAS Field Card" for a 5-line digest, "Plant to Almanac" to auto-catalog (with SHA-256 & D(t) gate), type \`queue <topic>\` to dispatch an autonomous Hoshi Sleep Sweep, or type \`push repo\` to commit directly to GitHub.`, state.persona.toUpperCase() + ' // COMPLETE');
   window.setForm('character');
 };
+
 window.continueThought = async function() {
   if (!state.chatHistory.length) { appendChat('lumen', 'No prior thought in working memory to continue yet.', 'LUMEN // NOTICE'); return; }
   if (!state.porchMode) window.setForm('lantern');
@@ -1307,6 +1391,21 @@ window.sendMessage = async function() {
   input.value = '';
   appendChat('user', text, state.porchMode ? 'STEWARD (PORCH)' : 'STEWARD');
 
+  let promptQuarantined = false;
+  if (window.LumenToposGuard?.inspectPayload) {
+    const promptVerdict = window.LumenToposGuard.inspectPayload(text, { sourceType: 'user_prompt' });
+    updateVitalsUI(text);
+    if (promptVerdict.status === 'APOPTOSIS_SEVERED') {
+      appendChat('lumen', `**APOPTOSIS CIRCUIT-BREAKER TRIPPED [ᛰ → ᚺ → ᛁ]:** ${promptVerdict.message}`, 'CUC // APOPTOSIS GATE');
+      return;
+    }
+    if (promptVerdict.status === 'QUARANTINED_VIRION') {
+      promptQuarantined = true;
+      logLedger(`Prompt quarantined as I_V=0 capsule (${promptVerdict.capsuleId}) [D_int=${promptVerdict.dInt.toFixed(3)}].`);
+      appendChat('lumen', `**Interface Darkness Spike ($D_{\\text{int}} = ${promptVerdict.dInt.toFixed(3)}$):** Input routed to zero-throughput sandbox ($I_V = 0$). Almanac and Hoshi write commands are disabled for this turn.`, 'CUC // VIRION QUARANTINE');
+    }
+  }
+
   if (/^push\s+(to\s+)?(garden\s+)?repo$/i.test(text)) {
     await window.pushToGardenRepo();
     return;
@@ -1314,13 +1413,23 @@ window.sendMessage = async function() {
 
   const queueMatch = text.match(/^queue\s+(.+)$/i);
   if (queueMatch) {
+    if (promptQuarantined || state.attachedQuarantined) {
+      appendChat('lumen', '**Hoshi Queue Locked ($I_V = 0$):** Cannot dispatch research sweeps while input or attached context is quarantined.', 'CUC // QUARANTINE GATE');
+      return;
+    }
     await window.queueHoshiResearch(queueMatch.at(1));
     return;
   }
 
   const gardenCmd = /^(plant\s+FR-\d+|water\s+FR-\d+|restore\s+FR-\d+|compost\s+FR-\d+|quarantine\s+FR-\d+|market\s+FR-\d+|promote\s+FR-\d+|garden\s+harvest)/i.test(text);
   if (gardenCmd) {
-    const writeGate = window.resolveRuneControlEnvelope(text);
+    if (promptQuarantined || state.attachedQuarantined) {
+      appendChat('lumen', '**Garden Write Locked ($I_V = 0$):** Virion Quarantine active. Almanac mutations are suspended until the quarantined capsule is cleared.', 'CUC // QUARANTINE GATE');
+      return;
+    }
+    const writeGate = typeof window.resolveRuneControlEnvelope === 'function'
+      ? window.resolveRuneControlEnvelope(text)
+      : { allow_almanac_write: true };
     if (!writeGate.allow_almanac_write) {
       appendChat('lumen', `**Garden Write Locked [${writeGate.gate.sig}]:** ${writeGate.directive}`, 'CUC // QUARANTINE GATE');
       return;
@@ -1399,6 +1508,8 @@ window.sendMessage = async function() {
     if (!state.porchMode) window.setForm('character');
   }
 };
+
+
 function renderBrailleBar(ratio, width = 5) {
   const filled = Math.max(0, Math.min(width, Math.round(ratio * width)));
   return '⣿'.repeat(filled) + '⣀'.repeat(width - filled);
@@ -1408,11 +1519,15 @@ function buildBrailleFieldCard(evalText) {
   const { O, E, H, X, lambda } = state.vitals;
   const C = O * E * H * X;
   const darkness = evaluateDarknessDiagnostic(evalText);
+  const iv = window.LumenToposGuard?.getInterfaceVitals
+    ? window.LumenToposGuard.getInterfaceVitals()
+    : { lastDInt: 0, parserViability: 1 };
   const qCuc = (C * Math.exp(-darkness)) / (1 + lambda);
   const gateEval = evaluateRuneSignature(evalText);
 
   let sigGlyph = `⠁ ${gateEval.sig}`;
   if (state.porchMode) sigGlyph = state.driftMode ? `⠃ ${gateEval.sig} DRIFT` : `⠃ ${gateEval.sig} PORCH`;
+  else if (state.attachedQuarantined) sigGlyph = `⡇ ${gateEval.sig} I_V=0`;
   else if (state.attachedContext) sigGlyph = `⠇ ${gateEval.sig} TIER-A`;
 
   return [
@@ -1420,6 +1535,7 @@ function buildBrailleFieldCard(evalText) {
     `│ LUMEN FIELD | ${state.persona.toUpperCase().padEnd(14).slice(0, 14)} │`,
     `│ CORE   ${renderBrailleBar(C)} C=${C.toFixed(3)}       │`,
     `│ DARK   ${renderBrailleBar(Math.min(1, darkness))} D=${darkness.toFixed(3)}       │`,
+    `│ D_INT  ${renderBrailleBar(Math.min(1, iv.lastDInt))} I_V=${iv.parserViability.toFixed(2)}    │`,
     `│ PROP   ${renderBrailleBar(Math.min(1, qCuc))} Q_CUC=${qCuc.toFixed(3)}   │`,
     `│ SIGNAL ${sigGlyph.padEnd(21).slice(0, 21)} │`,
     '└──────────────────────────────┘'
@@ -1432,21 +1548,49 @@ window.copyBrailleField = function() {
   logLedger('Copied BrailleStream CUC v0.2 field card.');
 };
 
+window.resetToposBridge = function() {
+  window.LumenToposGuard?.resetInterfaceBridge?.();
+  state.attachedContext = '';
+  state.attachedHash = '';
+  state.attachedQuarantined = false;
+  state.vitals.O = 0.96;
+  updateVitalsUI();
+  logLedger('ToposGuard interface bridge re-coupled (I_V = 1.00) and quarantine context cleared.');
+};
+
 function updateVitalsUI(evalText) {
   const { O, E, H, X } = state.vitals;
   const C = O * E * H * X;
   const darkness = evaluateDarknessDiagnostic(evalText);
+  const iv = window.LumenToposGuard?.getInterfaceVitals
+    ? window.LumenToposGuard.getInterfaceVitals()
+    : { lastDInt: 0, parserViability: 1, quarantinedCount: 0 };
+
   document.getElementById('val-o').textContent = O.toFixed(2); document.getElementById('bar-o').style.width = (O * 100) + '%';
   document.getElementById('val-e').textContent = E.toFixed(2); document.getElementById('bar-e').style.width = (E * 100) + '%';
   document.getElementById('val-h').textContent = H.toFixed(2); document.getElementById('bar-h').style.width = (H * 100) + '%';
   document.getElementById('val-x').textContent = X.toFixed(2); document.getElementById('bar-x').style.width = (X * 100) + '%';
   document.getElementById('val-c').textContent = C.toFixed(3); document.getElementById('bar-c').style.width = (C * 100) + '%';
+
   const valD = document.getElementById('val-d');
   const barD = document.getElementById('bar-d');
   if (valD && barD) {
     valD.textContent = darkness.toFixed(3);
     barD.style.width = Math.min(100, darkness * 100) + '%';
   }
+  const valDInt = document.getElementById('val-dint');
+  const barDInt = document.getElementById('bar-dint');
+  if (valDInt && barDInt) {
+    valDInt.textContent = iv.lastDInt.toFixed(3);
+    barDInt.style.width = Math.min(100, iv.lastDInt * 100) + '%';
+  }
+  const valIv = document.getElementById('val-iv');
+  const barIv = document.getElementById('bar-iv');
+  if (valIv && barIv) {
+    valIv.textContent = iv.parserViability.toFixed(2);
+    barIv.style.width = Math.min(100, iv.parserViability * 100) + '%';
+  }
+
   const brailleEl = document.getElementById('braille-field');
   if (brailleEl) brailleEl.textContent = buildBrailleFieldCard(evalText);
   if (window.LumenRuneKernel && typeof window.LumenRuneKernel.syncVitalsToRunes === 'function') {
