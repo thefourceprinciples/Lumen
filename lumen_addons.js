@@ -894,6 +894,25 @@
 
     strip.append(diagBtn, expBtn, impBtn, impInput, astroBtn, physBtn);
 
+        const spcBtn = document.createElement('button');
+    spcBtn.id = 'btn-spc-mode';
+    spcBtn.textContent = 'SPC Mode: OFF';
+    let spcOn = false;
+    spcBtn.onclick = () => {
+      spcOn = !spcOn;
+      spcBtn.textContent = spcOn ? 'SPC Mode: ON' : 'SPC Mode: OFF';
+      spcBtn.classList.toggle('active', spcOn);
+      const sigPill = document.getElementById('header-rune-sig');
+      if (sigPill) sigPill.style.display = spcOn ? 'none' : '';
+      document.querySelectorAll('.vital-glyph').forEach(g => g.style.display = spcOn ? 'none' : '');
+      const h2s = document.querySelectorAll('h2 span:first-child');
+      if (h2s[0]) h2s[0].textContent = spcOn ? 'SPC SYSTEM TELEMETRY & MARGINS' : 'CUC v0.2 Homeostatic Vitals';
+      if (h2s[1]) h2s[1].textContent = spcOn ? 'RAW TELEMETRY STREAM' : 'BrailleStream Field';
+      const rightH2 = document.querySelector('.panel-right > h2');
+      if (rightH2) rightH2.textContent = spcOn ? 'AUDIT & VERIFICATION CONSOLE' : 'Gardener & Steward Console';
+    };
+    strip.append(spcBtn);
+
     document.addEventListener('click', e => {
       const label = e.target?.tagName === 'BUTTON' ? e.target.textContent.trim() : '';
       if (label === 'Symbol-Lexicon') {
@@ -955,6 +974,17 @@
     }
     updateToposTelemetryBadges();
   }, 1800);
+    window.computeCoverageTelemetry = function({ totalZones = 10, activeHsmZones = 7, blindSpotLabels = ['Wing-B Exhaust', 'Sub-Basement Sump', 'North Vent'] } = {}) {
+    const safeTotal = Math.max(1, Number(totalZones));
+    const covered = Math.max(0, Math.min(safeTotal, Number(activeHsmZones)));
+    const unobservedPct = Number((((safeTotal - covered) / safeTotal) * 100).toFixed(2));
+    const closureBlocked = unobservedPct > 25;
+    return {
+      totalZones: safeTotal, activeHsmZones: covered, unobservedPct,
+      blindSpots: [...blindSpotLabels], closureBlocked,
+      status: closureBlocked ? `INCOMPLETE (${unobservedPct}% dark — clean bill blocked)` : `SUFFICIENT (${unobservedPct}% dark)`
+    };
+  };
     const cusumState = { energy: 0, mass: 0, airflow: 0, runs: 0 };
   window.verifyPhysicalConservation = async function({
     facilityId = 'FACILITY-ALPHA',
