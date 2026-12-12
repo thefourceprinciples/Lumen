@@ -40,6 +40,13 @@ $$Q_{\text{CUC}} = \frac{C \cdot e^{-D(t)}}{1 + \lambda}$$
 * **The `0.150` Circuit Breaker:** If `D(t) > 0.150`, Lumen's **Tenebris Breaker (`ᛰ`)** trips automatically—blocking the output from being planted into **The Farmer's Almanac** and quarantining it from permanent memory.
 * **`Q_CUC` (Coherence Propensity):** Measures net actionable signal quality after discounting for darkness entropy and phase cost ($\lambda$).
 
+### 2.3 Statistical Process Control (`SPC Mode`), CUSUM Drift & Blind-Spot Accounting
+Plain loads of Lumen boot directly into **`SPC Mode: ON`** by default (pass `?spc=0` to boot into the symbolic Garden HUD, or toggle **`SPC Mode`** anytime in the console bar). Beneath either presentation layer, three statistical and game-theoretic detectors enforce empirical falsifiability:
+
+* **CUSUM Rolling Drift Detector (`verifyPhysicalConservation`):** Integrates sub-threshold conservation residuals across Energy (`ΔE`), Mass/Reagents (`ΔM`), and Airflow (`ΔQ`) using configurable slack (`slackPct = 0.005`) and control limits (`cusumLimitPct = 0.04`). Slow "ridge-camping" leaks (e.g., `1.8%` per cycle) accumulate across runs and trip `OBS-CUSUM-DRIFT` once cumulative drift crosses `4.0%`. Testable in one click via **`Replay Sequence`** and **`CUSUM Reset`**.
+* **Manifest-Grounded Blind-Spot Accounting (`computeCoverageTelemetry`):** Evaluates an explicit 7-zone sensor manifest (`Z1-FERMENTER-BAY` through `Z7-NORTH-EXHAUST`) for hardware signing (`hsmSigned`) and heartbeat freshness (`ageSec <= 120s`). Computes `unobservedPct` directly from missing/stale sensors and blocks premature clean-bill closure (`closureBlocked: true`) whenever `unobservedPct > 25%`.
+* **Commit-Reveal & Asymmetric Slashing (`game_arena.js`):** Inside **`Game Arena`**, **`Commit-Reveal Round`** enforces salted Web Crypto `SHA-256` move commitments before reveal and halves a player's trust weight (`W_i * 0.5`) on basin deviations (`> 0.15`), permanently severing repeat defectors below `0.15` weight.
+
 ---
 
 ## 3. The 32-Rune CUC Kernel & Composite Bind-Rune Forge
@@ -155,7 +162,7 @@ Lumen's interface (`index.html`, `app.js`, `avatar3d.js`) is divided into four s
 
 ### 7.1 Running the Complete System
 1. **Cloud / Browser Mode (Zero Install):**
-   * Open `https://github.io`.
+   * Open `(https://thefourceprinciples.github.io/Lumen/)`.
    * Click **API Key** to enter a Groq (`gsk_...`) or OpenRouter (`sk-or-...`) key, or leave blank for keyless Open-Core.
 2. **100% Offline Local Mode (Lumen + Hoshi SQLite + Local Ollama):**
    * Start Ollama locally (`http://127.0.0.1:11434`) and set `API Key` in Lumen to `ollama:llama3.2` (or leave blank for automatic local Ollama detection).
