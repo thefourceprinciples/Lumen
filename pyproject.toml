@@ -18,10 +18,12 @@ dependencies = [
   "httpx",
 ]
 
-
 [project.urls]
-Homepage = "https://github.com/thefourceprinciples/Lumen"
-LiveDemo = "https://thefourceprinciples.github.io/Lumen/"
+Homepage = "https://github.com"
+LiveDemo = "https://github.io"
+
+[tool.setuptools]
+py-modules = ["lumen_guard"]
 
 [tool.setuptools.packages.find]
 include = ["core*", "hardware*"]
