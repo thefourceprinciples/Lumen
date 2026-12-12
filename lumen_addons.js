@@ -955,45 +955,38 @@
     }
     updateToposTelemetryBadges();
   }, 1800);
-    // 7. Double-Entry Physical Conservation Auditor (Energy, Mass, Airflow)
+    const cusumState = { energy: 0, mass: 0, airflow: 0, runs: 0 };
   window.verifyPhysicalConservation = async function({
     facilityId = 'FACILITY-ALPHA',
     energyInKwh = 100, energyOutKwh = 98.5,
-    massInKg = 50, massOutKg = 49.4,
+    massInKg = 100, massOutKg = 98.5,
     airflowInCfm = 1200, airflowOutCfm = 1192,
-    tolerancePct = 0.03
+    tolerancePct = 0.03, cusumLimitPct = 0.04, slackPct = 0.005
   } = {}) {
-    const calcResidual = (inp, out) => {
+    const evalAxis = (key, inp, out) => {
       const delta = Number((inp - out).toFixed(4));
       const ratio = inp > 0 ? Math.abs(delta) / inp : 0;
-      return { delta, ratio: Number(ratio.toFixed(4)), breach: ratio > tolerancePct };
+      cusumState[key] = Number(Math.max(0, cusumState[key] + (ratio - slackPct)).toFixed(4));
+      return { delta, ratio, cusum: cusumState[key], breach: ratio > tolerancePct || cusumState[key] > cusumLimitPct };
     };
-    const energy = calcResidual(energyInKwh, energyOutKwh);
-    const mass = calcResidual(massInKg, massOutKg);
-    const airflow = calcResidual(airflowInCfm, airflowOutCfm);
+    cusumState.runs += 1;
+    const energy = evalAxis('energy', energyInKwh, energyOutKwh);
+    const mass = evalAxis('mass', massInKg, massOutKg);
+    const airflow = evalAxis('airflow', airflowInCfm, airflowOutCfm);
     const anyBreach = energy.breach || mass.breach || airflow.breach;
 
     if (anyBreach) {
       window.LumenToposGuard?.skorokhod?.recordObstruction({
-        code: 'OBS-CONSERVATION-RESIDUAL',
-        source: facilityId,
-        defect: 'Double-entry mass/energy conservation breach',
-        detail: `ΔE=${energy.delta}kWh, ΔM=${mass.delta}kg, ΔQ=${airflow.delta}CFM`,
+        code: 'OBS-CUSUM-DRIFT', source: facilityId,
+        defect: `Sub-threshold drift or conservation breach (run #${cusumState.runs})`,
+        detail: `CUSUM E=${(energy.cusum*100).toFixed(1)}%, M=${(mass.cusum*100).toFixed(1)}%, Q=${(airflow.cusum*100).toFixed(1)}%`,
         timestamp: new Date().toISOString()
       });
       updateToposTelemetryBadges();
     }
-
-    const seal = typeof computeSha256 === 'function'
-      ? await computeSha256(`${facilityId}|E=${energy.delta}|M=${mass.delta}|Q=${airflow.delta}`)
-      : 'offline';
-    const verdict = anyBreach ? 'BREACH DETECTED [ᛰ → ᚺ → ᛁ]' : 'CONSERVATION BALANCED [ᛢ → ᛥ → ᛪ]';
-    window.appendChat?.(
-      'lumen',
-      `### DOUBLE-ENTRY PHYSICAL AUDIT // ${facilityId}\n- **Energy Residual (ΔE):** ${energy.delta} kWh (${(energy.ratio * 100).toFixed(2)}%)\n- **Mass/Reagent Residual (ΔM):** ${mass.delta} kg (${(mass.ratio * 100).toFixed(2)}%)\n- **Airflow Residual (ΔQ):** ${airflow.delta} CFM (${(airflow.ratio * 100).toFixed(2)}%)\n- **Gate Verdict:** **${verdict}** · \`sha256:${seal.slice(0, 16)}…\``,
-      anyBreach ? 'CONSERVATION // QUARANTINE ALERT' : 'CONSERVATION // VERIFIED'
-    );
-    return { facilityId, energy, mass, airflow, anyBreach, sha256: seal };
+    const seal = typeof computeSha256 === 'function' ? await computeSha256(`${facilityId}|${cusumState.runs}|${mass.cusum}`) : 'offline';
+    window.appendChat?.('lumen', `### CUSUM CONSERVATION AUDIT // ${facilityId} (Run #${cusumState.runs})\n- **Mass Residual:** ${mass.delta} kg (${(mass.ratio*100).toFixed(2)}%) | **CUSUM:** ${(mass.cusum*100).toFixed(2)}%\n- **Energy Residual:** ${energy.delta} kWh (${(energy.ratio*100).toFixed(2)}%) | **CUSUM:** ${(energy.cusum*100).toFixed(2)}%\n- **Verdict:** **${anyBreach ? 'DRIFT / BREACH DETECTED' : 'WITHIN CONTROL LIMITS'}** · \`sha256:${seal.slice(0,16)}…\``, anyBreach ? 'CUSUM // ALERT' : 'CUSUM // NOMINAL');
+    return { facilityId, runs: cusumState.runs, energy, mass, airflow, anyBreach, sha256: seal };
   };
 })();
 
