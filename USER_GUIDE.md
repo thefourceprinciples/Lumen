@@ -162,7 +162,7 @@ Lumen's interface (`index.html`, `app.js`, `avatar3d.js`) is divided into four s
 
 ### 7.1 Running the Complete System
 1. **Cloud / Browser Mode (Zero Install):**
-   * Open `(https://thefourceprinciples.github.io/Lumen/)`.
+   * Open "(https://thefourceprinciples.github.io/Lumen/)" .
    * Click **API Key** to enter a Groq (`gsk_...`) or OpenRouter (`sk-or-...`) key, or leave blank for keyless Open-Core.
 2. **100% Offline Local Mode (Lumen + Hoshi SQLite + Local Ollama):**
    * Start Ollama locally (`http://127.0.0.1:11434`) and set `API Key` in Lumen to `ollama:llama3.2` (or leave blank for automatic local Ollama detection).
