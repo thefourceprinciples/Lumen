@@ -117,6 +117,7 @@
       obstructions: stateEval.obstructions
     };
   }
+
   function auditAgentStack(records) {
     const stack = Array.isArray(records) ? records : [];
     const suspiciousAgents = [];
@@ -241,6 +242,7 @@
       this.obstructionLedger.length = 0;
     }
   }
+
   class ParetoProviderRouter {
     constructor(routes) {
       this.routes = new Map();
@@ -297,7 +299,6 @@
       }
       return { latencyMs: latency, coherence, risk };
     }
-
     paretoPrune(routes = [...this.routes.keys()], maxLatencyMs = Number.MAX_VALUE) {
       const deadline = this._nonnegative(maxLatencyMs);
       const candidates = routes.map(route =>
@@ -355,6 +356,7 @@
   }
 
   skorokhod = new BrowserSkorokhodTracker();
+
   class BrowserToposGuard {
     constructor() {
       this.DARKNESS_CEILING = DARKNESS_CEILING;
@@ -431,7 +433,6 @@
           }
         }
       }
-
       let depth = 0;
       let maxDepth = 0;
       const sample = text.slice(0, 8000);
@@ -474,6 +475,11 @@
       }
       return entropy;
     }
+
+    /**
+     * Pre-Coupling Interface Guard: Evaluates incoming prompt or file chunk
+     * before granting viability (I_V = 1) in Lumen's working memory.
+     */
     inspectPayload(payload, metadata = {}) {
       const rawText = typeof payload === "string" ? payload : JSON.stringify(payload ?? "");
       const sourceType = metadata.sourceType || "user_prompt";
@@ -563,6 +569,11 @@
       };
     }
 
+    /**
+     * Orbital Coherence Principle (OCP) Dry-Run Check:
+     * Tests a quarantined virion capsule (I_V = 0) against a shadow invariant boundary
+     * to verify bounded relational return before promoting it to I_V = 1.
+     */
     runOcpDryRun(capsuleId, coreInvariantState = {}) {
       const record = this.quarantineVault.get(capsuleId);
       if (!record) {
@@ -631,6 +642,8 @@
         message: `OCP dry-run failed (drift=${residualDrift.toFixed(3)}). Capsule locked at I_V = 0.`
       };
     }
+
+
     resetInterfaceBridge() {
       this.parserViability = 1.0;
       this.lastDInt = 0.0;
