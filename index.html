@@ -104,7 +104,8 @@
     }
     .panel {
       background: var(--bg-panel); border: 1px solid var(--border-glow); border-radius: 12px;
-      padding: 14px; display: flex; flex-direction: column; gap: 10px; z-index: 10; overflow-y: auto;
+      padding: 14px 14px 48px 14px; display: flex; flex-direction: column; gap: 10px; z-index: 10; overflow-y: auto;
+
     }
     body.layout-roam .panel-left {
       position: absolute; top: 14px; left: 14px; width: 305px;
@@ -197,12 +198,12 @@
       font-family: var(--font-mono); font-size: 0.68rem; line-height: 1.35;
       background: rgba(0, 0, 0, 0.48); color: var(--accent);
       padding: 8px; border-radius: 8px; border: 1px solid var(--border-glow);
-      white-space: pre; overflow-x: auto;
+      white-space: pre; overflow-x: auto; min-height: 165px; flex-shrink: 0;
     }
     .ledger-box {
       font-family: var(--font-mono); font-size: 0.72rem; background: rgba(0,0,0,0.35);
       padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);
-      max-height: 150px; overflow-y: auto; line-height: 1.45;
+      min-height: 240px; max-height: 360px; overflow-y: auto; line-height: 1.45; flex-shrink: 0;
     }
     .scholar-bar, .curator-bar {
       display: none; flex-wrap: wrap; gap: 6px; padding: 8px;
