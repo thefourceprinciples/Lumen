@@ -926,7 +926,7 @@
       if (rightH2) rightH2.textContent = spcOn ? 'AUDIT & VERIFICATION CONSOLE' : 'Gardener & Steward Console';
     };
     strip.append(spcBtn);
-    if (new URLSearchParams(window.location.search).get('spc') === '1') {
+    if (new URLSearchParams(window.location.search).get('spc') !== '0') {
       spcBtn.click();
     }
     document.addEventListener('click', e => {
