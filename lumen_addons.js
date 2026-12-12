@@ -912,7 +912,9 @@
       if (rightH2) rightH2.textContent = spcOn ? 'AUDIT & VERIFICATION CONSOLE' : 'Gardener & Steward Console';
     };
     strip.append(spcBtn);
-
+    if (new URLSearchParams(window.location.search).get('spc') === '1') {
+      spcBtn.click();
+    }
     document.addEventListener('click', e => {
       const label = e.target?.tagName === 'BUTTON' ? e.target.textContent.trim() : '';
       if (label === 'Symbol-Lexicon') {
@@ -974,6 +976,24 @@
     }
     updateToposTelemetryBadges();
   }, 1800);
+    window.replayConservationSequence = async function(steps = [], { facilityId = 'REPLAY-NODE', slackPct = 0.005, cusumLimitPct = 0.04 } = {}) {
+    Object.assign(cusumState, { energy: 0, mass: 0, airflow: 0, runs: 0 });
+    const trajectory = [];
+    for (const step of steps) {
+      const res = await window.verifyPhysicalConservation({
+        facilityId, slackPct, cusumLimitPct, ...step
+      });
+      trajectory.push({
+        run: res.runs,
+        massCusumPct: Number((res.mass.cusum * 100).toFixed(2)),
+        energyCusumPct: Number((res.energy.cusum * 100).toFixed(2)),
+        breach: res.anyBreach,
+        sha256: res.sha256
+      });
+    }
+    const batchDigest = typeof computeSha256 === 'function' ? await computeSha256(JSON.stringify(trajectory)) : 'offline';
+    return { facilityId, steps: trajectory.length, trajectory, batchSha256: batchDigest };
+  };
     window.computeCoverageTelemetry = function({ totalZones = 10, activeHsmZones = 7, blindSpotLabels = ['Wing-B Exhaust', 'Sub-Basement Sump', 'North Vent'] } = {}) {
     const safeTotal = Math.max(1, Number(totalZones));
     const covered = Math.max(0, Math.min(safeTotal, Number(activeHsmZones)));
