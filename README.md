@@ -1,120 +1,90 @@
-# Lumen — Deterministic AI Governance & Multi-Domain Research Workstation
+# Lumen — Deterministic Epistemic Workstation & SPC Verification Runtime
 
-## Live Demo & What This Does
+## Live Demo & Falsifiable Verification Surface
 
-* **Live Browser Console (No Install Required):** [https://thefourceprinciples.github.io/Lumen/]
-* **What It Does:** A deterministic AI verification workstation and audit gate. Paste a SHA-256 audit payload from [https://thefourceprinciples.github.io/fource-md-kernel/] or [https://thefourceprinciples.github.io/Chronovisor/] into **2. Systems & CAD Engineer** or **1. Historical Forensics** to cross-check tolerances, flag calculation mismatches, and generate a formal **Hold / Release** disposition.
-* **Full Technical & Operator Manual:** [USER_GUIDE.md](USER_GUIDE.md) | **Backend Engine:** [https://thefourceprinciples.github.io/hoshi-engine/hoshi/index.html]
+* **Live Browser Console (Boots into `SPC Mode: ON` by default):** [https://github.io](https://thefourceprinciples.github.io/Lumen/)
+* **What It Does:** A deterministic AI verification workstation, Statistical Process Control (SPC) drift monitor, and cryptographic provenance gate. Paste a SHA-256 audit payload from **Fource-MD Kernel** or **Chronovisor** into **2. Systems & CAD Engineer** or **1. Historical Forensics**, or run live conservation & commit-reveal benchmarks directly in the browser.
+* **Full Technical & Operator Manual:** [USER_GUIDE.md](USER_GUIDE.md) | **Backend Engine:** https://github.io
 
-> **AI & Agent Discovery:** [`llms.txt`](https://github.io) · [A2A `agent-card.json`](https://github.io) · [`governance.json`](https://github.io) · [MCP Server (`rune-forge`)](https://github.com)
+> **AI & Agent Discovery:** [`llms.txt`](https://github.io) · [A2A `agent-card.json`](https://github.io) · [`governance.json`](https://github.io)
 
-**Lumen** is a zero-dependency, browser-based **AI verification workstation and local knowledge manager**. Instead of trusting a language model's raw text output, Lumen wraps local and cloud LLMs (Ollama, Groq, OpenRouter) inside a deterministic rule engine that **scores source grounding, blocks unverified claims from saving to your database, hashes every ingested document with SHA-256, and structures complex research into multi-stage audits**.
+**Lumen** is a zero-dependency, browser-based **Epistemic Knowledge Operating System (KOS) and verification runtime**. Instead of trusting raw LLM outputs or incomplete operational claims, Lumen wraps local and cloud models (Ollama, Groq, OpenRouter) inside a deterministic rule engine that **integrates slow sub-threshold drift (CUSUM), quantifies unmeasured blind spots, enforces salted SHA-256 Commit-Reveal consensus, and seals every audit artifact with Web Crypto `SHA-256`**.
 
 **Formal runtime mathematics:** [Fource-A Coherence Mathematics: MATH 240-540](docs/FOURCE_MATH_SPEC.md)
 
 ---
 
-## Why Use Lumen Instead of a Standard Chatbot?
+## Core Verification & Anti-Defection Guardrails
 
-Standard AI chat interfaces have three well-known engineering flaws:
-1. **Silent Hallucinations:** They invent citations, numbers, or missing facts and blend them seamlessly with real data.
-2. **Memory Pollution:** Casual brainstorming and verified research sit in the same flat chat history, gradually degrading accuracy.
-3. **No Audit Trail:** There is no cryptographic record of which source file produced a conclusion or whether a claim passed verification.
+1. **Statistical Process Control Default (`SPC Mode: ON`):** Plain loads boot directly into pure engineering telemetry (`SPC SYSTEM TELEMETRY & MARGINS`, `RAW TELEMETRY STREAM`, `AUDIT & VERIFICATION CONSOLE`), while preserving the underlying 32-opcode instruction set (`Lumen-Hoshi-CUC-32`) and optional symbolic HUD (`?spc=0`).
+2. **CUSUM Rolling Drift & Double-Entry Conservation (`verifyPhysicalConservation`):** Balances inputs against outputs across Energy (`ΔE`), Mass/Reagents (`ΔM`), and Airflow (`ΔQ`). Cumulative Sum (`CUSUM`) integration with configurable slack (`0.5%`) and control limits (`4.0%`) catches slow, sub-threshold "ridge-camping" leaks across consecutive cycles—verifiable in one click via **`Replay Sequence`** and **`CUSUM Reset`**.
+3. **Manifest-Grounded Blind-Spot Accounting (`computeCoverageTelemetry`):** Evaluates an explicit 7-zone sensor manifest (`Z1-FERMENTER-BAY` through `Z7-NORTH-EXHAUST`) for hardware signing (`hsmSigned`) and heartbeat freshness (`ageSec <= 120s`), refusing premature clean-bill closure (`closureBlocked: true`) whenever unobserved state space exceeds `25%`.
+4. **Commit-Reveal & Asymmetric Slashing (`game_arena.js`):** Multi-agent L1 consensus sandbox (`BrowserCoherenceArena`) requiring salted SHA-256 move commitments (`Commit-Reveal Round`) before reveal. Deviations outside the coherence basin (`> 0.15`) halve the defector's trust weight (`W_i * 0.5`) and permanently sever repeat bad actors below `0.15` weight.
+5. **Hard Hallucination Circuit Breaker (`D(t) ≤ 0.150` & `ToposGuard`):** Scores source grounding (`O`), structural fidelity (`E`), continuity (`H`), and constraint stability (`X`) into `C = O · E · H · X`. If unverified markers push `D(t) > 0.150` or hardware ADC rails clip, `ToposGuard` logs an obstruction (`OBS-*`) and blocks database persistence.
 
-**Lumen solves these with concrete software guardrails:**
-* **Hard Hallucination Circuit Breaker (`D(t) ≤ 0.150`):** Every response is scored for source grounding (`O`), structural fidelity (`E`), continuity (`H`), and constraint stability (`X`), producing a composite score `C = O · E · H · X` and an entropy/risk score `D(t)`. If unverified or speculative markers push `D(t) > 0.150`, Lumen **automatically blocks the output from being saved** to your permanent database.
-* **Cryptographic Provenance (`SHA-256`):** Any `.txt`, `.md`, `.json`, or `.csv` file you attach is hashed in-browser via Web Crypto (`SHA-256`), locking source integrity to `1.00` and stamping every exported report and database entry with its checksum.
-* **Strict Sandbox vs. Archive Isolation:** **Sandbox Mode** (`Porch Mode` / `Drift`) lets you brainstorm freely with database writes disabled. **Workstation Mode** enforces strict citation rules and saves verified records to **The Farmer's Almanac** (local browser storage + optional local SQLite via `hoshi-engine`).
-* **32-State Symbolic Telemetry (`Lumen-Hoshi-CUC-32`):** Instead of cluttering the UI with verbose debug logs, Lumen compresses system state transitions into a 3-glyph status code (e.g., `ᛢ → ᛥ → ᛪ` = *Diff Isolated → Root-Verified → SHA-256 Sealed*; `ᛰ → ᚺ → ᛁ` = *Risk Threshold Tripped → Reset → Locked*), backed by an interactive vector stamp generator.
+---
 
-```text
-+-----------------------------------------------------------------------------------+
+## Connected Workstation Ecosystem
 
-|                        LUMEN WORKSTATION (Browser Front-End)                      |
-|  [Sandbox Brainstorming]   <--->   [10 Domain Workstations & 3-Stage Pipelines]   |
-|         (No Writes)                                      |                        |
-|                                              (5-Line Executive Summary + SHA-256) |
-|                                                          v                        |
-|  [Companion Engineering Tools & State Inspector] <---> [Local Knowledge Registry] |
-+----------------------------------------------------------|------------------------+
-                                                           | REST / JSON (Port 5001)
-                                                           v
-+-----------------------------------------------------------------------------------+
+Lumen acts as the central routing console and SHA-256 provenance verifier across five specialized satellite tools:
 
-|                     HOSHI ENGINE (Python + Flask + SQLite Backend)                |
-|  [Entropy Gate]  --->  [State Router]  --->  [SQLite Persistence & CI Harvesters] |
-+-----------------------------------------------------------------------------------+
-```
+| Workstation / Plugin | Role in the Ecosystem | Core Capabilities |
+| :--- | :--- | :--- |
+| **Fource-MD Kernel** | Structured Markdown & Compression Engine | Progressive low-bandwidth compression and structured audit payloads (`Fource-MD Δ19`) with embedded SHA-256 digests verified inside Lumen's **Provenance Hub**. |
+| **Hoshi Core** | Local/Cloud Hardware & Backend Bridge | Dual-mode bridge (`127.0.0.1:5001` local FastAPI/hardware server with cloud fallback) supplying live ADC/sensor telemetry (`Pulse HW` & `Physical Audit`) and SQLite persistence. |
+| **Chronovisor** | Longitudinal Timeline & Historical Forensics | Time-indexed event reconstruction and causal lineage auditing for historical state transitions, document provenance, and chronological anomalies. |
+| **HTE Resonance Observatory** | Harmonic & Eigenmode Stability Lab | Models coupled oscillator resonance, eigenmode locks (`H ≥ 0.85`), and stability margins (`μ_K`) under external perturbations. |
+| **Aero-Diag** | Aerodynamic & Fluid-Flow Diagnostics | Boundary-layer, airflow differential (`ΔQ`), and pressure-plume diagnostics grounding physical dispersion and containment checks. |
+
 ---
 
 ## 10 Specialized Domain Workstations
 
-Rather than using one generic system prompt for everything, Lumen switches prompts, reference documents, and 3-stage analysis pipelines across **10 domain-specific modes**:
-
 | # | Mode | What It Does | Built-In Guardrails |
 | :--- | :--- | :--- | :--- |
-| **0** | **Steward (Router)** | Breaks complex, multi-domain problems into concrete tasks and routes them across modes `1–9`. | Ranks priorities via `C = O · E · H · X`; prevents scope drift. |
-| **1** | **Historical Forensics** | Evaluates historical/archival claims against physical, geographic, and material constraints (`Chronovisor`). | Physical/material facts override later texts; missing records must be tagged `[MISSING WITNESS — UNDERDETERMINED]`. |
-| **2** | **Systems & CAD Engineer** | Audits mechanical tolerances (GD&T/BOM), physics coupling, and environmental transport models. | Flags missing drawing callouts; labels unbuilt designs `PROSPECTIVE // BENCH-PENDING`. |
-| **3** | **Comparative Analyst** | Maps structural parallels across philosophical and textual traditions. | Explicitly labels interpretive parallels `[HERMENEUTIC SYNTHESIS]` so they are never confused with physical proof. |
-| **4** | **Bio & Pharmacognosy** | Cross-references molecular/genetic mechanisms against PubMed literature and ethnobotanical records. | Separates peer-reviewed studies from traditional records; never diagnoses or prescribes dosages. |
-| **5** | **Contract & Regulatory Auditor** | Audits commercial agreements and Federal → State → Municipal compliance hierarchies. | Never fabricates statute numbers or case law; flags missing local codes for human legal review. |
-| **6** | **Design & Systems Architect** | Generates spatial, UI, acoustic, and structured worldbuilding specifications. | Enforces strict internal consistency across design constraints. |
-| **7** | **Economist & Strategist** | Models multi-party incentives, operational triage, and public/private capital stacks (EPA, State, TIF). | Quantifies operational friction ($\lambda$) and resource bottlenecks. |
-| **8** | **Technical Educator** | Turns complex math, engineering specs, or codebases into step-by-step operator guides. | Builds progressive mental models without oversimplifying technical accuracy. |
-| **9** | **Long-Form Monograph Engine** | Generates a 16-section book outline and drafts 1,500+ word chapters sequentially with a running Continuity Bible. | Tracks word/page count and exports directly to Markdown (`.md`). |
-
-**One-Click Multi-Agent Workflows (Available in Mode `0`):**
-* **CAD & Shop Audit:** `Systems Engineer (2) → Technical Educator (8)` (Audits tolerances, then writes the shop-floor operator guide).
-* **Brownfield Remediation Stack:** `Steward (0) → Forensics (1) → Regulatory Auditor (5) → Engineer (2) → Economist (7)` (End-to-end site history, environmental liability, plume physics, and TIF/EPA funding).
-* **Primary Source Forensics:** `Historical Forensics (1) → Comparative Analyst (3)`
+| **0** | **Steward (Router)** | Decomposes multi-domain problems and routes tasks across modes `1–9`. | Ranks priorities via `C = O · E · H · X`; prevents scope drift. |
+| **1** | **Historical Forensics** | Evaluates historical/archival claims against physical and material constraints (`Chronovisor`). | Material facts override later texts; missing records tagged `[MISSING WITNESS — UNDERDETERMINED]`. |
+| **2** | **Systems & CAD Engineer** | Audits mechanical tolerances (GD&T/BOM), physics coupling, and conservation balances. | Flags missing callouts; labels unbuilt designs `PROSPECTIVE // BENCH-PENDING`. |
+| **3** | **Comparative Analyst** | Maps structural parallels across philosophical and textual traditions. | Labels interpretive parallels `[HERMENEUTIC SYNTHESIS]`. |
+| **4** | **Bio & Pharmacognosy** | Cross-references molecular/genetic mechanisms against literature records. | Separates peer-reviewed studies from traditional records; never diagnoses or prescribes. |
+| **5** | **Contract & Regulatory Auditor** | Audits commercial agreements and Federal → State → Municipal compliance hierarchies. | Never fabricates statute numbers or case law; flags gaps for human legal review. |
+| **6** | **Design & Systems Architect** | Generates spatial, UI, acoustic, and structured system specifications. | Enforces strict internal consistency across design constraints. |
+| **7** | **Economist & Strategist** | Models multi-party incentives, game-theoretic payoffs, and capital stacks. | Quantifies operational friction (`λ`) and resource bottlenecks. |
+| **8** | **Technical Educator** | Turns complex math, engineering specs, or codebases into step-by-step operator guides. | Builds progressive mental models without sacrificing technical precision. |
+| **9** | **Long-Form Monograph Engine** | Generates a 16-section outline and drafts 1,500+ word chapters with a Continuity Bible. | Tracks word/page count and exports directly to Markdown (`.md`). |
 
 ---
 
-## Quickstart: Running Lumen
+## Quickstart: Browser & Offline Local Stack
 
-### Option A: Instant Browser Use (Zero Installation)
-1. Open **(https://thefourceprinciples.github.io/Lumen/)**.
-2. Click **API Key** in the top-right corner and enter a **Groq** (`gsk_...`) or **OpenRouter** (`sk-or-...`) key—or leave it blank to use the built-in keyless fallback engine.
-3. Click **Demo Ops Audit** to load a sample commercial vendor contract, then click **Run Jurisprudence Audit (3-Pass)** to see a live multi-stage risk audit and generate a 5-line **CAS Executive Field Card**.
+### Option A: Instant Browser Verification (Zero Installation)
+1. Open **https://github.io** (boots directly into `SPC Mode: ON`).
+2. Click **`Replay Sequence`** to run a deterministic 4-step `1.8%` sub-threshold mass leak sequence (`1.30% -> 2.60% -> 3.90% -> 5.20%`) and verify the resulting `OBS-CUSUM-DRIFT` flag and `Batch Digest` SHA-256 hash.
+3. Click **`Physical Audit`** to evaluate the 7-zone sensor manifest coverage (`28.57% dark` blind-spot check), or open **`Game Arena`** → **`Commit-Reveal Round`** to test salted SHA-256 move commitments and trust-weight slashing.
+4. Click **`API Key`** in the top-right corner to connect a **Groq** (`gsk_...`) or **OpenRouter** (`sk-or-...`) key—or leave blank for the built-in keyless fallback engine.
 
-### Option B: 100% Offline Local Stack (Ollama + SQLite)
-1. **Local LLM (Ollama):** Start Ollama with browser access enabled:
-   ```bash
-   OLLAMA_ORIGINS="https://github.io" ollama serve
-   ```
-   In Lumen, click **API Key** and enter `ollama:llama3.2` (or any local model).
-2. **Local SQLite Database (`hoshi-engine`):** In your `hoshi-engine` folder, run:
-   ```bash
-   HOSHI_WEB=1 python app_identity.py
-   ```
-   Lumen automatically syncs saved records, memory fragments, and SHA-256 seals to `http://127.0.0.1:5001`.
----
-
-## Strict Anti-Hallucination & Citation Integrity Rules
-
-Lumen enforces three non-negotiable data integrity locks across its research modes:
-
-1. **Zero Synthetic Text Invention:** Lumen will never invent, reconstruct, or paraphrase missing pages, lost records, or unattested quotes as factual prose. Any gap lacking a primary source must be logged verbatim as `[MISSING WITNESS — UNDERDETERMINED]`.
-2. **Zero Fabricated Citations:** Lumen is prohibited from generating `chapter:verse` numbers, folio coordinates, or statute citations unless those exact coordinates exist in your attached file or verified `docs/` canon. Unanchored references from model memory must be tagged `[PARALLEL: Work Title — Episode]`.
-3. **Automated Quarantine Gate:** Every attached file is hashed with `SHA-256` (`O = 1.00`). Any generated output whose unverified-claim score pushes `D(t) > 0.150` is automatically quarantined and blocked from database storage.
+### Option B: 100% Offline Local Stack (Ollama + Hoshi Hardware/SQLite)
+1. **Local LLM (Ollama):** Start Ollama with browser origins enabled, then enter `ollama:llama3.2` in Lumen's **API Key** modal:
+   `OLLAMA_ORIGINS="https://github.io,http://127.0.0.1:8000" ollama serve`
+2. **Local Hardware & SQLite Bridge (`hoshi-engine`):** Run your local backend on port `5001` so **`Physical Audit`** and **`Pulse HW`** pull live sensor/ADC telemetry automatically:
+   `HOSHI_WEB=1 python app_identity.py`
 
 ---
 
-## Repository Structure
+## Repository Structure & Automated Integrity CI
 
-```text
-Lumen/
-├── index.html          # Main 10-workstation UI, state monitor & interactive glyph forge
-├── app.js              # Scoring engine (C = O*E*H*X), 3-pass pipelines, SHA-256 & Hoshi API sync
-├── avatar3d.js         # Three.js WebGL status visualizer (10 mode rigs & 32-node state ring)
-├── porch.jpg           # Background image for Sandbox / Porch Mode
-├── docs/               # Verified reference documents, 32-state JSON schema & exported reports
-├── USER_GUIDE.md       # Detailed mathematical derivations, UI tour & Hoshi integration guide
-└── README.md           # Project overview, quickstart & data integrity specification
-```
+* `index.html` — 10-workstation HUD, SPC telemetry monitor, and 32-rune state inspector
+* `app.js` — Core coherence engine (`C = O*E*H*X`), 3-pass pipelines, Web Crypto SHA-256 & outbox sync
+* `lumen_addons.js` — `SPC Mode` toggle, CUSUM rolling drift detector, 7-zone coverage manifest & Provenance Hub
+* `lumen_audit_engine.js` — Content-addressed JSON audit payload sealer and differential attribution calculus
+* `game_arena.js` — Salted SHA-256 Commit-Reveal & asymmetric trust-weight slashing arena
+* `topos_guard.js` — Boundary invariant monitor, Skorokhod obstruction ledger & circuit-breaker gates
+* `avatar3d.js` — Three.js WebGL state visualizer
+* `scripts/gatekeep_audit.py` & `tests/test_gatekeep_audit.py` — Automated DNS split-horizon, round-trip payload SHA-256, and asymmetric API filtering diagnostics (attested via GitHub Actions Sigstore provenance)
+* `USER_GUIDE.md` — Detailed mathematical derivations, UI tour & Hoshi integration guide
 
 ## License & Copyright
+
 **Lumen** (`Lumen-Core` / `thefourceprinciples/Lumen`) is licensed under the **GNU Affero General Public License v3.0 (`AGPL-3.0`)**.  
 Copyright © 2025–2026 Gage Michael Fry (`The Fource Principles`). All rights reserved.
 
