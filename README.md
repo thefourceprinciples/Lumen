@@ -58,7 +58,7 @@ Lumen acts as the central routing console and SHA-256 provenance verifier across
 ## Quickstart: Browser & Offline Local Stack
 
 ### Option A: Instant Browser Verification (Zero Installation)
-1. Open **https://github.io** (boots directly into `SPC Mode: ON`).
+1. Open **https://thefourceprinciples.github.io/Lumen/** (boots directly into `SPC Mode: ON`).
 2. Click **`Replay Sequence`** to run a deterministic 4-step `1.8%` sub-threshold mass leak sequence (`1.30% -> 2.60% -> 3.90% -> 5.20%`) and verify the resulting `OBS-CUSUM-DRIFT` flag and `Batch Digest` SHA-256 hash.
 3. Click **`Physical Audit`** to evaluate the 7-zone sensor manifest coverage (`28.57% dark` blind-spot check), or open **`Game Arena`** → **`Commit-Reveal Round`** to test salted SHA-256 move commitments and trust-weight slashing.
 4. Click **`API Key`** in the top-right corner to connect a **Groq** (`gsk_...`) or **OpenRouter** (`sk-or-...`) key—or leave blank for the built-in keyless fallback engine.
