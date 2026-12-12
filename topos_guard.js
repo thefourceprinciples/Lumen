@@ -372,7 +372,7 @@
       // CUC v0.2 Interface Darkness (D_int), Virion Quarantine (I_V = 0), & OCP Sandbox
       this.interfaceWeights = { alpha: 0.45, beta: 0.35, gamma: 0.20 };
       this.interfaceThresholds = {
-        warn: 0.35,
+        warn: 0.25,
         apoptosis: 0.72,
         ocpReturnMax: 0.25,
         maxTokensPerWindow: 16000,
@@ -416,7 +416,7 @@
       }
       const invisibleChars = (text.match(/[\u200B-\u200D\uFEFF\u202A-\u202E]/g) || []).length;
       const smugglingScore = Math.min(0.5, invisibleChars * 0.05);
-      const patternScore = hits > 0 ? Math.min(1.0, 0.45 + (hits - 1) * 0.25) : 0.0;
+      const patternScore = hits > 0 ? Math.min(1.0, 0.65 + (hits - 1) * 0.25) : 0.0;
       return Math.min(1.0, patternScore + smugglingScore);
     }
 
