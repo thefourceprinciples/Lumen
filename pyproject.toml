@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lumen-guard"
+version = "0.1.0"
+description = "Deterministic Byzantine L1 consensus, Skorokhod context-clip accounting, and Pareto multi-objective routing for AI agents."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "AGPL-3.0-or-later" }
+authors = [
+    { name = "thefourceprinciples" }
+]
+keywords = ["ai-safety", "multi-agent", "guardrails", "pareto-routing", "byzantine-consensus"]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/thefourceprinciples/Lumen"
+LiveDemo = "https://thefourceprinciples.github.io/Lumen/"
+
+[tool.setuptools.packages.find]
+include = ["core*", "hardware*"]
