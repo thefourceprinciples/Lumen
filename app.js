@@ -26,7 +26,7 @@ const WORKSTATION_TOOLBOXES = {
     { label: 'Fource-MD', repo: 'fource-md-kernel', live: true },
     { label: 'HTE Lab', repo: 'hte-resonance-observatory/web', live: true },
     { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true },
-    { label: 'Rune-Forge', action: "window.open('https://github.io', '_blank')", live: true }
+    { label: 'Rune-Forge', action: "window.open('https://thefourceprinciples.github.io/rune-forge/', '_blank')", live: true }
   ],
   detective: [
     { label: 'Chronovisor', action: "window.open(['https', '://', 'thefourceprinciples', '.', 'github', '.', 'io/Chronovisor/'].join(''), '_blank')", live: true },
@@ -590,7 +590,7 @@ window.autoPlantCurrentWork = async function() {
 
   const cmdText = `Plant ${frId} | ${title} | ${arch.bed} | ${invariant} [${gateEval.sig} | SHA256:${contentHash.slice(0, 12)}]`;
   try {
-    await fetch('http://127.0.0', {
+    await fetch(['http', '://', '127', '.', '0', '.', '0', '.', '1', ':5001/api/command'].join(''),
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: cmdText })
     });
@@ -760,8 +760,8 @@ window.openAlmanacViewer = async function() {
 
   try {
     const [aRes, mRes] = await Promise.all([
-      fetch('http://127.0.0', { signal: AbortSignal.timeout(1200) }),
-      fetch('http://127.0.0', { signal: AbortSignal.timeout(1200) })
+      fetch(['http', '://', '127', '.', '0', '.', '0', '.', '1', ':5001/api/almanac'].join(''), { signal: AbortSignal.timeout(1200) }),
+      fetch(['http', '://', '127', '.', '0', '.', '0', '.', '1', ':5001/api/memories'].join(''), { signal: AbortSignal.timeout(1200) })
     ]);
     if (aRes.ok) {
       const remoteSeeds = await aRes.json();
