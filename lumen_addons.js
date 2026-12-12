@@ -882,17 +882,31 @@
     astroBtn.textContent = 'Oracle Astrolabe';
     astroBtn.onclick = () => window.open(ASTRO_URL, '_blank');
 
-    const physBtn = document.createElement('button');
+        const physBtn = document.createElement('button');
     physBtn.textContent = 'Physical Audit';
-    physBtn.title = 'Run Double-Entry Physical Conservation Audit (ΔE, ΔM, ΔQ)';
-    physBtn.onclick = () => window.verifyPhysicalConservation?.({
-      facilityId: 'FACILITY-ALPHA',
-      energyInKwh: 100, energyOutKwh: 98.5,
-      massInKg: 100, massOutKg: 72.0,
-      airflowInCfm: 1200, airflowOutCfm: 1192
-    });
+    physBtn.title = 'Pull live hardware telemetry (or run 1.8% sub-threshold CUSUM leak probe)';
+    physBtn.onclick = async () => {
+      let reading = { facilityId: 'FACILITY-ALPHA', energyInKwh: 100, energyOutKwh: 98.5, massInKg: 100, massOutKg: 98.2, airflowInCfm: 1200, airflowOutCfm: 1192 };
+      const hwUrl = ['http://127.0.0.1', ':5001/api/v1/hardware/telemetry'].join('');
+      try {
+        const res = await fetch(hwUrl, { signal: AbortSignal.timeout(600) });
+        if (res.ok) {
+          const hw = await res.json();
+          reading = { ...reading, ...hw, facilityId: hw.facilityId || 'HOSHI-HW-LIVE' };
+        }
+      } catch (_) {}
+      return window.verifyPhysicalConservation?.(reading);
+    };
 
-    strip.append(diagBtn, expBtn, impBtn, impInput, astroBtn, physBtn);
+    const resetCusumBtn = document.createElement('button');
+    resetCusumBtn.textContent = 'CUSUM Reset';
+    resetCusumBtn.title = 'Zero out cumulative CUSUM drift accumulators';
+    resetCusumBtn.onclick = () => {
+      window.replayConservationSequence?.([]);
+      window.appendChat?.('lumen', 'CUSUM accumulators reset to `0.00%` (`runs = 0`).', 'CUSUM // RESET');
+    };
+
+    strip.append(diagBtn, expBtn, impBtn, impInput, astroBtn, physBtn, resetCusumBtn);
 
         const spcBtn = document.createElement('button');
     spcBtn.id = 'btn-spc-mode';
@@ -994,15 +1008,28 @@
     const batchDigest = typeof computeSha256 === 'function' ? await computeSha256(JSON.stringify(trajectory)) : 'offline';
     return { facilityId, steps: trajectory.length, trajectory, batchSha256: batchDigest };
   };
-    window.computeCoverageTelemetry = function({ totalZones = 10, activeHsmZones = 7, blindSpotLabels = ['Wing-B Exhaust', 'Sub-Basement Sump', 'North Vent'] } = {}) {
-    const safeTotal = Math.max(1, Number(totalZones));
-    const covered = Math.max(0, Math.min(safeTotal, Number(activeHsmZones)));
-    const unobservedPct = Number((((safeTotal - covered) / safeTotal) * 100).toFixed(2));
+     const FACILITY_ZONE_MANIFEST = [
+    { zoneId: 'Z1-FERMENTER-BAY', required: true, hsmSigned: true, ageSec: 12 },
+    { zoneId: 'Z2-AUTOCLAVE-LINE', required: true, hsmSigned: true, ageSec: 18 },
+    { zoneId: 'Z3-HEPA-PLENUM', required: true, hsmSigned: true, ageSec: 9 },
+    { zoneId: 'Z4-POWER-SUBSTATION', required: true, hsmSigned: true, ageSec: 5 },
+    { zoneId: 'Z5-COLD-STORAGE', required: true, hsmSigned: true, ageSec: 22 },
+    { zoneId: 'Z6-EFFLUENT-SUMP', required: true, hsmSigned: false, ageSec: null },
+    { zoneId: 'Z7-NORTH-EXHAUST', required: true, hsmSigned: true, ageSec: 410 }
+  ];
+
+  window.computeCoverageTelemetry = function(manifest = FACILITY_ZONE_MANIFEST, maxStaleSec = 120) {
+    const reqZones = manifest.filter(z => z.required);
+    const active = reqZones.filter(z => z.hsmSigned && Number.isFinite(z.ageSec) && z.ageSec <= maxStaleSec);
+    const blindSpots = reqZones
+      .filter(z => !active.includes(z))
+      .map(z => `${z.zoneId} (${!z.hsmSigned ? 'NO_HSM' : `STALE_${z.ageSec}s`})`);
+    const unobservedPct = Number((((reqZones.length - active.length) / Math.max(1, reqZones.length)) * 100).toFixed(2));
     const closureBlocked = unobservedPct > 25;
     return {
-      totalZones: safeTotal, activeHsmZones: covered, unobservedPct,
-      blindSpots: [...blindSpotLabels], closureBlocked,
-      status: closureBlocked ? `INCOMPLETE (${unobservedPct}% dark — clean bill blocked)` : `SUFFICIENT (${unobservedPct}% dark)`
+      totalZones: reqZones.length, activeHsmZones: active.length, unobservedPct,
+      blindSpots, closureBlocked,
+      status: closureBlocked ? `INCOMPLETE (${unobservedPct}% dark: ${blindSpots.join(', ')})` : `SUFFICIENT (${unobservedPct}% dark)`
     };
   };
     const cusumState = { energy: 0, mass: 0, airflow: 0, runs: 0 };
