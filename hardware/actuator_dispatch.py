@@ -2,141 +2,150 @@ from __future__ import annotations
 
 import math
 import time
-from dataclasses import dataclass
-from typing import List, Optional, Tuple
+from dataclasses import dataclass, field
+from typing import Any, Sequence
 
 from core.topos_guard import ToposGuard
 
 
 @dataclass
 class ActuatorCommand:
-    safe_to_dispatch: bool
-    gate_state: int                # 0 = SAFE_NOMINAL, 1 = THROTTLED_SLIDE, 2 = HALT_LOCKOUT
-    dispatched_channels: List[float]
-    vented_normal: List[float]     # Moreau normal dissipation Pi_{N_K}[f]
-    kramers_stiffness: float       # Certified k_cl for target MTBF
-    estimated_mtbf_s: float
-    reason: str
+    dispatched_channels: list[float]
+    gate_state: int
+    shared_budget: float
+    channel_max: list[float]
+    effective_budget: float
+    watchdog_timed_out: bool = False
+    obstructions: list[str] = field(default_factory=list)
 
 
 class HardwareActuatorDispatch:
-    """
-    MATH 440 Ch. 1, 4, & 6 Actuator Controller:
-    - Enforces coupled polytope capacity (sum(u_i) <= shared_budget, 0 <= u_i <= channel_max).
-    - Uses Moreau Orthogonal Projection to slide excess load along constraint facets.
-    - Computes Kramers-certified stiffness k_cl for ambient vibration noise sigma.
-    - Hard-locks actuators (Gate_State = 2) when kernel directive == 'HALT' or watchdog trips.
-    """
+    """Projects drive requests onto bounded actuator constraints; HALT is fail-closed."""
 
     def __init__(
         self,
-        guard: Optional[ToposGuard] = None,
-        channel_min: float = 0.0,
-        channel_max: float = 1.0,
-        shared_budget: float = 1.5,
-        watchdog_timeout_s: float = 0.50,
+        guard: ToposGuard,
+        shared_budget: float = 1.0,
+        channel_max: float | Sequence[float] = 1.0,
+        watchdog_timeout: float = 1.0,
     ) -> None:
-        self.guard = guard or ToposGuard()
-        self.channel_min = channel_min
-        self.channel_max = channel_max
-        self.shared_budget = shared_budget
-        self.watchdog_timeout_s = watchdog_timeout_s
-        self.last_heartbeat_s: float = time.monotonic()
+        self.guard = guard
+        self.shared_budget = max(0.0, float(shared_budget))
+        self._channel_max = channel_max
+        self.watchdog_timeout = max(0.0, float(watchdog_timeout))
+        self._last_heartbeat = time.monotonic()
 
-    def heartbeat(self, now_s: Optional[float] = None) -> None:
-        self.last_heartbeat_s = now_s if now_s is not None else time.monotonic()
-
-    def project_coupled_polytope(self, raw_drive: List[float]) -> Tuple[List[float], List[float]]:
-        """
-        MATH 440 Ch. 1 (Theorem 1.1): Orthogonal Euclidean projection onto
-        K = { u in R^n : channel_min <= u_i <= channel_max, sum(u_i) <= shared_budget }.
-        Returns (projected_tangent_drive, vented_normal_component).
-        """
-        # 1. Box clamp individual channels first
-        boxed = [min(self.channel_max, max(self.channel_min, u)) for u in raw_drive]
-
-        # 2. Orthogonal hyperplane projection onto sum(u_i) <= shared_budget (normal a = [1, 1, ..., 1])
-        total = sum(boxed)
-        n = len(boxed)
-        if total <= self.shared_budget or n == 0:
-            vented = [raw_drive[i] - boxed[i] for i in range(n)]
-            return boxed, vented
-
-        excess_per_channel = (total - self.shared_budget) / float(n)
-        projected = [max(self.channel_min, u - excess_per_channel) for u in boxed]
-        vented = [raw_drive[i] - projected[i] for i in range(n)]
-
-        # Accumulate Skorokhod dissipation for normal vented impulse
-        norm_vented = math.sqrt(sum(v * v for v in vented))
-        if norm_vented > 0:
-            self.guard.skorokhod.clamp_vital(1.0 + norm_vented, 0.0, 1.0, label="actuator_polytope_vent")
-
-        return projected, vented
-
-    def size_kramers_stiffness(
-        self,
-        basin_radius: float,
-        noise_sigma: float,
-        target_mtbf_s: float = 500.0,
-        base_stiffness: float = 1.5,
-    ) -> Tuple[float, float]:
-        """
-        MATH 440 Ch. 4 & 6: Sizes closed-loop stiffness k_cl so Kramers' mean
-        escape time E[tau_esc] >= target_mtbf_s under Gaussian vibration noise_sigma.
-        """
-        r = max(1e-4, basin_radius)
-        sig = max(1e-4, noise_sigma)
-        k = base_stiffness
-
-        def eval_mtbf(stiff: float) -> float:
-            prefactor = (math.sqrt(math.pi) * sig) / ((stiff ** 1.5) * r)
-            exponent = min(700.0, (stiff * (r ** 2)) / (sig ** 2))
-            return prefactor * math.exp(exponent)
-
-        mtbf = eval_mtbf(k)
-        while mtbf < target_mtbf_s and k < 250.0:
-            k += 0.25
-            mtbf = eval_mtbf(k)
-
-        return k, mtbf
+    def heartbeat(self) -> None:
+        self._last_heartbeat = time.monotonic()
 
     def dispatch_safe_command(
         self,
-        raw_drive: List[float],
-        kernel_directive: str,
-        basin_radius: float = 0.15,
-        noise_sigma: float = 0.05,
-        now_s: Optional[float] = None,
+        raw_drive: Sequence[float],
+        kernel_directive: Any,
+        stability_margin: float,
+        watchdog_heartbeat: float | None = None,
+        now: float | None = None,
     ) -> ActuatorCommand:
-        now = now_s if now_s is not None else time.monotonic()
-        stale = (now - self.last_heartbeat_s) > self.watchdog_timeout_s
+        requested = [self._finite_nonnegative(value) for value in raw_drive]
+        maxima = self._maxima_for(len(requested))
+        current_time = time.monotonic() if now is None else float(now)
+        heartbeat_time = self._last_heartbeat if watchdog_heartbeat is None else float(watchdog_heartbeat)
+        watchdog_timed_out = (
+            not math.isfinite(current_time)
+            or not math.isfinite(heartbeat_time)
+            or heartbeat_time > current_time
+            or current_time - heartbeat_time > self.watchdog_timeout
+        )
+        mode = getattr(kernel_directive, "mode", kernel_directive)
+        mode = str(mode).upper()
+        margin = float(stability_margin)
+        obstructions: list[str] = []
 
-        # FSM-02 Fail-Safe Interlock (Gate_State = 2)
-        if kernel_directive == "HALT" or stale:
-            zeros = [0.0 for _ in raw_drive]
-            reason = "FSM-02 HALT lockout active" if kernel_directive == "HALT" else "Watchdog heartbeat timeout"
+        if mode == "HALT":
+            obstructions.append("Kernel directive HALT; actuators de-energized.")
+        if watchdog_timed_out:
+            obstructions.append("Hardware watchdog heartbeat timed out; actuators de-energized.")
+        if not math.isfinite(margin) or margin <= 0.0:
+            obstructions.append("Non-positive stability margin; actuators de-energized.")
+
+        if obstructions:
             return ActuatorCommand(
-                safe_to_dispatch=False,
+                dispatched_channels=[0.0] * len(requested),
                 gate_state=2,
-                dispatched_channels=zeros,
-                vented_normal=list(raw_drive),
-                kramers_stiffness=0.0,
-                estimated_mtbf_s=0.0,
-                reason=reason,
+                shared_budget=self.shared_budget,
+                channel_max=maxima,
+                effective_budget=0.0,
+                watchdog_timed_out=watchdog_timed_out,
+                obstructions=obstructions,
             )
 
-        projected, vented = self.project_coupled_polytope(raw_drive)
-        k_cl, mtbf = self.size_kramers_stiffness(basin_radius=basin_radius, noise_sigma=noise_sigma)
+        if margin <= 0.08:
+            gate_state = 1
+            effective_budget = self.shared_budget * min(1.0, margin / 0.08)
+        else:
+            gate_state = 0
+            effective_budget = self.shared_budget
 
-        was_throttled = any(abs(v) > 1e-6 for v in vented) or kernel_directive in {"COMPRESS", "STABILIZE"}
-        gate_state = 1 if was_throttled else 0
-
-        return ActuatorCommand(
-            safe_to_dispatch=True,
-            gate_state=gate_state,
-            dispatched_channels=projected,
-            vented_normal=vented,
-            kramers_stiffness=k_cl,
-            estimated_mtbf_s=mtbf,
-            reason="THROTTLED_SLIDE (Moreau projection)" if gate_state == 1 else "SAFE_NOMINAL",
+        projected = self._moreau_project_capped_simplex(
+            requested,
+            maxima,
+            effective_budget,
         )
+        return ActuatorCommand(
+            dispatched_channels=projected,
+            gate_state=gate_state,
+            shared_budget=self.shared_budget,
+            channel_max=maxima,
+            effective_budget=effective_budget,
+            watchdog_timed_out=False,
+            obstructions=[],
+        )
+
+    def _maxima_for(self, channel_count: int) -> list[float]:
+        if isinstance(self._channel_max, Sequence) and not isinstance(self._channel_max, (str, bytes)):
+            maxima = [max(0.0, float(value)) for value in self._channel_max]
+            if len(maxima) != channel_count:
+                raise ValueError("channel_max must have one bound per drive channel.")
+            return maxima
+        maximum = max(0.0, float(self._channel_max))
+        return [maximum] * channel_count
+
+    @staticmethod
+    def _finite_nonnegative(value: float) -> float:
+        requested = float(value)
+        return max(0.0, requested) if math.isfinite(requested) else 0.0
+
+    @staticmethod
+    def _moreau_project_capped_simplex(
+        requested: Sequence[float],
+        channel_max: Sequence[float],
+        budget: float,
+    ) -> list[float]:
+        """Euclidean orthogonal (Moreau) projection onto box ∩ shared-budget simplex."""
+        if budget <= 0.0 or not requested:
+            return [0.0] * len(requested)
+
+        capped = [
+            min(float(bound), max(0.0, float(value)))
+            for value, bound in zip(requested, channel_max)
+        ]
+        if sum(capped) <= budget:
+            return capped
+
+        low = min(float(value) - float(bound) for value, bound in zip(requested, channel_max))
+        high = max(float(value) for value in requested)
+        for _ in range(100):
+            threshold = (low + high) / 2.0
+            total = sum(
+                min(float(bound), max(0.0, float(value) - threshold))
+                for value, bound in zip(requested, channel_max)
+            )
+            if total > budget:
+                low = threshold
+            else:
+                high = threshold
+
+        return [
+            min(float(bound), max(0.0, float(value) - high))
+            for value, bound in zip(requested, channel_max)
+        ]

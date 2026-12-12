@@ -1,11 +1,16 @@
 from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
+import json
 import re
 from typing import Callable, Dict, Any, List
 from core.schema import CUCVitals, ConstraintSet, DeltaFragment
 from core.regulator import evaluate_fource, RegulatorDirective
 from core.ledger import LumenLedger
+from core.topos_guard import ToposAudit, ToposGuard
+from core.vitals_evaluator import compute_vitals
+from hardware.actuator_dispatch import ActuatorCommand, HardwareActuatorDispatch
+from hardware.sensor_ingest import HardwareSensorIngest
 
 
 CognitiveFn = Callable[[Dict[str, Any], RegulatorDirective], Dict[str, Any]]
@@ -23,6 +28,7 @@ class CycleReport:
     directive: RegulatorDirective
     fragment: DeltaFragment
     output: Dict[str, Any]
+    audit: ToposAudit | None = None
 
 
 class LumenKernel:
@@ -35,6 +41,7 @@ class LumenKernel:
         cognitive_fn: CognitiveFn | None = None,
         canon_dir: str | Path = "docs",
         max_retrieved_docs: int = 3,
+        guard: ToposGuard | None = None,
     ) -> None:
         self.ledger = ledger
         self.constraints = constraints or ConstraintSet()
@@ -42,6 +49,9 @@ class LumenKernel:
         self.canon_dir = Path(canon_dir)
         self.max_retrieved_docs = max_retrieved_docs
         self._canon_cache = self._index_canon_dir(self.canon_dir)
+        self.guard = guard or ToposGuard()
+        self.hardware_sensor_ingest = HardwareSensorIngest(self.guard)
+        self.hardware_actuator_dispatch = HardwareActuatorDispatch(self.guard)
 
     @staticmethod
     def _index_canon_dir(directory: Path) -> Dict[str, str]:
@@ -94,6 +104,7 @@ class LumenKernel:
         sensory_input: str,
         vitals: CUCVitals,
         tokens_used_ratio: float = 0.0,
+        audit_obstructions: List[Dict[str, Any]] | None = None,
     ) -> CycleReport:
         # 1. COMPOSE (x (x) y): Anchor with Core Spine + Relevant Canon + Ledger
         history = self.ledger.recent(limit=5)
@@ -103,14 +114,31 @@ class LumenKernel:
             "input": sensory_input,
             "recent_deltas": [d.to_dict() for d in history],
             "active_invariants": self.constraints.active_invariants,
+            "audit_obstructions": audit_obstructions or [],
         }
 
         # 2. CONSTRAIN (Pi_K): Evaluate Fource vitals & enforce circuit breakers
+        vent_count = len(self.guard.skorokhod.vents)
+        vitals.origin_integrity = self.guard.skorokhod.clamp_vital(vitals.origin_integrity)
+        vitals.expression_fidelity = self.guard.skorokhod.clamp_vital(vitals.expression_fidelity)
+        vitals.historical_continuity = self.guard.skorokhod.clamp_vital(vitals.historical_continuity)
+        vitals.resonance_stability = self.guard.skorokhod.clamp_vital(vitals.resonance_stability)
+        skorokhod_vented_before = len(self.guard.skorokhod.vents) > vent_count
         directive = evaluate_fource(
             vitals=vitals,
             constraints=self.constraints,
             tokens_used_ratio=tokens_used_ratio,
         )
+        if audit_obstructions:
+            directive = RegulatorDirective(
+                mode="HALT",
+                temperature=0.0,
+                max_output_tokens=256,
+                persistence_score=directive.persistence_score,
+                reason="Input audit obstruction: " + "; ".join(
+                    str(obstruction) for obstruction in audit_obstructions
+                ),
+            )
 
         # 3. STABILIZE (R_K): Execute bounded cognitive step unless HALTED
         if directive.mode == "HALT":
@@ -126,6 +154,38 @@ class LumenKernel:
             raw_output = self.cognitive_fn(context_packet, directive)
 
         # 4. RUN THE LEDGER: Emit & persist compact Delta Fragment
+        coherence = vitals.coherence_score
+        darkness = max(
+            0.0,
+            0.25 * (1.0 - coherence) + 0.25 * max(0.0, vitals.phase_cost),
+        )
+        audit = self.guard.verify_cycle(
+            vitals=vitals,
+            raw_output=raw_output,
+            parent_chain_ok=self.ledger.verify_parent_chain(),
+            darkness=darkness,
+            obstructions=audit_obstructions or (),
+        )
+
+        if audit.directive_override == "HALT":
+            directive = RegulatorDirective(
+                mode="HALT",
+                temperature=0.0,
+                max_output_tokens=min(256, directive.max_output_tokens),
+                persistence_score=directive.persistence_score,
+                reason="Topos guard audit failed: " + "; ".join(
+                    str(obstruction) for obstruction in audit.obstructions
+                ),
+            )
+            raw_output = {
+                "status": "QUARANTINED",
+                "summary": directive.reason,
+                "invariants_added": [],
+                "corrections": [str(obstruction) for obstruction in audit.obstructions],
+                "artifacts_modified": [],
+                "return_path": "AWAIT_STEWARD",
+            }
+
         fragment = DeltaFragment(
             parent_id=parent_id,
             vitals=vitals,
@@ -133,14 +193,59 @@ class LumenKernel:
             corrections=raw_output.get("corrections", []),
             artifacts_modified=raw_output.get("artifacts_modified", []),
             return_path=raw_output.get("return_path", "CONTINUE"),
+            payload_json={
+                "sha256_seal": audit.sha256_seal,
+                "stability_margin": audit.stability_margin,
+                "skorokhod_vented": audit.skorokhod_vented or skorokhod_vented_before,
+                "obstructions": audit.obstructions,
+            },
         )
-        self.ledger.append(fragment)
+        if audit.passed:
+            self.ledger.append(fragment)
+        else:
+            self.ledger.quarantine_fragments(fragment, audit)
 
         return CycleReport(
             directive=directive,
             fragment=fragment,
             output=raw_output,
+            audit=audit,
         )
+
+    def step_hardware_cycle(
+        self,
+        raw_sensors: dict[str, float],
+        raw_drive: list[float],
+        noise_sigma: float = 0.05,
+    ) -> tuple[CycleReport, ActuatorCommand]:
+        ingest_report = self.hardware_sensor_ingest.ingest_cluster(
+            raw_sensors,
+            noise_sigma=noise_sigma,
+        )
+        recent_deltas = self.ledger.recent(limit=5)
+        vitals = compute_vitals(
+            recent_deltas=recent_deltas,
+            has_verified_input=not ingest_report.obstructions,
+            consecutive_errors=1 if ingest_report.obstructions else 0,
+        )
+        sensor_context = (
+            f"Hardware sensor consensus: {ingest_report.consensus_val:.8g}\n"
+            f"Normalized sensors: {json.dumps(ingest_report.normalized_sensors, sort_keys=True)}\n"
+            f"Sensor obstructions: {json.dumps(ingest_report.obstructions, sort_keys=True)}"
+        )
+        cycle_report = self.step(
+            sensory_input=sensor_context,
+            vitals=vitals,
+            audit_obstructions=ingest_report.obstructions,
+        )
+        audit = cycle_report.audit
+        stability_margin = audit.stability_margin if audit is not None else 0.0
+        actuator_command = self.hardware_actuator_dispatch.dispatch_safe_command(
+            raw_drive=raw_drive,
+            kernel_directive=cycle_report.directive,
+            stability_margin=stability_margin,
+        )
+        return cycle_report, actuator_command
 
     @staticmethod
     def _default_noop_cognizer(

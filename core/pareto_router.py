@@ -1,160 +1,166 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Mapping, Sequence
 
-@dataclass(frozen=True)
-class RouteCandidate:
-    """
-    A multi-hop or direct provider route in the Pareto Antichain Semiring P_Pareto(R^3).
-    Cost vector = (effective_energy, latency_ms, risk_variance).
-    """
-    route_id: str
-    hops: Tuple[str, ...]
-    energy: float
-    latency_ms: float
-    variance: float
-
-    def dominates(self, other: "RouteCandidate") -> bool:
-        """Componentwise Pareto dominance u <= v with at least one strict inequality."""
-        le_all = (
-            self.energy <= other.energy
-            and self.latency_ms <= other.latency_ms
-            and self.variance <= other.variance
-        )
-        lt_any = (
-            self.energy < other.energy
-            or self.latency_ms < other.latency_ms
-            or self.variance < other.variance
-        )
-        return le_all and lt_any
-
-@dataclass
-class ProviderLink:
-    src: str
-    dst: str
-    provider_name: str
-    base_coherence: float = 0.85   # c_ij in (0, 1] -> E_0 = -ln(c_ij)
-    latency_ms: float = 450.0
-    variance: float = 0.05
-    utilization: float = 0.0       # rho_e in [0, 1)
-    congestion_eta: float = 0.40   # MATH 440 Ch. 5 barrier sensitivity
-    risk_theta: float = 1.0        # Entropic risk aversion parameter
-
-    def effective_energy(self) -> float:
-        """
-        MATH 440 Ch. 5 (Definitions 5.3 & 5.4):
-        E_tilde = -ln(c_ij) - eta * ln(1 - rho_e) + (theta / 2) * v_e
-        """
-        c = min(1.0, max(1e-6, self.base_coherence))
-        rho = min(0.99, max(0.0, self.utilization))
-        base_e = -math.log(c)
-        congestion_penalty = -self.congestion_eta * math.log(1.0 - rho)
-        risk_penalty = 0.5 * self.risk_theta * max(0.0, self.variance)
-        return base_e + congestion_penalty + risk_penalty
 
 class ParetoKleeneRouter:
-    """
-    MATH 540 Ch. 4: Lawvere Enriched Multi-Objective Pareto Kleene Star Router.
-    Computes exact non-dominated provider chains A*_Pareto across (Energy, Latency, Risk).
-    """
+    """Selects provider routes by latency, coherence, and congestion risk."""
 
-    def __init__(self, links: Optional[Sequence[ProviderLink]] = None) -> None:
-        self.links: List[ProviderLink] = list(links) if links else []
-
-    def upsert_link(self, link: ProviderLink) -> None:
-        self.links = [l for l in self.links if not (l.src == link.src and l.dst == link.dst and l.provider_name == link.provider_name)]
-        self.links.append(link)
-
-    def update_telemetry(self, provider_name: str, latency_ms: float, success: bool, utilization: Optional[float] = None) -> None:
-        """Online Bayesian/EWMA update of link coherence, latency, and variance after each call."""
-        updated: List[ProviderLink] = []
-        for l in self.links:
-            if l.provider_name != provider_name:
-                updated.append(l)
-                continue
-            obs_c = 0.98 if success else 0.15
-            new_c = 0.8 * l.base_coherence + 0.2 * obs_c
-            new_lat = 0.75 * l.latency_ms + 0.25 * max(1.0, latency_ms)
-            lat_err = abs(latency_ms - l.latency_ms) / max(100.0, l.latency_ms)
-            new_var = 0.8 * l.variance + 0.2 * (lat_err if success else 0.50)
-            new_rho = l.utilization if utilization is None else min(0.99, max(0.0, utilization))
-            updated.append(ProviderLink(
-                src=l.src,
-                dst=l.dst,
-                provider_name=l.provider_name,
-                base_coherence=new_c,
-                latency_ms=new_lat,
-                variance=new_var,
-                utilization=new_rho,
-                congestion_eta=l.congestion_eta,
-                risk_theta=l.risk_theta,
-            ))
-        self.links = updated
+    def __init__(self, routes: Sequence[Mapping[str, Any]]) -> None:
+        self.routes: dict[str, dict[str, Any]] = {}
+        for route in routes:
+            record = dict(route)
+            name = str(record.get("name", "")).strip()
+            if not name:
+                raise ValueError("Every route requires a non-empty name.")
+            if name in self.routes:
+                raise ValueError(f"Duplicate route name: {name}")
+            record.update(
+                base_coherence=self._bounded(record.get("base_coherence", 0.8), 0.0, 1.0),
+                latency_ms=self._nonnegative(record.get("latency_ms", 1000.0)),
+                congestion_weight=self._nonnegative(record.get("congestion_weight", 1.0)),
+                utilization=self._bounded(record.get("utilization", 0.0), 0.0, 1.0),
+                variance=self._nonnegative(record.get("variance", 0.0)),
+                success_rate=self._bounded(record.get("success_rate", 1.0), 0.0, 1.0),
+            )
+            record["hops"] = record.get("hops", [name])
+            self.routes[name] = record
 
     @staticmethod
-    def pareto_prune(candidates: Sequence[RouteCandidate]) -> List[RouteCandidate]:
-        """Tropical addition S_1 (+) S_2 = Min_<= (S_1 U S_2)."""
-        non_dominated: List[RouteCandidate] = []
-        for cand in candidates:
-            if any(other.dominates(cand) for other in candidates if other is not cand):
-                continue
-            # Deduplicate identical hop sequences
-            if not any(existing.hops == cand.hops and abs(existing.energy - cand.energy) < 1e-6 for existing in non_dominated):
-                non_dominated.append(cand)
-        return sorted(non_dominated, key=lambda r: (r.energy, r.latency_ms))
+    def _nonnegative(value: Any) -> float:
+        numeric = float(value)
+        if not math.isfinite(numeric):
+            raise ValueError("Route metrics must be finite.")
+        return max(0.0, numeric)
 
-    def compute_pareto_frontier(self, source: str = "kernel", target: str = "cognizer", max_hops: int = 3) -> List[RouteCandidate]:
-        """
-        Runs Kleene Star closure A* = I (+) A (+) A^2 (+) ... over the Pareto Antichain Semiring.
-        """
-        # Frontier per node: node -> List[RouteCandidate]
-        frontiers: Dict[str, List[RouteCandidate]] = {
-            source: [RouteCandidate(route_id="identity", hops=(), energy=0.0, latency_ms=0.0, variance=0.0)]
+    @classmethod
+    def _bounded(cls, value: Any, minimum: float, maximum: float) -> float:
+        return min(maximum, max(minimum, cls._nonnegative(value)))
+
+    def effective_energy(self, route: Mapping[str, Any] | str) -> dict[str, float]:
+        """Return enriched latency, coherence, and risk costs for a route."""
+        record = self.routes[route] if isinstance(route, str) else dict(route)
+        hops = record.get("hops") or [record.get("name", "")]
+        hop_records = [
+            self.routes[hop] if isinstance(hop, str) else dict(hop)
+            for hop in hops
+        ]
+        latency = 0.0
+        coherence = 1.0
+        risk = 0.0
+        for hop in hop_records:
+            base_latency = self._nonnegative(hop.get("latency_ms", 0.0))
+            weight = self._nonnegative(hop.get("congestion_weight", 1.0))
+            utilization = self._bounded(hop.get("utilization", 0.0), 0.0, 1.0)
+            variance = self._nonnegative(hop.get("variance", 0.0))
+            success_rate = self._bounded(hop.get("success_rate", 1.0), 0.0, 1.0)
+            congestion = utilization * weight
+            latency += base_latency * (1.0 + congestion) + math.sqrt(variance)
+            hop_risk = min(1.0, congestion + min(1.0, variance / max(base_latency**2, 1.0)) + (1.0 - success_rate))
+            risk = min(1.0, risk + hop_risk)
+            coherence *= self._bounded(hop.get("base_coherence", 0.8), 0.0, 1.0) * success_rate * (1.0 - 0.5 * hop_risk)
+        return {
+            "latency_ms": latency,
+            "coherence": coherence,
+            "risk": risk,
         }
 
-        for _ in range(max_hops):
-            changed = False
-            next_frontiers: Dict[str, List[RouteCandidate]] = {k: list(v) for k, v in frontiers.items()}
+    def pareto_prune(
+        self,
+        routes: Sequence[Mapping[str, Any] | str] | None = None,
+        *,
+        max_latency_ms: float | None = None,
+    ) -> list[dict[str, Any]]:
+        """Keep feasible routes not dominated in latency, coherence, and risk."""
+        candidates = [
+            self.routes[item] if isinstance(item, str) else dict(item)
+            for item in (routes if routes is not None else list(self.routes))
+        ]
+        if max_latency_ms is not None:
+            deadline = self._nonnegative(max_latency_ms)
+            candidates = [
+                route for route in candidates
+                if self.effective_energy(route)["latency_ms"] <= deadline
+            ]
 
-            for u, u_routes in frontiers.items():
-                outgoing = [l for l in self.links if l.src == u]
-                for link in outgoing:
-                    e_cost = link.effective_energy()
-                    for r in u_routes:
-                        if link.provider_name in r.hops:
-                            continue  # Prevent cycles
-                        extended = RouteCandidate(
-                            route_id="->".join((*r.hops, link.provider_name)),
-                            hops=(*r.hops, link.provider_name),
-                            energy=r.energy + e_cost,
-                            latency_ms=r.latency_ms + link.latency_ms,
-                            variance=r.variance + link.variance,
-                        )
-                        combined = next_frontiers.get(link.dst, []) + [extended]
-                        pruned = self.pareto_prune(combined)
-                        if len(pruned) != len(next_frontiers.get(link.dst, [])) or any(
-                            a.route_id != b.route_id for a, b in zip(pruned, next_frontiers.get(link.dst, []))
-                        ):
-                            next_frontiers[link.dst] = pruned
-                            changed = True
+        def dominates(left: Mapping[str, Any], right: Mapping[str, Any]) -> bool:
+            a = self.effective_energy(left)
+            b = self.effective_energy(right)
+            no_worse = (
+                a["latency_ms"] <= b["latency_ms"]
+                and a["coherence"] >= b["coherence"]
+                and a["risk"] <= b["risk"]
+            )
+            strictly_better = (
+                a["latency_ms"] < b["latency_ms"]
+                or a["coherence"] > b["coherence"]
+                or a["risk"] < b["risk"]
+            )
+            return no_worse and strictly_better
 
-            frontiers = next_frontiers
-            if not changed:
-                break
-
-        return [r for r in frontiers.get(target, []) if len(r.hops) > 0]
+        return [
+            candidate for candidate in candidates
+            if not any(
+                other is not candidate and dominates(other, candidate)
+                for other in candidates
+            )
+        ]
 
     def select_optimal_chain(
         self,
-        source: str = "kernel",
-        target: str = "cognizer",
-        max_latency_ms: float = 5000.0,
-    ) -> List[RouteCandidate]:
-        """
-        Filters the Pareto frontier by latency deadline and returns ordered fallback chain.
-        """
-        frontier = self.compute_pareto_frontier(source=source, target=target)
-        feasible = [r for r in frontier if r.latency_ms <= max_latency_ms]
-        return feasible if feasible else frontier
+        max_latency_ms: float | None = None,
+        candidates: Sequence[str] | None = None,
+    ) -> list[str]:
+        """Return Pareto-feasible route names, ordered by effective energy."""
+        requested = list(candidates) if candidates is not None else list(self.routes)
+        unknown = [name for name in requested if name not in self.routes]
+        if unknown:
+            raise ValueError(f"Unknown routes: {', '.join(unknown)}")
+        deadline = None if max_latency_ms is None else self._nonnegative(max_latency_ms)
+        feasible = [
+            self.routes[name] for name in requested
+            if deadline is None
+            or self.effective_energy(name)["latency_ms"] <= deadline
+        ]
+        frontier_names = {
+            str(route["name"])
+            for route in self.pareto_prune(feasible)
+        }
+        feasible.sort(
+            key=lambda route: (
+                0 if str(route["name"]) in frontier_names else 1,
+                self.effective_energy(route)["risk"],
+                self.effective_energy(route)["latency_ms"],
+                -self.effective_energy(route)["coherence"],
+                str(route["name"]),
+            )
+        )
+        return [str(route["name"]) for route in feasible]
+
+    def update_telemetry(
+        self,
+        model_name: str,
+        elapsed_ms: float,
+        success: bool,
+        *,
+        utilization: float | None = None,
+    ) -> None:
+        """Update latency EWMA, variance, success reliability, and link load."""
+        if model_name not in self.routes:
+            return
+        route = self.routes[model_name]
+        elapsed = self._nonnegative(elapsed_ms)
+        previous = float(route["latency_ms"])
+        delta = elapsed - previous
+        route["latency_ms"] = 0.7 * previous + 0.3 * elapsed
+        route["variance"] = 0.7 * float(route["variance"]) + 0.3 * delta**2
+        route["success_rate"] = (
+            0.8 * float(route["success_rate"]) + 0.2 * (1.0 if success else 0.0)
+        )
+        if utilization is not None:
+            route["utilization"] = self._bounded(utilization, 0.0, 1.0)
+        elif not success:
+            route["utilization"] = min(1.0, float(route["utilization"]) + 0.15)
+        else:
+            route["utilization"] = max(0.0, float(route["utilization"]) - 0.05)

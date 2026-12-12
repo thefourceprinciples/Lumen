@@ -10,6 +10,8 @@
 
 **Lumen** is a zero-dependency, browser-based **AI verification workstation and local knowledge manager**. Instead of trusting a language model's raw text output, Lumen wraps local and cloud LLMs (Ollama, Groq, OpenRouter) inside a deterministic rule engine that **scores source grounding, blocks unverified claims from saving to your database, hashes every ingested document with SHA-256, and structures complex research into multi-stage audits**.
 
+**Formal runtime mathematics:** [Fource-A Coherence Mathematics: MATH 240-540](docs/FOURCE_MATH_SPEC.md)
+
 ---
 
 ## Why Use Lumen Instead of a Standard Chatbot?

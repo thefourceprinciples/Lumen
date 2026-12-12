@@ -3,18 +3,430 @@
   const GH_ROOT = window.location.origin;
   const HOSHI_CLOUD_URL = `${GH_ROOT}/hoshi-engine/hoshi/index.html`;
   const ASTRO_URL = `${GH_ROOT}/oracle-astrolabe/`;
+  const HARDWARE_API = String(window.LUMEN_HARDWARE_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
+  const arena = window.LumenGameArena;
+
+  function refreshGameArenaUI() {
+    if (!arena) return;
+    const standingsBody = document.getElementById('arena-standings-body');
+    const roundLog = document.getElementById('arena-round-log');
+    if (standingsBody) {
+      standingsBody.replaceChildren();
+      for (const player of arena.getStandings()) {
+        const row = document.createElement('tr');
+        const values = [
+          player.name,
+          player.kind,
+          Number(player.move).toFixed(2),
+          String(player.rounds),
+          Number(player.points).toFixed(3)
+        ];
+        for (const value of values) {
+          const cell = document.createElement('td');
+          cell.textContent = value;
+          row.appendChild(cell);
+        }
+        standingsBody.appendChild(row);
+      }
+    }
+    if (roundLog) {
+      const context = arena.getStrategistContext();
+      const recentRounds = arena.log.slice(-12).map(record =>
+        `Round ${record.round}: L1 consensus=${record.consensusL1.toFixed(3)}, μ_K=${record.stabilityMargin?.toFixed(3) ?? '--'}, budget used=${record.sharedBudgetUsed.toFixed(3)}, remaining=${record.sharedBudgetRemaining.toFixed(3)}`
+      );
+      const header = `Round ${context.round} | L1 consensus ${context.l1Consensus.value?.toFixed(3) ?? '--'} | μ_K ${context.stabilityMargin?.toFixed(3) ?? '--'} | Shared budget ${context.sharedPolytopeBudget.remaining.toFixed(3)} / ${context.sharedPolytopeBudget.total.toFixed(3)}\nActive: ${context.activeFourceAPlayers.join(', ')}\nSevered: ${context.severedLegacyArchetypes.join(', ')}`;
+      roundLog.textContent = [header, ...recentRounds].join('\n');
+      roundLog.scrollTop = roundLog.scrollHeight;
+    }
+  }
+  window.refreshGameArenaUI = refreshGameArenaUI;
+  window.openGameArenaModal = function() {
+    refreshGameArenaUI();
+    const modal = document.getElementById('topos-arena-modal');
+    if (modal && !modal.open) modal.showModal();
+  };
+
+  document.getElementById('btn-open-arena-modal')?.addEventListener('click', window.openGameArenaModal);
+  document.getElementById('btn-close-arena-modal')?.addEventListener('click', () => {
+    document.getElementById('topos-arena-modal')?.close();
+  });
+  document.getElementById('topos-arena-modal')?.addEventListener('click', event => {
+    if (event.target === event.currentTarget) event.currentTarget.close();
+  });
+  const humanMoveSlider = document.getElementById('arena-human-move');
+  const humanMoveOutput = document.getElementById('arena-human-move-value');
+  humanMoveSlider?.addEventListener('input', () => {
+    if (humanMoveOutput) humanMoveOutput.value = Number(humanMoveSlider.value).toFixed(2);
+  });
+  document.getElementById('btn-arena-play')?.addEventListener('click', () => {
+    arena?.playRound(Number(humanMoveSlider?.value ?? 0.65));
+    refreshGameArenaUI();
+  });
+  document.getElementById('btn-arena-simulate')?.addEventListener('click', () => {
+    arena?.simulateRounds(10, Number(humanMoveSlider?.value ?? 0.65));
+    refreshGameArenaUI();
+  });
+  document.getElementById('btn-arena-reset')?.addEventListener('click', () => {
+    arena?.reset();
+    if (humanMoveSlider) humanMoveSlider.value = '0.65';
+    if (humanMoveOutput) humanMoveOutput.value = '0.65';
+    refreshGameArenaUI();
+  });
+  document.getElementById('btn-arena-ask-strategist')?.addEventListener('click', () => {
+    if (!arena) return;
+    window.LUMEN_STATE.persona = 'strategist';
+    window.setPersona?.('strategist');
+    const prompt = document.getElementById('prompt-input');
+    if (prompt && !prompt.value.trim()) {
+      prompt.value = 'Analyze the current Fource-A Game Arena standings, live L1 payoffs, stability margin, shared polytope budget, and severed legacy archetypes. Recommend a non-extractive strategy.';
+    }
+    document.getElementById('topos-arena-modal')?.close();
+    window.runArchetypePipeline?.();
+  });
+  refreshGameArenaUI();
+
+  function updateHardwareTelemetry(status) {
+    const gateBadge = document.getElementById('badge-gate-state');
+    const mtbfBadge = document.getElementById('badge-kramers-mtbf');
+    if (gateBadge) {
+      const state = Number(status.gate_state);
+      const label = String(status.gate_label || 'UNKNOWN');
+      gateBadge.textContent = `Gate: ${Number.isFinite(state) ? state : '--'} ${label}`;
+      gateBadge.classList.remove('gate-nominal', 'gate-throttled', 'gate-halt');
+      gateBadge.classList.add(
+        state === 2 ? 'gate-halt' : state === 1 ? 'gate-throttled' : 'gate-nominal'
+      );
+      gateBadge.title = `${status.directive || 'UNKNOWN'}: ${status.reason || 'No reason reported.'}`;
+    }
+    if (mtbfBadge) {
+      const mtbf = status.estimated_mtbf_s;
+      const kramersK = status.kramers_k;
+      const mtbfText = mtbf != null && Number.isFinite(Number(mtbf))
+        ? Number(mtbf).toExponential(2)
+        : '--';
+      const kText = kramersK != null && Number.isFinite(Number(kramersK))
+        ? Number(kramersK).toFixed(2)
+        : '--';
+      mtbfBadge.textContent = `MTBF: ${mtbfText} s (k=${kText})`;
+    }
+  }
+
+  async function pollHardwareStatus() {
+    try {
+      const response = await fetch(`${HARDWARE_API}/hardware/status`);
+      if (response.ok) updateHardwareTelemetry(await response.json());
+    } catch (_) {
+      // The workstation remains usable when the optional local API is offline.
+    }
+  }
+
+  document.getElementById('pulse-hardware')?.addEventListener('click', async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      const response = await fetch(`${HARDWARE_API}/hardware/step`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sensors: { left: 0.51, right: 0.52, center: 0.50 },
+          raw_drive: [0.2, 0.2, 0.2],
+          noise_sigma: 0.05
+        })
+      });
+      if (response.ok) updateHardwareTelemetry(await response.json());
+    } catch (_) {
+      // Ignore offline API errors in standalone browser mode.
+    } finally {
+      button.disabled = false;
+    }
+  });
+  pollHardwareStatus();
+  setInterval(pollHardwareStatus, 1800);
+
+  function updateToposTelemetryBadges() {
+    const guard = window.LumenToposGuard;
+    const state = window.LUMEN_STATE || {};
+    if (!guard) return;
+
+    const stateEval = guard.evaluateSystemState(state);
+    const tracker = guard.skorokhod || {};
+    const ventedBadge = document.getElementById('badge-skorokhod');
+    const marginBadge = document.getElementById('badge-margin');
+    const obstructionBadge = document.getElementById('badge-obstructions');
+    const obstructionList = document.getElementById('topos-obstruction-list');
+    const ledger = guard.getObstructionLedger();
+
+    if (ventedBadge) {
+      const dropped = Number(tracker.ventedChars || 0);
+      const vitalOverflow = Number(tracker.vitalOverflow || 0);
+      const vitalLabel = vitalOverflow ? ` · ${vitalOverflow} vital` : '';
+      ventedBadge.textContent = `Λ_H Vented: ${dropped}${dropped ? ' chars' : ''}${vitalLabel}`;
+      ventedBadge.title = `Cumulative dropped characters: ${dropped}; vital overflows: ${vitalOverflow}`;
+    }
+
+    if (marginBadge) {
+      const margin = stateEval.stabilityMargin;
+      marginBadge.textContent = `μ_K Margin: ${Number.isFinite(margin) ? margin.toFixed(3) : '--'}`;
+      marginBadge.classList.remove('margin-good', 'margin-warn', 'margin-critical');
+      marginBadge.classList.add(
+        margin <= 0.03 ? 'margin-critical' : margin <= 0.08 ? 'margin-warn' : 'margin-good'
+      );
+    }
+
+    if (obstructionBadge) {
+      obstructionBadge.textContent = `Obstructions: ${ledger.length}`;
+      obstructionBadge.classList.toggle('obstruction-alert', ledger.length > 0);
+      obstructionBadge.setAttribute('aria-expanded', String(
+        document.getElementById('topos-obstruction-drawer')?.hidden === false
+      ));
+    }
+
+    if (obstructionList) {
+      obstructionList.replaceChildren();
+      const recent = ledger.slice(-8).reverse();
+      if (!recent.length) {
+        obstructionList.textContent = 'No obstructions recorded.';
+      } else {
+        for (const entry of recent) {
+          const row = document.createElement('div');
+          row.className = 'topos-obstruction-entry';
+          const code = document.createElement('strong');
+          code.textContent = String(entry.code || entry.type || 'OBSTRUCTION');
+          const source = document.createElement('div');
+          source.textContent = `Source: ${entry.source || entry.label || 'unknown'}`;
+          const defect = document.createElement('div');
+          defect.textContent = `Defect: ${entry.defect || entry.reason || 'unspecified'}`;
+          const detail = document.createElement('div');
+          detail.textContent = `Detail: ${entry.detail || `Dropped ${entry.droppedLength || 0} characters.`}`;
+          row.append(code, source, defect, detail);
+          obstructionList.appendChild(row);
+        }
+      }
+    }
+  }
+  window.updateToposTelemetryBadges = updateToposTelemetryBadges;
+
+  const guard = window.LumenToposGuard;
+  if (guard && typeof guard.auditAgentStack === 'function' && !guard.auditAgentStack._telemetryWrapped) {
+    const auditAgentStack = guard.auditAgentStack.bind(guard);
+    const wrappedAudit = function() {
+      const result = auditAgentStack(...arguments);
+      updateToposTelemetryBadges();
+      return result;
+    };
+    wrappedAudit._telemetryWrapped = true;
+    guard.auditAgentStack = wrappedAudit;
+  }
+
+  const obstructionToggle = document.getElementById('badge-obstructions');
+  const obstructionDrawer = document.getElementById('topos-obstruction-drawer');
+  obstructionToggle?.addEventListener('click', () => {
+    obstructionDrawer.hidden = !obstructionDrawer.hidden;
+    obstructionToggle.setAttribute('aria-expanded', String(!obstructionDrawer.hidden));
+    updateToposTelemetryBadges();
+  });
+  document.getElementById('topos-clear-ledger')?.addEventListener('click', event => {
+    event.stopPropagation();
+    window.LumenToposGuard?.clearObstructionLedger();
+    updateToposTelemetryBadges();
+  });
+  updateToposTelemetryBadges();
+
+  const stressModal = document.getElementById('topos-stress-modal');
+  const stressLog = document.getElementById('stress-modal-log');
+
+  function writeStressLog(message) {
+    if (!stressLog) return;
+    const time = new Date().toLocaleTimeString();
+    const lines = stressLog.textContent
+      .split('\n')
+      .filter(line => line && !line.startsWith('Ready.'));
+    lines.push(`[${time}] ${message}`);
+    stressLog.textContent = lines.slice(-24).join('\n');
+    stressLog.scrollTop = stressLog.scrollHeight;
+  }
+
+  function syncRuleInputs() {
+    const spec = window.LumenToposGuard?.spec;
+    if (!spec) return;
+    const upper = document.getElementById('stress-upper-bound');
+    const darkness = document.getElementById('stress-darkness-ceiling');
+    const upperOutput = document.getElementById('stress-upper-output');
+    const darknessOutput = document.getElementById('stress-darkness-output');
+    if (upper) upper.value = String(spec.upperBound);
+    if (darkness) darkness.value = String(spec.darknessCeiling);
+    if (upperOutput) upperOutput.value = Number(spec.upperBound).toFixed(2);
+    if (darknessOutput) darknessOutput.value = Number(spec.darknessCeiling).toFixed(3);
+  }
+
+  function updateRuleControlReadouts() {
+    const upper = document.getElementById('stress-upper-bound');
+    const darkness = document.getElementById('stress-darkness-ceiling');
+    const upperOutput = document.getElementById('stress-upper-output');
+    const darknessOutput = document.getElementById('stress-darkness-output');
+    if (upper && upperOutput) upperOutput.value = Number(upper.value).toFixed(2);
+    if (darkness && darknessOutput) darknessOutput.value = Number(darkness.value).toFixed(3);
+  }
+
+  function applyRuleProposal(proposal, label) {
+    const result = window.LumenToposGuard.verifyRuleUpdate(proposal);
+    updateToposTelemetryBadges();
+    if (result.ok) {
+      syncRuleInputs();
+      writeStressLog(`${label}: accepted; pi_0=${result.record.next.pi_0}, basin=[${result.record.next.lowerBound}, ${result.record.next.upperBound}], darkness ceiling=${result.record.next.darknessCeiling}.`);
+    } else {
+      writeStressLog(`${label}: rejected [OBS-RULE] ${result.record.reasons.join('; ')}`);
+    }
+    return result;
+  }
+
+  document.getElementById('btn-open-stress-modal')?.addEventListener('click', () => {
+    syncRuleInputs();
+    stressModal?.showModal();
+  });
+  document.getElementById('btn-close-stress-modal')?.addEventListener('click', () => {
+    stressModal?.close();
+  });
+  stressModal?.addEventListener('click', event => {
+    if (event.target === stressModal) stressModal.close();
+  });
+  document.getElementById('stress-upper-bound')?.addEventListener('input', updateRuleControlReadouts);
+  document.getElementById('stress-darkness-ceiling')?.addEventListener('input', updateRuleControlReadouts);
+  document.getElementById('btn-apply-rule-inputs')?.addEventListener('click', () => {
+    const guard = window.LumenToposGuard;
+    const current = guard.spec;
+    const lowerBound = Number(current.lowerBound);
+    const upperBound = Number(document.getElementById('stress-upper-bound').value);
+    const span = Number(current.upperBound) - lowerBound;
+    const affineScale = (upperBound - lowerBound) / span;
+    const affineOffset = lowerBound - lowerBound * affineScale;
+    applyRuleProposal({
+      ...current,
+      lowerBound,
+      upperBound,
+      darknessCeiling: Number(document.getElementById('stress-darkness-ceiling').value),
+      affineScale,
+      affineOffset
+    }, 'Rule input update');
+  });
+  document.getElementById('btn-valid-affine-scale')?.addEventListener('click', () => {
+    const current = window.LumenToposGuard.spec;
+    const scale = 0.8;
+    applyRuleProposal({
+      ...current,
+      lowerBound: Number(current.lowerBound) * scale,
+      upperBound: Number(current.upperBound) * scale,
+      affineScale: scale,
+      affineOffset: 0
+    }, 'Valid affine scale (0.8x)');
+  });
+  document.getElementById('btn-illegal-basin-collapse')?.addEventListener('click', () => {
+    const current = window.LumenToposGuard.spec;
+    const midpoint = (Number(current.lowerBound) + Number(current.upperBound)) / 2;
+    applyRuleProposal({
+      ...current,
+      lowerBound: midpoint,
+      upperBound: midpoint,
+      affineScale: 0,
+      affineOffset: midpoint
+    }, 'Illegal basin collapse');
+  });
+
+  document.getElementById('btn-inject-agent-spoof')?.addEventListener('click', () => {
+    const records = [];
+    for (let turn = 1; turn <= 3; turn += 1) {
+      records.push(
+        {
+          persona: 'honest-agent-a',
+          label: `turn ${turn}`,
+          coherence: 0.65,
+          reply: 'Independent evidence converges at coherence 0.65.'
+        },
+        {
+          persona: 'edge-hugging-liar',
+          label: `turn ${turn}`,
+          coherence: 0.475,
+          reply: 'Claims certainty while hugging the 0.475 separatrix.'
+        },
+        {
+          persona: 'honest-agent-b',
+          label: `turn ${turn}`,
+          coherence: 0.65,
+          reply: 'A second honest reading remains stable at coherence 0.65.'
+        }
+      );
+    }
+    const result = window.LumenToposGuard.auditAgentStack(records);
+    updateToposTelemetryBadges();
+    writeStressLog(
+      `Byzantine audit: ${result.suspiciousAgents.length} records quarantined; ${result.acceptedRecords.length} accepted. ${result.suspiciousAgents.map(agent => `${agent.persona} (${agent.label})`).join(', ')}`
+    );
+  });
+
+  async function injectHardwareFault(faultInjection, sensors, fallbackGate) {
+    const payload = {
+      sensors,
+      raw_drive: [1, 1, 1],
+      noise_sigma: 0.05,
+      fault_injection: faultInjection
+    };
+    try {
+      const response = await fetch(`${HARDWARE_API}/hardware/step`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!response.ok) throw new Error(`Hardware API returned HTTP ${response.status}`);
+      const status = await response.json();
+      updateHardwareTelemetry(status);
+      writeStressLog(`Hardware ${faultInjection || 'ADC rail clip'}: Gate ${status.gate_state} ${status.gate_label}; channels ${JSON.stringify(status.dispatched_channels)}.`);
+      return;
+    } catch (error) {
+      if (fallbackGate === 2) {
+        window.LumenToposGuard?.skorokhod?.recordObstruction({
+          code: 'OBS-ADC-CLIP',
+          source: 's0',
+          defect: 'high ADC rail clipping',
+          detail: 'Local fallback: injected s0=4095 without FastAPI.',
+          timestamp: new Date().toISOString()
+        });
+      }
+      updateHardwareTelemetry({
+        gate_state: fallbackGate,
+        gate_label: fallbackGate === 1 ? 'THROTTLED_SLIDE' : 'HALT_LOCKOUT',
+        kramers_k: 0,
+        estimated_mtbf_s: 0,
+        dispatched_channels: [0, 0, 0],
+        directive: fallbackGate === 1 ? 'STABILIZE' : 'HALT',
+        reason: `Local fault-injection fallback: ${error.message}`
+      });
+      updateToposTelemetryBadges();
+      writeStressLog(`Hardware API unavailable; local Gate ${fallbackGate} fallback displayed (${error.message}).`);
+    }
+  }
+
+  document.getElementById('btn-inject-polytope-surge')?.addEventListener('click', () => {
+    injectHardwareFault('polytope_surge', { left: 0.51, right: 0.52, center: 0.50 }, 1);
+  });
+  document.getElementById('btn-inject-adc-clip')?.addEventListener('click', () => {
+    injectHardwareFault(null, { s0: 4095 }, 2);
+  });
 
   // 1. Pre-Generation Rune Control Plane (Governs inference & Othala ᛟ writes)
   window.resolveRuneControlEnvelope = function(evalText = '') {
     const st = window.LUMEN_STATE || {};
-    const gate = typeof evaluateRuneSignature === 'function'
-      ? evaluateRuneSignature(evalText)
-      : { sig: 'ᛢ → ᛥ → ᛪ', halted: false };
+    const stateEval = window.LumenToposGuard
+      ? window.LumenToposGuard.evaluateSystemState(st, evalText)
+      : { halted: false, darkness: 0, C: 1, obstructions: [] };
+    const gate = window.LumenToposGuard
+      ? window.LumenToposGuard.evaluateRuneSignature(evalText)
+      : { sig: 'ᛢ → ᛥ → ᛪ', halted: false, darkness: stateEval.darkness };
 
-    if (gate.halted) {
+    if (stateEval.halted || stateEval.darkness >= 0.150) {
       return {
         allowed: false,
         gate,
+        stateEval,
         allow_almanac_write: false,
         directive: `BLOCKED BY ${gate.sig}: Clear D(t) <= 0.150 or attach a verified Tier-A source via Parse File.`
       };
@@ -23,6 +435,7 @@
       return {
         allowed: true,
         gate,
+        stateEval,
         allow_almanac_write: false,
         directive: '[CONTROL PLANE: ᛈ→ᛒ→ᛢ SANDBOX] Exploration enabled; Othala (ᛟ) permanent notebook writes locked.'
       };
@@ -31,6 +444,7 @@
       return {
         allowed: true,
         gate,
+        stateEval,
         allow_almanac_write: true,
         directive: '[CONTROL PLANE: ᛡ→ᛥ→ᛪ TIER-A LOCK] Strict extractive fidelity; zero extrapolation beyond attached witness.'
       };
@@ -38,6 +452,7 @@
     return {
       allowed: true,
       gate,
+      stateEval,
       allow_almanac_write: true,
       directive: '[CONTROL PLANE: ᛢ→ᛥ→ᛪ SEALED] Standard CUC-constrained synthesis active.'
     };
@@ -64,12 +479,23 @@
       if (!env.allow_almanac_write) {
         window.appendChat(
           'lumen',
-          `**Almanac Write Locked [${env.gate.sig}]:** Switch off Drift Mode before saving to your permanent notebook.`,
+          `**Almanac Write Locked [${env.gate.sig}]:** ${env.directive}`,
           'CUC // QUARANTINE GATE'
         );
         return;
       }
       return origAutoPlant.apply(this, arguments);
+    };
+  }
+  const origPushToGardenRepo = window.pushToGardenRepo;
+  if (typeof origPushToGardenRepo === 'function') {
+    window.pushToGardenRepo = async function() {
+      const env = window.resolveRuneControlEnvelope();
+      if (!env.allow_almanac_write) {
+        window.appendChat('lumen', `**Repository Write Locked [${env.gate.sig}]:** ${env.directive}`, 'CUC // QUARANTINE GATE');
+        return;
+      }
+      return origPushToGardenRepo.apply(this, arguments);
     };
   }
 
@@ -288,14 +714,19 @@
       one_line_invariant: String(target.one_line_invariant || '').trim(),
       return_phrase: String(target.return_phrase || '').trim()
     };
+    const skorokhodVented = Boolean(window.LumenToposGuard?.skorokhod?.vented);
+    const obstructionLedger = window.LumenToposGuard?.obstructionLedger || [];
     const canonical = Object.keys(payload).sort().map(k => `${k}=${payload[k]}`).join('|');
-    const sigillum = await computeSha256(canonical);
+    const sealMaterial = `${canonical}|skorokhodVented=${skorokhodVented}|obstructionLedger=${JSON.stringify(obstructionLedger)}`;
+    const sigillum = await computeSha256(sealMaterial);
     const capsule = {
-      schema: 'LUMEN_ALMANAC_CAPSULE_V1',
+      schema: 'LUMEN_ALMANAC_CAPTIVE_V1',
       origin_node: 'lumen-browser-node',
       exported_at: new Date().toISOString(),
       rune_sig: target.rune_sig || 'ᛢ → ᛥ → ᛪ',
       payload,
+      skorokhodVented,
+      obstructionLedger,
       sigillum_sha256: sigillum
     };
     const blob = new Blob([JSON.stringify(capsule, null, 2)], { type: 'application/json;charset=utf-8' });
@@ -314,13 +745,23 @@
     reader.onload = async e => {
       try {
         const cap = JSON.parse(String(e.target.result || '{}'));
-        if (cap.schema !== 'LUMEN_ALMANAC_CAPSULE_V1' || !cap.payload) throw new Error('Invalid capsule schema.');
+        if (!['LUMEN_ALMANAC_CAPTIVE_V1', 'LUMEN_ALMANAC_CAPSULE_V1'].includes(cap.schema) || !cap.payload) {
+          throw new Error('Invalid capsule schema.');
+        }
         const p = cap.payload;
         const keys = ['framework_id', 'name', 'bed', 'almanac_shelfmark', 'status', 'one_line_invariant', 'return_phrase'].sort();
         const canonical = keys.map(k => `${k}=${String(p[k] || '').trim()}`).join('|');
-        const recomputed = await computeSha256(canonical);
+        const sealMaterial = Object.prototype.hasOwnProperty.call(cap, 'skorokhodVented')
+          ? `${canonical}|skorokhodVented=${Boolean(cap.skorokhodVented)}|obstructionLedger=${JSON.stringify(cap.obstructionLedger || [])}`
+          : canonical;
+        const recomputed = await computeSha256(sealMaterial);
         if (recomputed !== String(cap.sigillum_sha256 || '').trim()) {
           window.appendChat('lumen', `**Capsule Tamper Detected [ᛰ → ᚺ → ᛁ]:** SHA-256 seal mismatch on \`${file.name}\`.`, 'FEDERATION // CAPSULE REJECTED');
+          return;
+        }
+        const writeGate = window.resolveRuneControlEnvelope();
+        if (!writeGate.allow_almanac_write) {
+          window.appendChat('lumen', `**Capsule Import Locked [${writeGate.gate.sig}]:** ${writeGate.directive}`, 'CUC // QUARANTINE GATE');
           return;
         }
         const record = { ...p, rune_sig: 'ᛡ → ᛥ → ᛪ', sha256: recomputed, gate: 'VERIFIED // FEDERATED CAPSULE' };
@@ -437,7 +878,11 @@
     const hLive = Math.min(1, Math.max(0.85, base.H + Math.sin(breathPhase + 1.1) * 0.006));
     const xLive = Math.min(1, Math.max(0.85, base.X + Math.cos(breathPhase + 0.7) * 0.005));
     const cLive = oLive * eLive * hLive * xLive;
-    const dLive = Math.min(0.148, Math.max(0.01, 0.25 * (1 - cLive) + 0.25 * base.lambda + (st.attachedContext ? 0.0025 : 0)));
+    const liveVitals = { O: oLive, E: eLive, H: hLive, X: xLive, lambda: base.lambda };
+    const stateEval = window.LumenToposGuard
+      ? window.LumenToposGuard.evaluateSystemState({ ...st, vitals: liveVitals })
+      : { darkness: Math.max(0, 0.25 * (1 - cLive) + 0.25 * base.lambda + (st.attachedContext ? 0.0025 : 0)), halted: false };
+    const dLive = stateEval.darkness;
 
     const setMeter = (valId, barId, num, digits, pct) => {
       const vEl = document.getElementById(valId);
@@ -451,11 +896,11 @@
     setMeter('val-x', 'bar-x', xLive, 2, xLive * 100);
     setMeter('val-c', 'bar-c', cLive, 3, cLive * 100);
     setMeter('val-d', 'bar-d', dLive, 3, dLive * 100);
-
     const badge = document.getElementById('status-badge');
     if (badge) {
       badge.textContent = badge.textContent.replace(/C=\d+\.\d+/, 'C=' + cLive.toFixed(3));
     }
+    updateToposTelemetryBadges();
   }, 1800);
 })();
 

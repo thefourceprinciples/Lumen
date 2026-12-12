@@ -54,10 +54,82 @@ class LumenLedger:
                 )
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS quarantine_fragments (
+                    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                    delta_id TEXT UNIQUE NOT NULL,
+                    parent_id TEXT,
+                    timestamp TEXT NOT NULL,
+                    reason TEXT NOT NULL,
+                    payload_json TEXT NOT NULL
+                )
+                """
+            )
             conn.commit()
             self._sync_if_cloud(conn)
         finally:
             conn.close()
+
+    def verify_parent_chain(self) -> bool:
+        """Return whether the latest two main-ledger fragments form a valid chain."""
+        conn = self._connect()
+        try:
+            self._sync_if_cloud(conn)
+            rows = conn.execute(
+                """
+                SELECT delta_id, parent_id
+                FROM delta_fragments
+                ORDER BY seq DESC
+                LIMIT 2
+                """
+            ).fetchall()
+        finally:
+            conn.close()
+
+        if len(rows) < 2:
+            return True
+        latest_delta_id = rows[0][0]
+        previous_delta_id = rows[1][0]
+        latest_parent_id = rows[0][1]
+        return latest_parent_id == previous_delta_id and bool(latest_delta_id)
+
+    def quarantine_fragments(self, fragment: DeltaFragment, reason: Any) -> DeltaFragment:
+        """Isolate a failed audit fragment without adding it to the main chain."""
+        if hasattr(reason, "obstructions"):
+            obstructions = getattr(reason, "obstructions", [])
+            reason_text = "; ".join(str(item) for item in obstructions) or "Failed coherence audit"
+        elif isinstance(reason, (list, tuple)):
+            reason_text = "; ".join(str(item) for item in reason) or "Failed coherence audit"
+        else:
+            reason_text = str(reason)
+
+        payload = fragment.to_dict()
+        conn = self._connect()
+        try:
+            self._sync_if_cloud(conn)
+            conn.execute(
+                """
+                INSERT INTO quarantine_fragments (
+                    delta_id, parent_id, timestamp, reason, payload_json
+                ) VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    fragment.delta_id,
+                    fragment.parent_id,
+                    fragment.timestamp,
+                    reason_text,
+                    json.dumps(payload),
+                ),
+            )
+            conn.commit()
+            self._sync_if_cloud(conn)
+        finally:
+            conn.close()
+        return fragment
+
+    def quarantine(self, fragment: DeltaFragment, reason: Any) -> DeltaFragment:
+        return self.quarantine_fragments(fragment, reason)
 
     def append(self, fragment: DeltaFragment) -> DeltaFragment:
         """Commit a verified Delta Fragment permanently to the ledger."""
@@ -134,4 +206,5 @@ class LumenLedger:
             corrections=data.get("corrections", []),
             artifacts_modified=data.get("artifacts_modified", []),
             return_path=data.get("return_path", "IDLE"),
+            payload_json=data.get("payload_json", {}),
         )

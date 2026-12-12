@@ -48,6 +48,7 @@ class DeltaFragment:
     corrections: List[str] = field(default_factory=list)
     artifacts_modified: List[str] = field(default_factory=list)
     return_path: str = "IDLE"
+    payload_json: Dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -66,4 +67,5 @@ class DeltaFragment:
             "corrections": self.corrections,
             "artifacts_modified": self.artifacts_modified,
             "return_path": self.return_path,
+            "payload_json": self.payload_json,
         }

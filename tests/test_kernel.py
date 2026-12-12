@@ -21,4 +21,9 @@ def test_kernel_compose_constrain_stabilize_chain(tmp_path):
     r3 = kernel.step("Overload test", CUCVitals(phase_cost=0.95))
     assert r3.directive.mode == "HALT"
     assert r3.fragment.return_path == "AWAIT_STEWARD"
-    assert len(ledger.recent(limit=10)) == 3
+    assert len(ledger.recent(limit=10)) == 2
+    conn = ledger._connect()
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM quarantine_fragments").fetchone()[0] == 1
+    finally:
+        conn.close()

@@ -11,6 +11,13 @@ window.LUMEN_STATE = {
 };
 const state = window.LUMEN_STATE;
 
+function clipTextThroughTopos(text, limit, label, mode = 'head') {
+  if (!window.LumenToposGuard?.skorokhod?.clipText) {
+    throw new Error('LumenToposGuard must load before app.js.');
+  }
+  return window.LumenToposGuard.skorokhod.clipText(text, limit, label, mode);
+}
+
 const WORKSTATION_TOOLBOXES = {
   base: [
     { label: 'Almanac-Graph', action: 'openAlmanacViewer()', live: true },
@@ -54,7 +61,7 @@ const WORKSTATION_TOOLBOXES = {
     { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true }
   ],
   strategist: [
-    { label: 'Payoff-Matrix', repo: 'payoff-matrix', live: false },
+    { label: 'Payoff-Matrix', action: 'window.openGameArenaModal()', live: true },
     { label: 'Civic-Ledger', repo: 'civic-ledger', live: true },
     { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true }
   ],
@@ -85,37 +92,17 @@ async function computeSha256(text) {
 }
 
 function evaluateDarknessDiagnostic(text) {
-  const { O, E, H, X, lambda } = state.vitals;
-  const C = O * E * H * X;
-  const interfaceMismatch = state.attachedContext ? 0.01 : 0.0;
-  let unverifiedPenalty = 0.0;
-  if (text) {
-    const str = String(text);
-    const fakeVerseHits = (str.match(/\b(Apocryphon|Sophia|Dialogue|Gospel of Mary|Gospel of Thomas)\s+\d+:\d+/gi) || []).length;
-    const rawUnverified = (str.match(/\b(UNVERIFIED|SPECULATIVE|FABRICATED)\b/gi) || []).length;
-    unverifiedPenalty = Math.min(0.25, rawUnverified * 0.03 + fakeVerseHits * 0.08);
+  if (window.LumenToposGuard?.evaluateDarknessDiagnostic) {
+    return window.LumenToposGuard.evaluateDarknessDiagnostic(text);
   }
-  return Math.max(0, 0.25 * (1 - C) + 0.25 * lambda + 0.25 * interfaceMismatch + unverifiedPenalty);
+  return 0;
 }
 
 function evaluateRuneSignature(evalText) {
-  const { O, E, H, X } = state.vitals;
-  const C = O * E * H * X;
-  const darkness = evaluateDarknessDiagnostic(evalText);
-
-  if (darkness > 0.150) {
-    return { sig: 'ᛰ → ᚺ → ᛁ', status: 'HALT D(t) (ᛰ)', halted: true, C, darkness };
+  if (window.LumenToposGuard?.evaluateRuneSignature) {
+    return window.LumenToposGuard.evaluateRuneSignature(evalText);
   }
-  if (C <= 0 || X <= 0) {
-    return { sig: 'ᛡ → ᚾ → ᛉ', status: 'COLLAPSED (ᛉ)', halted: true, C, darkness };
-  }
-  if (state.driftMode) {
-    return { sig: 'ᛈ → ᛒ → ᛢ', status: 'SANDBOX DRIFT (ᛈ)', halted: false, C, darkness };
-  }
-  if (state.attachedContext) {
-    return { sig: 'ᛡ → ᛥ → ᛪ', status: 'TIER-A SEALED (ᛪ)', halted: false, C, darkness };
-  }
-  return { sig: 'ᛢ → ᛥ → ᛪ', status: 'SEALED (ᛪ)', halted: false, C, darkness };
+  return { sig: 'ᛢ → ᛥ → ᛪ', status: 'SEALED (ᛪ)', halted: false, C: 1, darkness: 0 };
 }
 
 function classifyEpistemicTier(filenameOrText) {
@@ -787,11 +774,15 @@ window.handleFileUpload = function(event) {
   reader.onload = async e => {
     const rawText = String(e.target.result || '');
     const sha = await computeSha256(rawText);
-    state.attachedContext = rawText.slice(0, 8000);
+    const clipped = clipTextThroughTopos(rawText, 8000, 'attached-context');
+    state.attachedContext = clipped.text;
     state.attachedHash = sha;
     state.vitals.O = 1.00;
     updateVitalsUI();
-    logLedger(`Loaded Tier-A file: ${file.name} (${state.attachedContext.length} chars) [ᛡ → ᛥ → ᛪ | SHA256:${sha.slice(0, 12)}].`);
+    const ventNotice = clipped.vented
+      ? ` | Skorokhod vent: ${clipped.originalLength - clipped.retainedLength} chars clipped`
+      : '';
+    logLedger(`Loaded Tier-A file: ${file.name} (${state.attachedContext.length} chars) [ᛡ → ᛥ → ᛪ | SHA256:${sha.slice(0, 12)}${ventNotice}].`);
     appendChat('lumen', `Attached verified source file \`${file.name}\` into working memory.\n- **Origin Integrity (O):** \`1.00\` (Locked)\n- **3-Rune Gate Seal:** \`ᛡ → ᛥ → ᛪ\` (Nexus Witness Coupled)\n- **SHA-256 Checksum:** \`${sha.slice(0, 24)}...\`\n- Active archetype will ground answers strictly against this witness.`, 'FILE // TIER-A WITNESS ANCHOR');
   };
   reader.readAsText(file);
@@ -834,76 +825,97 @@ window.loadSampleOpsAudit = async function() {
 
 async function queryModel(systemPrompt, messages, options = {}) {
   const apiKey = (localStorage.getItem('LUMEN_GEMINI_KEY') || '').replace(/['"\s]/g, '');
-  let providerDiag = '';
-  const safeSys = systemPrompt.slice(0, 6000);
-  const safeMsgs = messages.map(m => ({ role: m.role, content: String(m.content).slice(0, 6500) }));
+  const clipSystem = clipTextThroughTopos(systemPrompt, 6000, 'system-prompt');
+  const safeSys = clipSystem.text;
+  const safeMsgs = messages.map((m, index) => {
+    const clipMessage = clipTextThroughTopos(String(m.content), 6500, `model-message-${index}`);
+    return { role: m.role, content: clipMessage.text };
+  });
   const temp = state.driftMode ? 0.72 : (options.temperature ?? 0.30);
   const maxTokens = options.maxTokens || (['scholar', 'detective'].includes(state.persona) ? 4096 : 2400);
   const requireHighReasoning = Boolean(options.requireHighReasoning || ['scholar', 'detective'].includes(state.persona));
+  const router = window.LumenToposGuard?.router;
+  const candidates = [];
+  if (!apiKey || apiKey.toLowerCase().startsWith('ollama:')) candidates.push('ollama');
+  if (apiKey.startsWith('gsk_')) candidates.push('groq');
+  if (apiKey.startsWith('sk-or-')) candidates.push('openrouter');
+  candidates.push('open-core');
+  const maxLatencyMs = Number(options.maxLatencyMs ?? options.latencyBudgetMs ?? 15000);
+  const orderedProviders = router
+    ? router.selectOptimalChain({ maxLatencyMs, candidates })
+    : candidates;
+  if (!orderedProviders.length) {
+    throw new Error(`No available provider route meets the ${maxLatencyMs} ms latency budget.`);
+  }
 
-  if (apiKey.toLowerCase().startsWith('ollama:') || !apiKey) {
-    const requestedModel = apiKey.toLowerCase().startsWith('ollama:') ? apiKey.slice(7).trim() : '';
-    try {
+  const diagnostics = [];
+  const messagesForRequest = [{ role: 'system', content: safeSys }, ...safeMsgs];
+  const attemptProvider = async provider => {
+    if (provider === 'ollama') {
+      const requestedModel = apiKey.toLowerCase().startsWith('ollama:') ? apiKey.slice(7).trim() : '';
       const oBase = 'http://127.0.0.1:11434';
       let targetModel = requestedModel;
       if (!targetModel) {
         const tagsRes = await fetch(oBase + '/api/tags', { signal: AbortSignal.timeout(900) });
-        if (tagsRes.ok) {
-          const tagsData = await tagsRes.json();
-          targetModel = tagsData?.models?.at(0)?.name || '';
-        }
+        if (tagsRes.ok) targetModel = (await tagsRes.json())?.models?.at(0)?.name || '';
       }
-      if (targetModel) {
-        const oRes = await fetch(oBase + '/api/chat', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: targetModel, stream: false, messages: [{ role: 'system', content: safeSys }, ...safeMsgs] })
-        });
-        if (oRes.ok) {
-          const oData = await oRes.json();
-          const reply = oData?.message?.content;
-          if (reply) return { reply, engine: 'OLLAMA OFFLINE (' + targetModel + ')' };
-        }
-      }
-    } catch (_) {
-      if (requestedModel) providerDiag += 'Ollama offline at 127.0.0.1:11434 | ';
-    }
-  }
-  if (apiKey.startsWith('gsk_')) {
-    const groqBase = ['https', '://', ['api', 'groq', 'com'].join('.'), '/openai/v1'].join('');
-    const tryGroqModel = async (mId) => {
-      for (let attempt = 0; attempt < 3; attempt++) {
-        const res = await fetch(groqBase + '/chat/completions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
-          body: JSON.stringify({ model: mId, max_tokens: maxTokens, temperature: temp, messages: [{ role: 'system', content: safeSys }, ...safeMsgs] })
-        });
-        const data = await res.json();
-        const reply = data?.choices?.at(0)?.message?.content;
-        if (res.ok && reply) return { ok: true, reply };
-        if (res.status === 429 && attempt < 2) {
-          const waitSec = (attempt + 1) * 12;
-          logLedger(`Groq rate limit cooling down (${waitSec}s)...`);
-          await new Promise(r => setTimeout(r, waitSec * 1000));
-          continue;
-        }
-        return { ok: false, err: mId + ' (' + res.status + '): ' + (data?.error?.message || res.statusText) };
-      }
-    };
-
-    const cachedModel = localStorage.getItem('LUMEN_GROQ_MODEL');
-    const cachedAllowed = cachedModel && !/whisper|tts|orpheus|playai|guard|embed|vision/i.test(cachedModel) && (!requireHighReasoning || !/8b/i.test(cachedModel));
-    if (cachedAllowed) {
-      const hit = await tryGroqModel(cachedModel);
-      if (hit.ok) return { reply: hit.reply, engine: 'GROQ (' + cachedModel + ')' };
-      localStorage.removeItem('LUMEN_GROQ_MODEL');
-      providerDiag += hit.err + ' | ';
+      if (!targetModel) throw new Error('Ollama has no available model.');
+      const response = await fetch(oBase + '/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: targetModel, stream: false, messages: messagesForRequest })
+      });
+      const data = await response.json();
+      const reply = data?.message?.content;
+      if (!response.ok || !reply) throw new Error(`Ollama HTTP ${response.status || 'empty response'}`);
+      return { reply, engine: 'OLLAMA OFFLINE (' + targetModel + ')' };
     }
 
-    try {
-      const mRes = await fetch(groqBase + '/models', { headers: { 'Authorization': 'Bearer ' + apiKey } });
-      const mData = await mRes.json();
-      if (!mRes.ok) throw new Error('Groq key check failed (' + mRes.status + '): ' + (mData?.error?.message || mRes.statusText));
-      let ids = (mData?.data || []).map(m => m.id).filter(id => !/whisper|tts|orpheus|playai|guard|embed|vision/i.test(id));
+    if (provider === 'groq') {
+      const groqBase = ['https', '://', ['api', 'groq', 'com'].join('.'), '/openai/v1'].join('');
+      const tryGroqModel = async modelId => {
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const response = await fetch(groqBase + '/chat/completions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
+            body: JSON.stringify({ model: modelId, max_tokens: maxTokens, temperature: temp, messages: messagesForRequest })
+          });
+          const data = await response.json();
+          const reply = data?.choices?.at(0)?.message?.content;
+          if (response.ok && reply) return { reply };
+          if (response.status === 429 && attempt < 2) {
+            const waitSec = (attempt + 1) * 12;
+            logLedger(`Groq rate limit cooling down (${waitSec}s)...`);
+            await new Promise(resolve => setTimeout(resolve, waitSec * 1000));
+            continue;
+          }
+          throw new Error(`${modelId} (${response.status}): ${data?.error?.message || response.statusText}`);
+        }
+        throw new Error('Groq rate limit retry budget exhausted.');
+      };
+
+      const cachedModel = localStorage.getItem('LUMEN_GROQ_MODEL');
+      const cachedAllowed = cachedModel &&
+        !/whisper|tts|orpheus|playai|guard|embed|vision/i.test(cachedModel) &&
+        (!requireHighReasoning || !/8b/i.test(cachedModel));
+      if (cachedAllowed) {
+        try {
+          const hit = await tryGroqModel(cachedModel);
+          return { reply: hit.reply, engine: 'GROQ (' + cachedModel + ')' };
+        } catch (error) {
+          localStorage.removeItem('LUMEN_GROQ_MODEL');
+          diagnostics.push(error.message);
+        }
+      }
+
+      const modelsResponse = await fetch(groqBase + '/models', { headers: { 'Authorization': 'Bearer ' + apiKey } });
+      const modelsData = await modelsResponse.json();
+      if (!modelsResponse.ok) {
+        throw new Error(`Groq key check failed (${modelsResponse.status}): ${modelsData?.error?.message || modelsResponse.statusText}`);
+      }
+      let ids = (modelsData?.data || [])
+        .map(model => model.id)
+        .filter(id => !/whisper|tts|orpheus|playai|guard|embed|vision/i.test(id));
       if (requireHighReasoning) {
         const heavy = ids.filter(id => /70b|qwen|deepseek|llama-4|versatile/i.test(id) && !/8b/i.test(id));
         if (heavy.length) ids = heavy;
@@ -913,42 +925,70 @@ async function queryModel(systemPrompt, messages, options = {}) {
         ...ids.filter(id => /70b|qwen|deepseek|llama-4/i.test(id) && !/llama-3\.3-70b/i.test(id)),
         ...ids.filter(id => !/70b|qwen|deepseek|llama-4/i.test(id))
       ];
-      for (const gModel of ranked.slice(0, 3)) {
-        const hit = await tryGroqModel(gModel);
-        if (hit.ok) {
-          if (!/8b/i.test(gModel)) localStorage.setItem('LUMEN_GROQ_MODEL', gModel);
-          logLedger('Connected to ' + gModel + '.');
-          return { reply: hit.reply, engine: 'GROQ (' + gModel + ')' };
+      let lastError = null;
+      for (const modelId of ranked.slice(0, 3)) {
+        try {
+          const hit = await tryGroqModel(modelId);
+          if (!/8b/i.test(modelId)) localStorage.setItem('LUMEN_GROQ_MODEL', modelId);
+          logLedger('Connected to ' + modelId + '.');
+          return { reply: hit.reply, engine: 'GROQ (' + modelId + ')' };
+        } catch (error) {
+          lastError = error;
+          diagnostics.push(error.message);
         }
-        providerDiag += hit.err + ' | ';
       }
-    } catch (e) {
-      providerDiag += e.message + ' | ';
+      throw lastError || new Error('Groq returned no compatible models.');
     }
-    throw new Error(providerDiag || 'Groq rate limit reached — wait 20 seconds and click again.');
-  }
 
-  if (apiKey.startsWith('sk-or-')) {
-    const orUrl = ['https', '://', ['openrouter', 'ai'].join('.'), '/api/v1/chat/completions'].join('');
-    const res = await fetch(orUrl, {
+    if (provider === 'openrouter') {
+      const url = ['https', '://', ['openrouter', 'ai'].join('.'), '/api/v1/chat/completions'].join('');
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
+        body: JSON.stringify({
+          model: 'meta-llama/llama-3.3-70b-instruct:free',
+          max_tokens: maxTokens,
+          temperature: temp,
+          messages: messagesForRequest
+        })
+      });
+      const data = await response.json();
+      const reply = data?.choices?.at(0)?.message?.content;
+      if (!response.ok || !reply) {
+        throw new Error(`OpenRouter (${response.status}): ${data?.error?.message || response.statusText}`);
+      }
+      return { reply, engine: 'OPENROUTER' };
+    }
+
+    const url = ['https', '://', ['text', 'pollinations', 'ai'].join('.'), '/'].join('');
+    const response = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey },
-      body: JSON.stringify({ model: 'meta-llama/llama-3.3-70b-instruct:free', max_tokens: maxTokens, temperature: temp, messages: [{ role: 'system', content: safeSys }, ...safeMsgs] })
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messages: [
+          { role: 'system', content: clipTextThroughTopos(safeSys, 2600, 'open-core-system-prompt').text },
+          ...safeMsgs
+        ],
+        model: 'openai',
+        seed: Math.floor(Math.random() * 10000)
+      })
     });
-    const data = await res.json();
-    const reply = data?.choices?.at(0)?.message?.content;
-    if (res.ok && reply) return { reply, engine: 'OPENROUTER' };
-    providerDiag += 'OpenRouter (' + res.status + '): ' + (data?.error?.message || res.statusText) + ' | ';
-  }
+    if (!response.ok) throw new Error('Open-Core HTTP ' + response.status);
+    return { reply: (await response.text()).trim(), engine: 'OPEN-CORE' };
+  };
 
-  const openUrl = ['https', '://', ['text', 'pollinations', 'ai'].join('.'), '/'].join('');
-  const res = await fetch(openUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages: [{ role: 'system', content: safeSys.slice(0, 2600) }, ...safeMsgs.slice(-2)], model: 'openai', seed: Math.floor(Math.random() * 10000) })
-  });
-  if (!res.ok) throw new Error(providerDiag + 'Open-Core HTTP ' + res.status);
-  return { reply: (await res.text()).trim(), engine: 'OPEN-CORE' };
+  for (const provider of orderedProviders) {
+    const started = performance.now();
+    try {
+      const result = await attemptProvider(provider);
+      router?.updateTelemetry(provider, performance.now() - started, true);
+      return result;
+    } catch (error) {
+      router?.updateTelemetry(provider, performance.now() - started, false);
+      diagnostics.push(`${provider}: ${error.message}`);
+    }
+  }
+  throw new Error(diagnostics.join(' | ') || 'All available providers failed.');
 }
 function saveBookState() {
   localStorage.setItem('LUMEN_BOOK_STATE', JSON.stringify(state.book));
@@ -1113,9 +1153,11 @@ window.runAgentStack = async function(stackType) {
   };
   const cfg = stacks[stackType];
   if (!cfg) return;
-  appendChat('user', 'INITIATE MULTI-WORKSTATION STACK // ' + cfg.title + ': ' + target.slice(0, 200), 'GARDEN CURATOR // STACK');
+  const displayTarget = clipTextThroughTopos(target, 200, 'agent-stack-display-target').text;
+  appendChat('user', 'INITIATE MULTI-WORKSTATION STACK // ' + cfg.title + ': ' + displayTarget, 'GARDEN CURATOR // STACK');
   let stackReport = `# MULTI-WORKSTATION STACK // ${cfg.title}\nTARGET: ${target}\nTIMESTAMP: ${new Date().toISOString()}\n\n`;
   let runningCtx = target;
+  const stepRecords = [];
 
   for (const step of cfg.steps) {
     window.setPersona(step.p);
@@ -1123,14 +1165,26 @@ window.runAgentStack = async function(stackType) {
     logLedger('Executing ' + step.label + '...');
     try {
       const matchedCanon = retrieveRelevantCanon(runningCtx, step.p);
+      const priorContext = clipTextThroughTopos(runningCtx, 2400, `agent-stack-${step.p}`, 'tail');
+      const arenaContext = step.p === 'strategist' && window.LumenGameArena
+        ? '\n\nLIVE FOURCE-A GAME ARENA TELEMETRY:\n' +
+          JSON.stringify(window.LumenGameArena.getStrategistContext(), null, 2)
+        : '';
+      const promptInput = step.label + '\n\nINPUT & PRIOR HANDOFF:\n' + priorContext.text + arenaContext;
+      const clippedPromptInput = clipTextThroughTopos(promptInput, 6500, `agent-stack-prompt-${step.p}`);
       const { reply, engine } = await queryModel(
         ARCHETYPES[step.p].prompt + '\n\nRETRIEVED CANON:\n' + matchedCanon,
-        [{ role: 'user', content: step.label + '\n\nINPUT & PRIOR HANDOFF:\n' + runningCtx.slice(-2400) }]
+        [{ role: 'user', content: clippedPromptInput.text }]
       );
       appendChat('lumen', reply, step.label + ' (' + engine + ')', 'sweep');
       stackReport += `## ${step.label} (${engine})\n${reply}\n\n`;
       state.latestDossier = stackReport;
-      runningCtx = `ORIGINAL TARGET: ${target}\n\nPRIOR AGENT OUTPUT:\n${reply}`;
+      stepRecords.push({ persona: step.p, label: step.label, reply, engine });
+      const stackAudit = window.LumenToposGuard?.auditAgentStack
+        ? window.LumenToposGuard.auditAgentStack(stepRecords)
+        : { acceptedRecords: stepRecords, suspiciousAgents: [] };
+      runningCtx = `ORIGINAL TARGET: ${target}\n\nPRIOR AGENT OUTPUT:\n` +
+        stackAudit.acceptedRecords.map(record => record.reply).join('\n\n');
       state.vitals.H = Math.min(1.0, +(state.vitals.H + 0.01).toFixed(2));
       updateVitalsUI(reply);
       await new Promise(r => setTimeout(r, 2500));
@@ -1138,6 +1192,17 @@ window.runAgentStack = async function(stackType) {
       appendChat('lumen', step.label + ' paused: ' + err.message, 'STACK // PAUSED');
       break;
     }
+  }
+  const stackAudit = window.LumenToposGuard.auditAgentStack(stepRecords);
+  const suspiciousNames = new Set(stackAudit.suspiciousAgents.map(agent => `${agent.persona}|${agent.label}`));
+  const finalRecords = stepRecords.filter(record =>
+    !suspiciousNames.has(`${record.persona}|${record.label}`)
+  );
+  stackReport = `# MULTI-WORKSTATION STACK // ${cfg.title}\nTARGET: ${target}\nTIMESTAMP: ${new Date().toISOString()}\n\n` +
+    finalRecords.map(record => `## ${record.label} (${record.engine})\n${record.reply}\n\n`).join('');
+  state.latestDossier = stackReport;
+  if (stackAudit.suspiciousAgents.length) {
+    logLedger(`Excluded ${stackAudit.suspiciousAgents.length} suspicious agent output(s) from final context.`);
   }
   window.setPersona('base');
   window.setForm('character');
@@ -1152,6 +1217,11 @@ window.runArchetypePipeline = async function() {
   if (!target) { appendChat('lumen', 'Enter a topic, target, or text in the prompt box first, then click "' + ARCHETYPES[state.persona].btn + '".', state.persona.toUpperCase() + ' // NOTICE'); return; }
   input.value = '';
   const arch = ARCHETYPES[state.persona];
+  if (state.persona === 'strategist' && window.LumenGameArena) {
+    const humanMove = Number(document.getElementById('arena-human-move')?.value ?? 0.65);
+    window.LumenGameArena.playRound(humanMove);
+    window.refreshGameArenaUI?.();
+  }
   appendChat('user', 'INITIATE ' + arch.btn.toUpperCase() + ': ' + target, 'STEWARD // DIRECTIVE');
 
   const matchedCanon = retrieveRelevantCanon(target, state.persona);
@@ -1166,15 +1236,24 @@ window.runArchetypePipeline = async function() {
     logLedger('Executing ' + stageTitle + '...');
     try {
       const promptMsg = 'Execute "' + arch.passes.at(i) + '" for target: "' + target + '". Be rigorous, structured, and true to your archetype.' +
-        (runningSummary ? '\n\nPRIOR STAGES:\n' + runningSummary.slice(-900) : '') +
-        (state.attachedContext ? '\n\nATTACHED TIER-A SOURCE [SHA256:' + state.attachedHash.slice(0, 12) + ']:\n' + state.attachedContext.slice(0, 1800) : '') +
+        (runningSummary ? '\n\nPRIOR STAGES:\n' + clipTextThroughTopos(runningSummary, 900, 'pipeline-prior-stages', 'tail').text : '') +
+        (state.attachedContext ? '\n\nATTACHED TIER-A SOURCE [SHA256:' + state.attachedHash.slice(0, 12) + ']:\n' + clipTextThroughTopos(state.attachedContext, 1800, 'pipeline-attached-source').text : '') +
+        (state.persona === 'strategist' && window.LumenGameArena
+          ? '\n\nLIVE FOURCE-A GAME ARENA TELEMETRY:\n' +
+            JSON.stringify(window.LumenGameArena.getStrategistContext(), null, 2)
+          : '') +
         liveEvidence;
       const { reply, engine } = await queryModel(arch.prompt + '\n\nRETRIEVED CANON:\n' + matchedCanon, [{ role: 'user', content: promptMsg }]);
       runningSummary += '\n[' + stageTitle + ']\n' + reply;
       fullReport += '## ' + stageTitle + ' (' + engine + ')\n' + reply + '\n\n';
       state.latestDossier = fullReport;
       state.chatHistory.push({ role: 'user', content: stageTitle + ': ' + target }, { role: 'assistant', content: reply });
-      if (state.chatHistory.length > 6) state.chatHistory = state.chatHistory.slice(-6);
+      if (state.chatHistory.length > 6) {
+        while (state.chatHistory.length > 6) {
+          const removed = state.chatHistory.shift();
+          clipTextThroughTopos(removed.content, 0, 'pipeline-chat-history-eviction');
+        }
+      }
       appendChat('lumen', reply, stageTitle, 'sweep');
       state.vitals.H = Math.min(1.0, +(state.vitals.H + 0.01).toFixed(2));
       updateVitalsUI(reply);
@@ -1241,6 +1320,11 @@ window.sendMessage = async function() {
 
   const gardenCmd = /^(plant\s+FR-\d+|water\s+FR-\d+|restore\s+FR-\d+|compost\s+FR-\d+|quarantine\s+FR-\d+|market\s+FR-\d+|promote\s+FR-\d+|garden\s+harvest)/i.test(text);
   if (gardenCmd) {
+    const writeGate = window.resolveRuneControlEnvelope(text);
+    if (!writeGate.allow_almanac_write) {
+      appendChat('lumen', `**Garden Write Locked [${writeGate.gate.sig}]:** ${writeGate.directive}`, 'CUC // QUARANTINE GATE');
+      return;
+    }
     if (!state.porchMode) window.setForm('orb');
     const plantMatch = text.match(/^plant\s+(FR-\d+)\s*\|\s*([^|]+)\|\s*([^|]+)\|\s*(.+)$/i);
     if (plantMatch) {

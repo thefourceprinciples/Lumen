@@ -1,7 +1,9 @@
 from __future__ import annotations
+import math
 import os
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Literal
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from core.schema import ConstraintSet
@@ -9,20 +11,50 @@ from core.ledger import LumenLedger
 from core.kernel import LumenKernel
 from core.cognizer import build_gemini_cognizer
 from core.vitals_evaluator import compute_vitals
+from hardware.actuator_dispatch import HardwareActuatorDispatch
 
 app = FastAPI(
     title="Lumen Homeostatic Runtime API",
     version="0.2.0",
     description="Coherence-Under-Constraint (CUC) autonomous agent service.",
 )
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["null", "https://thefourceprinciples.github.io"],
+    allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+)
 
 DB_PATH = os.environ.get("LUMEN_DB_PATH", "lumen_ledger.sqlite")
+GATE_LABELS = {
+    0: "SAFE_NOMINAL",
+    1: "THROTTLED_SLIDE",
+    2: "HALT_LOCKOUT",
+}
+HARDWARE_STATUS: Dict[str, Any] = {
+    "gate_state": 0,
+    "gate_label": GATE_LABELS[0],
+    "kramers_k": None,
+    "estimated_mtbf_s": None,
+    "dispatched_channels": [],
+    "vented_normal": False,
+    "directive": "IDLE",
+    "reason": "No hardware cycle received.",
+}
 
 
 class CycleRequest(BaseModel):
     sensory_input: str = Field(..., min_length=1)
     tokens_used_ratio: float = Field(default=0.10, ge=0.0, le=1.0)
     consecutive_errors: int = Field(default=0, ge=0)
+
+
+class HardwareStepRequest(BaseModel):
+    sensors: Dict[str, float]
+    raw_drive: List[float]
+    noise_sigma: float = Field(default=0.05, ge=0.0, allow_inf_nan=False)
+    fault_injection: Literal["polytope_surge"] | None = None
 
 
 def _get_kernel() -> tuple[LumenLedger, LumenKernel]:
@@ -35,6 +67,14 @@ def _get_kernel() -> tuple[LumenLedger, LumenKernel]:
         cognitive_fn=cognizer,
     )
     return ledger, kernel
+
+
+def _kramers_estimate(stability_margin: float, noise_sigma: float) -> tuple[float, float]:
+    """Estimate dimensionless barrier k and MTBF using exp(margin / 2σ²)."""
+    sigma = max(abs(float(noise_sigma)), 1e-6)
+    kramers_k = max(0.0, float(stability_margin)) / (2.0 * sigma * sigma)
+    estimated_mtbf_s = math.exp(min(kramers_k, math.log(1e12)))
+    return kramers_k, estimated_mtbf_s
 
 
 @app.get("/health")
@@ -74,3 +114,39 @@ def execute_cycle(req: CycleRequest) -> Dict[str, Any]:
         "delta_fragment": report.fragment.to_dict(),
         "output": report.output,
     }
+
+
+@app.post("/hardware/step")
+def execute_hardware_step(req: HardwareStepRequest) -> Dict[str, Any]:
+    global HARDWARE_STATUS
+    _, kernel = _get_kernel()
+    report, command = kernel.step_hardware_cycle(
+        raw_sensors=req.sensors,
+        raw_drive=req.raw_drive,
+        noise_sigma=req.noise_sigma,
+    )
+    stability_margin = report.audit.stability_margin if report.audit is not None else 0.0
+    if req.fault_injection == "polytope_surge" and command.gate_state != 2:
+        stability_margin = min(stability_margin, 0.04)
+        command = kernel.hardware_actuator_dispatch.dispatch_safe_command(
+            raw_drive=req.raw_drive,
+            kernel_directive=report.directive,
+            stability_margin=stability_margin,
+        )
+    kramers_k, estimated_mtbf_s = _kramers_estimate(stability_margin, req.noise_sigma)
+    HARDWARE_STATUS = {
+        "gate_state": command.gate_state,
+        "gate_label": GATE_LABELS.get(command.gate_state, "HALT_LOCKOUT"),
+        "kramers_k": kramers_k,
+        "estimated_mtbf_s": estimated_mtbf_s,
+        "dispatched_channels": command.dispatched_channels,
+        "vented_normal": bool(report.fragment.payload_json.get("skorokhod_vented", False)),
+        "directive": report.directive.mode,
+        "reason": report.directive.reason,
+    }
+    return dict(HARDWARE_STATUS)
+
+
+@app.get("/hardware/status")
+def get_hardware_status() -> Dict[str, Any]:
+    return dict(HARDWARE_STATUS)

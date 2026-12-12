@@ -123,6 +123,62 @@
     .vital-row { display: flex; flex-direction: column; gap: 3px; font-size: 0.76rem; font-family: var(--font-mono); }
     .vital-head { display: flex; justify-content: space-between; }
     .vital-glyph { font-family: var(--font-rune); color: var(--accent); margin-right: 4px; font-size: 0.92rem; }
+    .topos-telemetry {
+      display: flex; flex-wrap: wrap; gap: 5px; align-items: center;
+      font: 0.64rem var(--font-mono);
+    }
+    .topos-badge {
+      border: 1px solid var(--border-glow); border-radius: 6px; padding: 4px 6px;
+      background: rgba(0, 0, 0, 0.38); color: var(--text-main); white-space: nowrap;
+    }
+    button.topos-badge { font: inherit; }
+    .topos-badge.margin-good { color: #34d399; border-color: rgba(52, 211, 153, 0.55); }
+    .topos-badge.margin-warn { color: #fbbf24; border-color: rgba(251, 191, 36, 0.65); }
+    .topos-badge.margin-critical,
+    .topos-badge.obstruction-alert { color: #fb7185; border-color: rgba(251, 113, 133, 0.75); }
+    .topos-badge.obstruction-alert { animation: topos-alert-pulse 1.2s ease-in-out infinite; }
+    .topos-badge.gate-nominal { color: #34d399; border-color: rgba(52, 211, 153, 0.55); }
+    .topos-badge.gate-throttled { color: #fbbf24; border-color: rgba(251, 191, 36, 0.65); }
+    .topos-badge.gate-halt { color: #fb7185; border-color: rgba(251, 113, 133, 0.75); animation: topos-alert-pulse 1.2s ease-in-out infinite; }
+    .stress-panel-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .stress-panel {
+      display: flex; flex-direction: column; gap: 8px; padding: 10px;
+      border: 1px solid rgba(52, 211, 153, 0.24); border-radius: 8px;
+      background: rgba(0, 0, 0, 0.28); font-size: 0.76rem;
+    }
+    .stress-panel h3 { color: var(--accent); font: 0.72rem var(--font-mono); }
+    .stress-panel label { display: flex; justify-content: space-between; gap: 8px; }
+    .stress-panel input[type="range"] { margin: 0; padding: 0; accent-color: var(--accent); }
+    .stress-panel button { white-space: normal; }
+    .arena-controls { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; margin: 8px 0; }
+    .arena-controls input[type="range"] { flex: 1; min-width: 180px; accent-color: var(--accent); }
+    .arena-standings { width: 100%; border-collapse: collapse; margin: 8px 0; font: 0.74rem var(--font-mono); }
+    .arena-standings th, .arena-standings td { border: 1px solid rgba(52, 211, 153, 0.24); padding: 6px 8px; text-align: left; }
+    .arena-standings th { color: var(--accent); background: rgba(52, 211, 153, 0.08); }
+    #arena-round-log {
+      min-height: 100px; max-height: 30vh; overflow: auto; padding: 9px;
+      border: 1px solid #244736; border-radius: 7px; background: #07100c;
+      color: #a7f3d0; font: 0.7rem/1.45 var(--font-mono); white-space: pre-wrap;
+    }
+    #stress-modal-log {
+      min-height: 84px; max-height: 150px; overflow: auto; margin-top: 10px;
+      padding: 9px; border: 1px solid #244736; border-radius: 7px;
+      background: #07100c; color: #a7f3d0; font: 0.7rem/1.45 var(--font-mono);
+      white-space: pre-wrap; overflow-wrap: anywhere;
+    }
+    @media (max-width: 760px) {
+      .stress-panel-grid { grid-template-columns: 1fr; }
+    }
+    @keyframes topos-alert-pulse { 50% { box-shadow: 0 0 8px rgba(251, 113, 133, 0.5); } }
+    #topos-obstruction-drawer {
+      border: 1px solid var(--border-glow); border-radius: 7px; padding: 7px;
+      background: rgba(0, 0, 0, 0.42); font: 0.65rem/1.4 var(--font-mono);
+    }
+    #topos-obstruction-drawer[hidden] { display: none; }
+    .topos-drawer-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    #topos-obstruction-list { display: grid; gap: 5px; max-height: 120px; overflow-y: auto; margin-top: 6px; }
+    .topos-obstruction-entry { border-top: 1px solid rgba(255,255,255,0.12); padding-top: 4px; overflow-wrap: anywhere; }
+    .topos-obstruction-entry strong { color: #fb7185; }
     .bar-track { height: 6px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden; }
     .bar-fill { height: 100%; background: var(--accent); transition: width 0.4s ease; }
     .sigillum-strip {
@@ -299,6 +355,23 @@
   <main>
     <section class="panel panel-left">
       <h2>CUC v0.2 Homeostatic Vitals</h2>
+      <div class="topos-telemetry" aria-label="Topos telemetry">
+        <span class="topos-badge" id="badge-skorokhod" title="Cumulative dropped text characters and vital overflow count">Λ_H Vented: 0</span>
+        <span class="topos-badge margin-good" id="badge-margin">μ_K Margin: --</span>
+        <button class="topos-badge" id="badge-obstructions" type="button" aria-controls="topos-obstruction-drawer" aria-expanded="false">Obstructions: 0</button>
+        <span class="topos-badge gate-nominal" id="badge-gate-state">Gate: 0 SAFE_NOMINAL</span>
+        <span class="topos-badge" id="badge-kramers-mtbf">MTBF: -- s (k=--)</span>
+        <button class="topos-badge" id="pulse-hardware" type="button" title="Send a test sensor and actuator cycle to the local hardware API">Pulse HW</button>
+        <button class="topos-badge" id="btn-open-stress-modal" type="button" aria-controls="topos-stress-modal">Rules &amp; Stress</button>
+        <button class="topos-badge" id="btn-open-arena-modal" type="button" aria-controls="topos-arena-modal">Game Arena</button>
+      </div>
+      <div id="topos-obstruction-drawer" hidden>
+        <div class="topos-drawer-head">
+          <strong>Recent Topos Obstructions</strong>
+          <button id="topos-clear-ledger" type="button">Clear Ledger</button>
+        </div>
+        <div id="topos-obstruction-list" role="log" aria-live="polite">No obstructions recorded.</div>
+      </div>
       <div class="vital-row"><div class="vital-head"><span><span class="vital-glyph">ᚪ</span>O · Origin Integrity</span><span id="val-o">0.96</span></div><div class="bar-track"><div class="bar-fill" id="bar-o" style="width:96%"></div></div></div>
       <div class="vital-row"><div class="vital-head"><span><span class="vital-glyph">ᚬ</span>E · Expression Fidelity</span><span id="val-e">0.94</span></div><div class="bar-track"><div class="bar-fill" id="bar-e" style="width:94%"></div></div></div>
       <div class="vital-row"><div class="vital-head"><span><span class="vital-glyph">ᛯ</span>H · Historical Continuity</span><span id="val-h">0.92</span></div><div class="bar-track"><div class="bar-fill" id="bar-h" style="width:92%"></div></div></div>
@@ -458,9 +531,65 @@
     </div>
   </dialog>
 
+  <dialog id="topos-stress-modal" style="max-width:980px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;">
+      <h2>UNIVALENT RULE TRANSPORT &amp; FAULT INJECTION</h2>
+      <button id="btn-close-stress-modal" type="button">Close</button>
+    </div>
+    <div class="stress-panel-grid">
+      <section class="stress-panel" aria-labelledby="stress-rules-heading">
+        <h3 id="stress-rules-heading">Univalent Rule Transport (ua(e))</h3>
+        <label for="stress-upper-bound">Upper bound <output id="stress-upper-output">1.00</output></label>
+        <input id="stress-upper-bound" type="range" min="0.10" max="2.00" step="0.01" value="1.00" />
+        <label for="stress-darkness-ceiling">Darkness ceiling <output id="stress-darkness-output">0.150</output></label>
+        <input id="stress-darkness-ceiling" type="range" min="0.010" max="0.300" step="0.005" value="0.150" />
+        <button id="btn-apply-rule-inputs" type="button">Apply Inputs</button>
+        <button id="btn-valid-affine-scale" type="button">Test Valid Affine Scale (0.8x)</button>
+        <button id="btn-illegal-basin-collapse" type="button">Test Illegal Basin Collapse (OBS-RULE)</button>
+      </section>
+      <section class="stress-panel" aria-labelledby="stress-agent-heading">
+        <h3 id="stress-agent-heading">Byzantine Agent Spoof</h3>
+        <p>Three turns compare a 0.475 separatrix-hugging agent against honest 0.65 readings.</p>
+        <button id="btn-inject-agent-spoof" type="button">Inject 3-Turn Edge-Hugging Liar</button>
+      </section>
+      <section class="stress-panel" aria-labelledby="stress-hardware-heading">
+        <h3 id="stress-hardware-heading">Hardware Fault Injection</h3>
+        <p>Exercise the bounded actuator throttle and ADC rail lockout paths.</p>
+        <button id="btn-inject-polytope-surge" type="button">Inject Polytope Surge (Gate 1)</button>
+        <button id="btn-inject-adc-clip" type="button">Inject ADC Rail Clip s0=4095 (Gate 2 HALT)</button>
+      </section>
+    </div>
+    <pre id="stress-modal-log" role="log" aria-live="polite">Ready. Rule checks and fault-injection results will appear here.</pre>
+  </dialog>
+
+  <dialog id="topos-arena-modal" style="max-width:780px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;">
+      <h2>FOURCE-A COHERENCE GAME ARENA</h2>
+      <button id="btn-close-arena-modal" type="button">Close</button>
+    </div>
+    <p style="font-size:0.78rem;color:#94a3b8;line-height:1.45;">
+      Explore L1 consensus, stability margin, and shared-budget payoffs. Legacy defectors remain severed from active play.
+    </p>
+    <div class="arena-controls">
+      <label for="arena-human-move">Human move <output id="arena-human-move-value">0.65</output></label>
+      <input id="arena-human-move" type="range" min="0.0" max="1.5" step="0.01" value="0.65" />
+      <button id="btn-arena-play" type="button">Play 1 Round</button>
+      <button id="btn-arena-simulate" type="button">Sim 10 Rounds</button>
+      <button id="btn-arena-ask-strategist" type="button">Ask Strategist</button>
+      <button id="btn-arena-reset" type="button">Reset Arena</button>
+    </div>
+    <table class="arena-standings">
+      <thead><tr><th>Player</th><th>Type</th><th>Move</th><th>Rounds</th><th>Payoff</th></tr></thead>
+      <tbody id="arena-standings-body"></tbody>
+    </table>
+    <pre id="arena-round-log" role="log" aria-live="polite">Arena ready — no rounds played.</pre>
+  </dialog>
+
   
-    <script src="./app.js?v=324"></script>
-  <script src="./lumen_addons.js?v=6"></script>
+  <script src="./topos_guard.js?v=2"></script>
+  <script src="./game_arena.js"></script>
+  <script src="./app.js?v=326"></script>
+  <script src="./lumen_addons.js?v=8"></script>
   <script>
     function safeOpenWorkstation(relPath, toolKey) {
             if (toolKey === "Chronovisor" || toolKey === "chronovisor") {
