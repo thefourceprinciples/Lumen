@@ -905,8 +905,25 @@
       window.replayConservationSequence?.([]);
       window.appendChat?.('lumen', 'CUSUM accumulators reset to `0.00%` (`runs = 0`).', 'CUSUM // RESET');
     };
+    const replayBtn = document.createElement('button');
+    replayBtn.textContent = 'Replay Sequence';
+    replayBtn.title = 'Run deterministic 4-step 1.8% sub-threshold CUSUM replay sequence';
+    replayBtn.onclick = async () => {
+      const steps = [
+        { massInKg: 100, massOutKg: 98.2 },
+        { massInKg: 100, massOutKg: 98.2 },
+        { massInKg: 100, massOutKg: 98.2 },
+        { massInKg: 100, massOutKg: 98.2 }
+      ];
+      const out = await window.replayConservationSequence?.(steps, { facilityId: 'REPLAY-BENCHMARK' });
+      if (out) {
+        const lines = out.trajectory.map(t => `Step ${t.run}: Mass CUSUM=${t.massCusumPct}% | Breach=${t.breach}`).join('\n');
+        window.appendChat?.('lumen', `### DETERMINISTIC REPLAY SUMMARY // ${out.facilityId}\n${lines}\n- **Batch Digest:** \`sha256:${out.batchSha256.slice(0, 24)}…\``, 'CUSUM // REPLAY VERIFIED');
+      }
+    };
 
-    strip.append(diagBtn, expBtn, impBtn, impInput, astroBtn, physBtn, resetCusumBtn);
+    strip.append(diagBtn, expBtn, impBtn, impInput, astroBtn, physBtn, resetCusumBtn, replayBtn);
+
 
         const spcBtn = document.createElement('button');
     spcBtn.id = 'btn-spc-mode';
