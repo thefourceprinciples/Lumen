@@ -10,12 +10,13 @@
     if (!arena) return;
     const standingsBody = document.getElementById('arena-standings-body');
     const roundLog = document.getElementById('arena-round-log');
-    if (standingsBody) {
+       if (standingsBody) {
       standingsBody.replaceChildren();
       for (const player of arena.getStandings()) {
         const row = document.createElement('tr');
+        const weightTag = Number.isFinite(player.trustWeight) ? ` [W=${player.trustWeight.toFixed(2)}]` : '';
         const values = [
-          player.name,
+          `${player.name}${weightTag}`,
           player.kind,
           Number(player.move).toFixed(2),
           String(player.rounds),
@@ -31,9 +32,10 @@
     }
     if (roundLog) {
       const context = arena.getStrategistContext();
-      const recentRounds = arena.log.slice(-12).map(record =>
-        `Round ${record.round}: L1 consensus=${record.consensusL1.toFixed(3)}, μ_K=${record.stabilityMargin?.toFixed(3) ?? '--'}, budget used=${record.sharedBudgetUsed.toFixed(3)}, remaining=${record.sharedBudgetRemaining.toFixed(3)}`
-      );
+      const recentRounds = arena.log.slice(-12).map(record => {
+        const slashNote = record.slashedPlayers?.length ? ` | SLASHED: ${record.slashedPlayers.join(', ')}` : '';
+        return `Round ${record.round}: L1 consensus=${record.consensusL1.toFixed(3)}, μ_K=${record.stabilityMargin?.toFixed(3) ?? '--'}, budget rem=${record.sharedBudgetRemaining.toFixed(3)}${slashNote}`;
+      });
       const header = `Round ${context.round} | L1 consensus ${context.l1Consensus.value?.toFixed(3) ?? '--'} | μ_K ${context.stabilityMargin?.toFixed(3) ?? '--'} | Shared budget ${context.sharedPolytopeBudget.remaining.toFixed(3)} / ${context.sharedPolytopeBudget.total.toFixed(3)}\nActive: ${context.activeFourceAPlayers.join(', ')}\nSevered: ${context.severedLegacyArchetypes.join(', ')}`;
       roundLog.textContent = [header, ...recentRounds].join('\n');
       roundLog.scrollTop = roundLog.scrollHeight;
@@ -924,6 +926,46 @@
     }
     updateToposTelemetryBadges();
   }, 1800);
+    // 7. Double-Entry Physical Conservation Auditor (Energy, Mass, Airflow)
+  window.verifyPhysicalConservation = async function({
+    facilityId = 'FACILITY-ALPHA',
+    energyInKwh = 100, energyOutKwh = 98.5,
+    massInKg = 50, massOutKg = 49.4,
+    airflowInCfm = 1200, airflowOutCfm = 1192,
+    tolerancePct = 0.03
+  } = {}) {
+    const calcResidual = (inp, out) => {
+      const delta = Number((inp - out).toFixed(4));
+      const ratio = inp > 0 ? Math.abs(delta) / inp : 0;
+      return { delta, ratio: Number(ratio.toFixed(4)), breach: ratio > tolerancePct };
+    };
+    const energy = calcResidual(energyInKwh, energyOutKwh);
+    const mass = calcResidual(massInKg, massOutKg);
+    const airflow = calcResidual(airflowInCfm, airflowOutCfm);
+    const anyBreach = energy.breach || mass.breach || airflow.breach;
+
+    if (anyBreach) {
+      window.LumenToposGuard?.skorokhod?.recordObstruction({
+        code: 'OBS-CONSERVATION-RESIDUAL',
+        source: facilityId,
+        defect: 'Double-entry mass/energy conservation breach',
+        detail: `ΔE=${energy.delta}kWh, ΔM=${mass.delta}kg, ΔQ=${airflow.delta}CFM`,
+        timestamp: new Date().toISOString()
+      });
+      updateToposTelemetryBadges();
+    }
+
+    const seal = typeof computeSha256 === 'function'
+      ? await computeSha256(`${facilityId}|E=${energy.delta}|M=${mass.delta}|Q=${airflow.delta}`)
+      : 'offline';
+    const verdict = anyBreach ? 'BREACH DETECTED [ᛰ → ᚺ → ᛁ]' : 'CONSERVATION BALANCED [ᛢ → ᛥ → ᛪ]';
+    window.appendChat?.(
+      'lumen',
+      `### DOUBLE-ENTRY PHYSICAL AUDIT // ${facilityId}\n- **Energy Residual (ΔE):** ${energy.delta} kWh (${(energy.ratio * 100).toFixed(2)}%)\n- **Mass/Reagent Residual (ΔM):** ${mass.delta} kg (${(mass.ratio * 100).toFixed(2)}%)\n- **Airflow Residual (ΔQ):** ${airflow.delta} CFM (${(airflow.ratio * 100).toFixed(2)}%)\n- **Gate Verdict:** **${verdict}** · \`sha256:${seal.slice(0, 16)}…\``,
+      anyBreach ? 'CONSERVATION // QUARANTINE ALERT' : 'CONSERVATION // VERIFIED'
+    );
+    return { facilityId, energy, mass, airflow, anyBreach, sha256: seal };
+  };
 })();
 
 // Auto-detect incoming Hoshi Garden handoff payload on load or tab focus
