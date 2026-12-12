@@ -6,7 +6,7 @@
 * **What It Does:** A deterministic AI verification workstation, Statistical Process Control (SPC) drift monitor, and cryptographic provenance gate. Paste a SHA-256 audit payload from **Fource-MD Kernel** or **Chronovisor** into **2. Systems & CAD Engineer** or **1. Historical Forensics**, or run live conservation & commit-reveal benchmarks directly in the browser.
 * **Full Technical & Operator Manual:** [USER_GUIDE.md](USER_GUIDE.md) | **Backend Engine:** [https://github.io](https://thefourceprinciples.github.io/hoshi-engine/hoshi/index.html)
 
-> **AI & Agent Discovery:** [`llms.txt`](https://github.io) · [A2A `agent-card.json`](https://github.io) · [`governance.json`](https://github.io)
+> **AI & Agent Discovery:** [`llms.txt`][(https://github.io)](https://github.com/thefourceprinciples/Lumen/blob/main/llms.txt) · [A2A `agent-card.json`](https://github.io) · [`governance.json`](https://github.io)
 
 **Lumen** is a zero-dependency, browser-based **Epistemic Knowledge Operating System (KOS) and verification runtime**. Instead of trusting raw LLM outputs or incomplete operational claims, Lumen wraps local and cloud models (Ollama, Groq, OpenRouter) inside a deterministic rule engine that **integrates slow sub-threshold drift (CUSUM), quantifies unmeasured blind spots, enforces salted SHA-256 Commit-Reveal consensus, and seals every audit artifact with Web Crypto `SHA-256`**.
 
