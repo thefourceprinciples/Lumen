@@ -878,10 +878,6 @@
     impBtn.textContent = 'Import Capsule';
     impBtn.onclick = () => impInput.click();
 
-    const astroBtn = document.createElement('button');
-    astroBtn.textContent = 'Oracle Astrolabe';
-    astroBtn.onclick = () => window.open(ASTRO_URL, '_blank');
-
         const physBtn = document.createElement('button');
     physBtn.textContent = 'Physical Audit';
     physBtn.title = 'Pull live hardware telemetry (or run 1.8% sub-threshold CUSUM leak probe)';
@@ -922,7 +918,7 @@
       }
     };
 
-    strip.append(diagBtn, expBtn, impBtn, impInput, astroBtn, physBtn, resetCusumBtn, replayBtn);
+    strip.append(diagBtn, expBtn, impBtn, impInput, physBtn, resetCusumBtn, replayBtn);
 
 
         const spcBtn = document.createElement('button');
