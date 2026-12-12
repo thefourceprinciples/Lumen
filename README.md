@@ -83,7 +83,6 @@ Lumen acts as the central routing console and SHA-256 provenance verifier across
 * `scripts/gatekeep_audit.py` & `tests/test_gatekeep_audit.py` — Automated DNS split-horizon, round-trip payload SHA-256, and asymmetric API filtering diagnostics (attested via GitHub Actions Sigstore provenance)
 * `USER_GUIDE.md` — Detailed mathematical derivations, UI tour & Hoshi integration guide
 
-## License & Copyright
 
 ## License & Copyright
 
