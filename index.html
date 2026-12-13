@@ -713,9 +713,15 @@
         });
         ctx.shadowBlur = 0;
         if (lbl) {
-          lbl.innerHTML = bindBuffer.length
+          const merkCount = bindBuffer.filter(it => it.pol === -1).length;
+          const verdict = !bindBuffer.length
+            ? ""
+            : merkCount > 0
+              ? ` <span style="color:#fb7185; font-family:var(--font-mono); font-size:0.72rem;">[MERKSTAVE QUARANTINE: ${merkCount} FAULT]</span>`
+              : ` <span style="color:#34d399; font-family:var(--font-mono); font-size:0.72rem;">[COHERENT SEAL: +${bindBuffer.length}]</span>`;
+          lbl.innerHTML = (bindBuffer.length
             ? bindBuffer.map(it => it.pol === -1 ? `<span class="glyph-merk">-${it.glyph}</span>` : it.glyph).join(" + ")
-            : "(EMPTY STAVE)";
+            : "(EMPTY STAVE)") + verdict;
         }
       }
       function togglePolarityMode() {
@@ -726,7 +732,13 @@
           btn.classList.toggle("merk-toggle-active", activePolarityMode === -1);
         }
         document.querySelectorAll(".rune-card.vec").forEach(card => {
-          card.classList.toggle("merk-active", activePolarityMode === -1);
+          const isMerk = activePolarityMode === -1;
+          card.classList.toggle("merk-active", isMerk);
+          const opEl = card.querySelector(".rune-op-sm");
+          if (opEl && opEl.dataset.baseOp) {
+            opEl.textContent = isMerk ? `MERK:${opEl.dataset.baseOp}` : opEl.dataset.baseOp;
+            opEl.style.color = isMerk ? "#fb7185" : "var(--accent)";
+          }
         });
       }
 
@@ -857,7 +869,7 @@
                 <span class="rune-uni-tag">#${r.id} &bull; ${r.uni}</span>
               </div>
               <div class="rune-title-sm">${r.name}</div>
-              <div class="rune-op-sm">${r.op}</div>
+              <div class="rune-op-sm" data-base-op="${r.op}">${r.op}</div>
             `;
             card.onclick = () => {
               const isMerk = activePolarityMode === -1 && r.sym !== "invariant";
