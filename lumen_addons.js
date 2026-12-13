@@ -474,6 +474,15 @@
         directive: `BLOCKED BY ${gate.sig}: Clear D(t) <= 0.150 or attach a verified Tier-A source via Parse File.`
       };
     }
+    if (String(gate.sig).includes('-')) {
+      return {
+        allowed: false,
+        gate,
+        stateEval,
+        allow_almanac_write: false,
+        directive: `QUARANTINED BY ${gate.sig}: Merkstave defector vector detected. Othala (ᛟ) writes and generation locked.`
+      };
+    }
     if (st.driftMode || String(gate.sig).startsWith('ᛈ')) {
       return {
         allowed: true,
@@ -800,6 +809,11 @@
         const recomputed = await computeSha256(sealMaterial);
         if (recomputed !== String(cap.sigillum_sha256 || '').trim()) {
           window.appendChat('lumen', `**Capsule Tamper Detected [ᛰ → ᚺ → ᛁ]:** SHA-256 seal mismatch on \`${file.name}\`.`, 'FEDERATION // CAPSULE REJECTED');
+          return;
+        }
+        const incomingSig = String(cap.rune_sig || '');
+        if (/(^|→|\s)[-~]/.test(incomingSig) || incomingSig.includes('ᛰ') || incomingSig.includes('ᛉ')) {
+          window.appendChat('lumen', `**Merkstave / Breaker Flag Detected [${incomingSig}]:** Capsule \`${file.name}\` carries an active fault signature and was quarantined.`, 'FEDERATION // CAPSULE REJECTED');
           return;
         }
         const writeGate = window.resolveRuneControlEnvelope();
