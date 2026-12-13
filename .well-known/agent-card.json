@@ -3,7 +3,7 @@
   "protocol": "A2A-CUC-32",
   "name": "Lumen — Garden Curator & 10-Workstation KOS",
   "description": "Local-first Neuro-Symbolic Knowledge Operating System wrapping probabilistic LLMs inside Coherence Under Constraint (C = O * E * H * X), 32-Rune pre-inference control gates, SHA-256 provenance, and Tenebris circuit breakers (D(t) <= 0.150).",
-  "url": "https://thefourceprinciples.github.io/Lumen/"
+  "url": "https://thefourceprinciples.github.io/Lumen/",
   "llms_txt": "https://thefourceprinciples.github.io/Lumen/llms.txt",
   "governing_protocol": "https://thefourceprinciples.github.io/Lumen/GARDEN_PROTOCOL.md",
   "license": "AGPL-3.0-only",
@@ -32,10 +32,10 @@
     { "id": 9, "key": "scholar", "name": "Scholar-Author (900-Page Monograph Engine)", "zone": "ZONE-100" }
   ],
   "ecosystem_nodes": {
-    "hoshi_engine": "https://github.io",
-    "rune_forge": "https://github.com/rune-forge",
-    "fource_cuc_core": "https://github.com/fource-cuc-core",
-    "fource_md_kernel": "https://github.com/fource-md-kernel",
-    "oracle_astrolabe": "https://github.io"
+    "hoshi_engine": "https://thefourceprinciples.github.io/hoshi-engine/hoshi/index.html",
+    "rune_forge": "https://thefourceprinciples.github.io/rune-forge/",
+    "fource_cuc_core": "https://thefourceprinciples.github.io/fource-cuc-core/",
+    "fource_md_kernel": "https://thefourceprinciples.github.io/fource-md-kernel/",
+    "oracle_astrolabe": "https://thefourceprinciples.github.io/oracle-astrolabe/"
   }
 }
