@@ -48,29 +48,33 @@
     const lambda = clampVital("lambda");
     const C = O * E * H * X;
     const interfaceMismatch = state.attachedContext ? 0.01 : 0.0;
+    const textPen = unverifiedPenalty(text);
+
+    const merkstaveFaults = [];
+    if (textPen > 0) merkstaveFaults.push("-ᚨ");
+    if (state.attachedQuarantined || (skorokhod && skorokhod.vitalOverflow > 0)) merkstaveFaults.push("-ᛉ");
+    if (O > 0 && O < 0.50) merkstaveFaults.push("-ᚪ");
+    if (E > 0 && E < 0.50) merkstaveFaults.push("-ᚬ");
+
+    const merkPenalty = Math.min(0.24, merkstaveFaults.length * 0.08);
     const darkness = Math.max(
       0,
-      0.25 * (1 - C) + 0.25 * lambda + 0.25 * interfaceMismatch + unverifiedPenalty(text)
+      0.25 * (1 - C) + 0.25 * lambda + 0.25 * interfaceMismatch + textPen + merkPenalty
     );
     const obstructions = [];
     if (O === 0) obstructions.push("Origin integrity collapsed");
     if (E === 0) obstructions.push("Expression fidelity collapsed");
     if (H === 0) obstructions.push("Historical continuity collapsed");
     if (X === 0) obstructions.push("Resonance stability collapsed");
+    if (merkstaveFaults.length) obstructions.push(`Merkstave fault active: ${merkstaveFaults.join(", ")}`);
     const darknessCeiling = activeRuleSpec.darknessCeiling;
     if (darkness >= darknessCeiling) obstructions.push(`Darkness ${darkness.toFixed(4)} reached ceiling ${darknessCeiling.toFixed(3)}`);
 
     return {
-      O,
-      E,
-      H,
-      X,
-      lambda,
-      C,
-      darkness,
-      darknessCeiling,
+      O, E, H, X, lambda, C, darkness, darknessCeiling,
       stabilityMargin: darknessCeiling - darkness,
       halted: darkness >= darknessCeiling || C <= 0 || X <= 0,
+      merkstaveFaults,
       obstructions
     };
   }
@@ -78,44 +82,26 @@
   function runeSignature(evalText = "") {
     const state = window.LUMEN_STATE || {};
     const stateEval = evaluateSystemState(state, evalText);
-    if (stateEval.halted) {
-      return {
-        sig: "ᛰ → ᚺ → ᛁ",
-        status: "HALT D(t) (ᛰ)",
-        halted: true,
-        C: stateEval.C,
-        darkness: stateEval.darkness,
-        obstructions: stateEval.obstructions
-      };
-    }
-    if (state.driftMode) {
-      return {
-        sig: "ᛈ → ᛒ → ᛢ",
-        status: "SANDBOX DRIFT (ᛈ)",
-        halted: false,
-        C: stateEval.C,
-        darkness: stateEval.darkness,
-        obstructions: stateEval.obstructions
-      };
-    }
-    if (state.attachedContext) {
-      return {
-        sig: "ᛡ → ᛥ → ᛪ",
-        status: "TIER-A SEALED (ᛪ)",
-        halted: false,
-        C: stateEval.C,
-        darkness: stateEval.darkness,
-        obstructions: stateEval.obstructions
-      };
-    }
-    return {
-      sig: "ᛢ → ᛥ → ᛪ",
-      status: "SEALED (ᛪ)",
-      halted: false,
+    const base = {
       C: stateEval.C,
       darkness: stateEval.darkness,
+      merkstaveFaults: stateEval.merkstaveFaults,
       obstructions: stateEval.obstructions
     };
+    if (stateEval.halted) {
+      return { ...base, sig: "ᛰ → ᚺ → ᛁ", status: "HALT D(t) (ᛰ)", halted: true };
+    }
+    if (stateEval.merkstaveFaults.length > 0) {
+      const primary = stateEval.merkstaveFaults[0];
+      return { ...base, sig: `${primary} → ᚾ → ᛉ`, status: `MERKSTAVE (${primary})`, halted: false };
+    }
+    if (state.driftMode) {
+      return { ...base, sig: "ᛈ → ᛒ → ᛢ", status: "SANDBOX DRIFT (ᛈ)", halted: false };
+    }
+    if (state.attachedContext) {
+      return { ...base, sig: "ᛡ → ᛥ → ᛪ", status: "TIER-A SEALED (ᛪ)", halted: false };
+    }
+    return { ...base, sig: "ᛢ → ᛥ → ᛪ", status: "SEALED (ᛪ)", halted: false };
   }
 
   function auditAgentStack(records) {
