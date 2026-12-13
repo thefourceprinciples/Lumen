@@ -82,6 +82,12 @@ Displayed in the top header pill (`#header-rune-sig`), the 3D hologram's outer 3
 ### 3.4 Composite Bind-Rune Stave Forge
 Clicking **`32-Rune Kernel`** (or the header rune pill) opens the interactive **32-Rune Inspector & Bind-Rune Forge**. Clicking any rune tile inspects its Unicode point, symmetry class, and deterministic rule while weaving its geometric vector strokes onto a shared central stave (`ᛁ`), exportable as a transparent `.png` seal.
 
+### 3.5 Dual-Polarity Merkstave Runes (`+1` / `-1`) & Runtime Self-Modification
+Lumen is **boundedly self-modifying at runtime**: rather than rewriting static source files, she dynamically updates her active rule thresholds (`ua(e)`), persistent Almanac memory graph (`Othala ᛟ`), and pre-inference system directives while maintaining a cryptographic audit trail:
+
+* **Upright (`+1`) vs. Merkstave (`-1`) Polarity:** Inside the **Composite Bind-Rune Forge**, toggling **Polarity: -1 Merkstave** inverts the 19 asymmetric `signed_vector` runes vertically (`scaleY(-1)`) and activates their `MERK:` fault opcodes (`-ᚨ` semantic distortion, `-ᛉ` silo breach, `-ᚪ` structural drift, `-ᚬ` runaway load). Attempting to invert any of the 13 symmetrical `invariant` runes triggers an automatic **`[INVARIANT LOCK]`** block.
+* **Lineage & Diff Tracking (`Delta ᛢ` + `Sigillum ᛪ`):** Every runtime rule transport, Almanac seed append, and 9-point **`Run Diagnostics`** (`Mannaz ᛗ` + `Speculum ᛥ`) self-audit is logged in the Garden Gate / Obstruction Ledger and sealed with a `Web Crypto SHA-256` hash.
+
 ---
 
 ## 4. BrailleStream Telemetry & The Garden Protocol
