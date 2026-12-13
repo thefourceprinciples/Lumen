@@ -52,7 +52,7 @@
 
     const merkstaveFaults = [];
     if (textPen > 0) merkstaveFaults.push("-ᚨ");
-    if (state.attachedQuarantined || (skorokhod && skorokhod.vitalOverflow > 0)) merkstaveFaults.push("-ᛉ");
+    if (state.attachedQuarantined || (skorokhod && skorokhod.activeVitalOverflows && skorokhod.activeVitalOverflows.size > 0)) merkstaveFaults.push("-ᛉ");
     if (O > 0 && O < 0.50) merkstaveFaults.push("-ᚪ");
     if (E > 0 && E < 0.50) merkstaveFaults.push("-ᚬ");
 
