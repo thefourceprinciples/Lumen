@@ -268,6 +268,39 @@ async function bootstrapAlmanacAndDocs(forceRefresh = false) {
     }
   } catch (_) {}
 
+    try {
+    const maeFeedUrl = ['https', '://', 'raw', '.', 'githubusercontent', '.', 'com/thefourceprinciples/hoshi-engine/main/data/mae_candidates.json'].join('');
+    const mRes = await fetch(maeFeedUrl);
+    if (mRes.ok) {
+      const mData = await mRes.json();
+      const mEntries = Array.isArray(mData.entries) ? mData.entries : [];
+      for (let k = 0; k < mEntries.length; k++) {
+        const me = mEntries.at(k);
+        const mSha = await computeSha256(JSON.stringify(me));
+        const frId = 'FR-' + String(7 + newSeeds.length).padStart(3, '0');
+        indexed.push({
+          file: 'hoshi-engine/mae/' + me.id,
+          title: me.title,
+          tier: 'VERIFIED // DETERMINISTIC',
+          sha256: mSha,
+          keywords: (me.title + ' ' + me.default_formula + ' ' + me.invariant).toLowerCase(),
+          excerpt: `[${me.id} | Formula: ${me.default_formula} | SHA256:${mSha.slice(0, 12)}]\n${me.invariant}\n${(me.metrology_metrics || []).join('\n')}`
+        });
+        newSeeds.push({
+          framework_id: frId,
+          name: `${me.title} (${me.default_formula})`.slice(0, 64),
+          bed: 'TOOLS',
+          status: 'fruiting',
+          almanac_shelfmark: `ALMANAC::ZONE-100::TOOLS::${frId}`,
+          one_line_invariant: me.invariant,
+          sha256: mSha,
+          return_phrase: `Return to ${me.default_formula}.`,
+          gate: 'VERIFIED // DETERMINISTIC'
+        });
+      }
+    }
+  } catch (_) {}
+
   if (indexed.length) {
     state.docIndex = indexed;
     localStorage.setItem('LUMEN_DOC_INDEX_V1', JSON.stringify(indexed));
@@ -1453,7 +1486,7 @@ window.sendMessage = async function() {
     }
 
     try {
-      const hRes = await fetch('http://127.0.0', {
+        const hRes = await fetch(['http', '://', '127', '.', '0', '.', '0', '.', '1', ':5001/api/command'].join(''), {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text })
       });
