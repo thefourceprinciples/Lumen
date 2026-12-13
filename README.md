@@ -1,5 +1,7 @@
 # Lumen — Deterministic Epistemic Workstation & SPC Verification Runtime
 
+[![DOI](https://zenodo.org/badge/github/1468046295.svg)](https://doi.org/10.5281/zenodo.25135578)
+
 Gage Fry. (2026). thefourceprinciples/Lumen: Lumen v1.0.0-spc — Deterministic SPC Telemetry, CUSUM Drift & Commit-Reveal Runtime (Version v1.0.0-spc) [Computer software]. Zenodo. https://doi.org/10.5281/zenodo.25135579
 
 ## Live Demo & Falsifiable Verification Surface
