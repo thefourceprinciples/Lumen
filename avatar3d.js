@@ -238,7 +238,7 @@ function animate() {
 
   const st = window.LUMEN_STATE || { persona: 'base', form: 'character', layout: 'docked', porchMode: false, driftMode: false };
   const sigText = document.getElementById('header-rune-sig')?.textContent || '';
-  const isHalt = sigText.includes('ᛰ') || sigText.includes('ᛉ');
+  const isHalt = sigText.includes('ᛰ') || sigText.includes('ᛉ') || sigText.includes('-');
   const hex = isHalt ? 0xf87171 : (PALETTES[st.persona] || 0x34d399);
 
   matHoloWire.color.setHex(hex);
