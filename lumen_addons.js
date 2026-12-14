@@ -729,7 +729,7 @@
     applyTelemetryVisibility();
   }
 
-  // 4. Plain-English Alert Footers
+  // 4A. Plain-English Alert Footers
   function getHumanTakeaway(meta, text) {
     const m = String(meta || '').toUpperCase();
     const t = String(text || '');
@@ -770,6 +770,7 @@
       }
     };
   }
+  
   // 4B. Universal Continue Thought (Smart Fallback Memory + Inline Truncation Detector)
   function isLikelyTruncated(rawText) {
     const str = String(rawText || '').trim();
@@ -858,6 +859,72 @@
       }
     };
   }
+  
+  // 4C. Dynamic Archetype Placeholders & Smart Empty-Box Execution
+  const ARCHETYPE_PLACEHOLDERS = {
+    base: 'Enter a multi-domain goal to decompose & route, or type Plant / Garden Harvest...',
+    detective: 'Enter a historical event, primary witness, or timeline to audit against Tier-1 constraints...',
+    engineer: 'Enter a mechanical assembly, tolerance stack, or physics subsystem for a 3-pass R&D audit...',
+    oracle: 'Enter comparative motifs, texts, or philosophical frameworks to map structural invariants...',
+    apothecary: 'Enter a compound, genetic pathway, or upload a biomedical study via Parse File...',
+    advocate: 'Paste a contract clause, upload an agreement via Parse File, or click Run for Sample Ops Audit...',
+    architect: 'Describe a spatial, UI, acoustic, or narrative system to draft a constraint-driven spec...',
+    strategist: 'Describe a multi-actor system, incentive bottleneck, or phased capital stack to model...',
+    pedagogue: 'Enter a complex math, engineering, or code concept to scaffold into plain-English steps...',
+    scholar: 'Enter your treatise title or core thesis to generate a 16-section Master Monograph Blueprint...'
+  };
+
+  const DEFAULT_TURNKEY_PROMPTS = {
+    base: 'Decompose and rank priorities via C = O * E * H * X for building a self-verifying local-first research workstation.',
+    detective: 'Audit surviving primary witnesses vs. later elaborations for the Gospel of Mary (Papyrus Berolinensis 8502) under Tier-1 constraints.',
+    engineer: 'Audit thermal, structural, and galvanic boundary constraints for a 316L stainless steel vs. Ti-6Al-4V marine sensor housing.',
+    oracle: 'Map structural isomorphisms between Egyptian Ma’at dynamic equilibrium and Coherence Under Constraint (C = O * E * H * X).',
+    apothecary: 'Compare peer-reviewed literature vs. traditional ethnobotanical records on Sulforaphane Nrf2 pathway activation and clinical safety boundaries.',
+    advocate: 'Commercial Vendor & Equipment Service Agreement (36-month auto-renewal, 14% price hike, POS data license, liability cap)',
+    architect: 'Draft a low-glare dark-mode industrial telemetry cockpit specification optimizing scannability and progressive disclosure.',
+    strategist: 'Model multi-agent incentives and asymmetric trust-weight slashing in a salted Commit–Reveal verification network.',
+    pedagogue: 'Explain Fiedler algebraic connectivity (lambda_2) and saddle-node bifurcation thresholds from first principles.',
+    scholar: 'Constrained Relational Persistence: A Cross-Domain Treatise on Bioelectric, Algebraic, and Epistemic Coherence'
+  };
+
+  function syncArchetypePlaceholder(personaKey) {
+    const box = document.getElementById('prompt-input');
+    if (box) {
+      box.placeholder = ARCHETYPE_PLACEHOLDERS[personaKey] || ARCHETYPE_PLACEHOLDERS.base;
+    }
+  }
+
+  const prevSetPersonaForPlaceholder = window.setPersona;
+  if (typeof prevSetPersonaForPlaceholder === 'function') {
+    window.setPersona = function(p) {
+      prevSetPersonaForPlaceholder.apply(this, arguments);
+      syncArchetypePlaceholder(p);
+    };
+  }
+
+  const origRunArchetypePipeline = window.runArchetypePipeline;
+  if (typeof origRunArchetypePipeline === 'function') {
+    window.runArchetypePipeline = async function() {
+      const box = document.getElementById('prompt-input');
+      const st = window.LUMEN_STATE || {};
+      const persona = st.persona || 'base';
+
+      if (box && !box.value.trim()) {
+        if (st.attachedContext) {
+          box.value = `Audit and synthesize the attached Tier-A source witness (${st.attachedContext.length.toLocaleString()} chars) under ${persona.toUpperCase()} constraints.`;
+        } else if (persona === 'advocate' && typeof window.loadSampleOpsAudit === 'function') {
+          await window.loadSampleOpsAudit();
+        } else {
+          box.value = DEFAULT_TURNKEY_PROMPTS[persona] || DEFAULT_TURNKEY_PROMPTS.base;
+        }
+      }
+      return origRunArchetypePipeline.apply(this, arguments);
+    };
+  }
+
+  // Initialize placeholder for active persona on load
+  syncArchetypePlaceholder(window.LUMEN_STATE?.persona || 'base');
+
   // 5. Universal Starter Templates (All 10 Archetypes)
   const STARTER_MAP = {
     base: new Array(
