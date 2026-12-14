@@ -1235,6 +1235,230 @@
 
   // Enforce initial visibility on load
   setTimeout(() => syncLeftBioCardVisibility(window.LUMEN_STATE?.persona || 'base'), 80);
+  // 4G. Live Fource-MD (CIF-MS-000 / CIF-MD-000) BroadcastChannel Bridge & Parametric SVG CAD Drafter
+  let latestFourceMdPacket = null;
+
+  function setupFourceMdBridge() {
+    const leftPanel = document.querySelector('.panel-left');
+    if (!leftPanel || document.getElementById('fource-md-live-card')) return;
+
+    const mdCard = document.createElement('div');
+    mdCard.id = 'fource-md-live-card';
+    mdCard.style.cssText = 'border:1px solid var(--border-glow);border-radius:7px;padding:7px 9px;background:rgba(0,0,0,0.42);font:0.68rem/1.4 var(--font-mono);display:none;flex-direction:column;gap:4px;';
+    mdCard.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="color:var(--accent);font-weight:700;">FOURCE-MD // CIF-MS+MD</span>
+        <button id="btn-launch-forcemd" type="button" style="padding:2px 6px;font-size:0.64rem;">Open Kernel</button>
+      </div>
+      <div id="fource-md-status" style="color:#94a3b8;">Standby — Open Fource-MD in a 2nd tab to lock live CAD &amp; material specs.</div>
+    `;
+
+    const bioCard = document.getElementById('bio-lattice-live-card');
+    const sigStrip = leftPanel.querySelector('.sigillum-strip');
+    const anchor = bioCard || sigStrip;
+    if (anchor) anchor.insertAdjacentElement('afterend', mdCard);
+
+    document.getElementById('btn-launch-forcemd')?.addEventListener('click', () => {
+      window.open(`${GH_ROOT}/fource-md-kernel/`, '_blank', 'noopener');
+    });
+
+    if ('BroadcastChannel' in window) {
+      const mdChan = new BroadcastChannel('fource-md-cuc-32');
+      let lastMdSeen = 0;
+      mdChan.onmessage = ev => {
+        const msg = ev.data;
+        if (!msg || msg.kind !== 'FOURCE_MD_AUDIT' || !msg.payload) return;
+        lastMdSeen = Date.now();
+        latestFourceMdPacket = msg.payload;
+
+        const st = window.LUMEN_STATE;
+        if (st && st.persona === 'engineer') {
+          st.attachedContext = JSON.stringify(msg.payload, null, 2);
+          st.attachedHash = msg.audit_root_hash || '';
+          st.attachedQuarantined = false;
+          if (st.vitals) st.vitals.O = 1.00;
+          if (typeof updateVitalsUI === 'function') updateVitalsUI(st.attachedContext);
+        }
+
+        const stEl = document.getElementById('fource-md-status');
+        if (stEl) {
+          const ms = msg.payload.materials_state || {};
+          const ok = msg.payload.passed !== false;
+          stEl.style.color = ok ? '#34d399' : '#fbbf24';
+          stEl.textContent = `${ms.name || 'Alloy'} · E=${ms.E ?? '--'} GPa · Sy=${ms.Sy ?? '--'} MPa · C_F=${ms.C_F ?? ms.cGlobal ?? '--'} · SHA256:${String(msg.audit_root_hash || '').slice(0, 10)}…`;
+        }
+      };
+
+      setInterval(() => {
+        if (lastMdSeen && Date.now() - lastMdSeen > 5000) {
+          lastMdSeen = 0;
+          const stEl = document.getElementById('fource-md-status');
+          if (stEl) {
+            stEl.style.color = '#94a3b8';
+            stEl.textContent = 'Kernel link idle — Last audit cached in working memory.';
+          }
+        }
+      }, 2500);
+    }
+  }
+  window.renderParametricCadBlueprint = function() {
+    const pkt = latestFourceMdPacket || {};
+    const ms = pkt.materials_state || {};
+    const pf = pkt.geometry?.pressfit || {};
+
+    const jobId = pkt.job_id || 'JOB-2026-001';
+    const partName = pkt.part_name || 'Pressure Housing / Press-Fit Hub Assembly';
+    const matName = ms.name || 'Ti-6Al-4V / 316L Screening Baseline';
+    const eGpa = ms.E ?? 113.8;
+    const syMpa = ms.Sy ?? 880;
+    const seMpa = ms.Se ?? 437;
+    const cGlobal = ms.C_F ?? ms.cGlobal ?? 0.96;
+    const hashStr = pkt.audit_root_hash || 'UNSEALED-SCREENING-DRAFT';
+
+    const dIn = Number.isFinite(pf.d) && pf.d > 0 ? pf.d : 35;
+    const dOut = Number.isFinite(pf.Do) && pf.Do > dIn ? pf.Do : 75;
+    const len = Number.isFinite(pf.L) && pf.L > 0 ? pf.L : 35;
+    const deltaD = Number.isFinite(pf.deltaD) ? pf.deltaD : 0.044;
+    const wall = +((dOut - dIn) / 2).toFixed(2);
+    const pContact = pf.pText || '118.4 MPa';
+    const sfSlip = pf.sfSlip || '2.35×';
+
+    const scale = Math.min(180 / Math.max(dOut, 1), 220 / Math.max(len, 1));
+    const drawLen = Math.round(len * scale);
+    const drawDo = Math.round(dOut * scale);
+    const drawDi = Math.round(dIn * scale);
+    const cx = 210;
+    const cy = 155;
+    const x0 = cx - Math.round(drawLen / 2);
+    const yOuterTop = cy - Math.round(drawDo / 2);
+    const yInnerTop = cy - Math.round(drawDi / 2);
+    const yInnerBot = cy + Math.round(drawDi / 2);
+    const yOuterBot = cy + Math.round(drawDo / 2);
+
+    const svgMarkup = `
+      <svg id="lumen-cad-svg" xmlns="http://w3.org/2000/svg" viewBox="0 0 760 400" style="width:100%;height:auto;background:#040b12;border:1px solid #38bdf8;border-radius:8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">
+        <defs>
+          <pattern id="secHatch" width="8" height="8" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
+            <line x1="0" y1="0" x2="0" y2="8" stroke="#38bdf8" stroke-width="1" stroke-opacity="0.45" />
+          </pattern>
+        </defs>
+        <rect x="8" y="8" width="744" height="384" fill="none" stroke="#38bdf8" stroke-width="1.5" />
+        <line x1="8" y1="36" x2="752" y2="36" stroke="#1e293b" stroke-width="1" />
+        <text x="18" y="26" fill="#38bdf8" font-size="12" font-weight="bold">SECTION VIEW A-A // ORTHOGRAPHIC AXISYMMETRIC PRINT (ASME Y14.5)</text>
+        <text x="742" y="26" fill="#94a3b8" font-size="11" text-anchor="end">SCALE: ${scale.toFixed(2)}:1 | UNITS: MM</text>
+
+        <line x1="${x0 - 35}" y1="${cy}" x2="${x0 + drawLen + 35}" y2="${cy}" stroke="#fbbf24" stroke-width="1" stroke-dasharray="10,4,2,4" />
+        <text x="${x0 + drawLen + 40}" y="${cy + 4}" fill="#fbbf24" font-size="10">CL</text>
+
+        <rect x="${x0}" y="${yOuterTop}" width="${drawLen}" height="${yInnerTop - yOuterTop}" fill="url(#secHatch)" stroke="#38bdf8" stroke-width="1.8" />
+        <rect x="${x0}" y="${yInnerBot}" width="${drawLen}" height="${yOuterBot - yInnerBot}" fill="url(#secHatch)" stroke="#38bdf8" stroke-width="1.8" />
+        <rect x="${x0}" y="${yInnerTop}" width="${drawLen}" height="${drawDi}" fill="rgba(52,211,153,0.07)" stroke="#34d399" stroke-width="1.2" stroke-dasharray="4,3" />
+
+        <line x1="${x0}" y1="${yOuterBot + 8}" x2="${x0}" y2="${yOuterBot + 28}" stroke="#94a3b8" stroke-width="1" />
+        <line x1="${x0 + drawLen}" y1="${yOuterBot + 8}" x2="${x0 + drawLen}" y2="${yOuterBot + 28}" stroke="#94a3b8" stroke-width="1" />
+        <line x1="${x0}" y1="${yOuterBot + 22}" x2="${x0 + drawLen}" y2="${yOuterBot + 22}" stroke="#e2e8f0" stroke-width="1.2" />
+        <text x="${cx}" y="${yOuterBot + 36}" fill="#e2e8f0" font-size="11" text-anchor="middle">L = ${len.toFixed(2)} ± 0.05 mm</text>
+
+        <line x1="${x0 + drawLen + 8}" y1="${yOuterTop}" x2="${x0 + drawLen + 55}" y2="${yOuterTop}" stroke="#94a3b8" stroke-width="1" />
+        <line x1="${x0 + drawLen + 8}" y1="${yOuterBot}" x2="${x0 + drawLen + 55}" y2="${yOuterBot}" stroke="#94a3b8" stroke-width="1" />
+        <line x1="${x0 + drawLen + 48}" y1="${yOuterTop}" x2="${x0 + drawLen + 48}" y2="${yOuterBot}" stroke="#38bdf8" stroke-width="1.2" />
+        <text x="${x0 + drawLen + 54}" y="${cy - 8}" fill="#38bdf8" font-size="11">ØDo ${dOut.toFixed(2)}</text>
+        <text x="${x0 + drawLen + 54}" y="${cy + 16}" fill="#34d399" font-size="11">Ød ${dIn.toFixed(2)} H7/p6</text>
+        <rect x="445" y="48" width="295" height="238" rx="6" fill="rgba(15,23,42,0.88)" stroke="#334155" stroke-width="1.2" />
+        <text x="458" y="68" fill="#38bdf8" font-size="11" font-weight="bold">CIF-MS + MD VERIFIED SPEC CALLOUTS</text>
+        <line x1="458" y1="75" x2="728" y2="75" stroke="#334155" stroke-width="1" />
+        <text x="458" y="94" fill="#e2e8f0" font-size="10.5">Wall Thickness t:  ${wall} mm</text>
+        <text x="458" y="113" fill="#e2e8f0" font-size="10.5">Radial Fit Δd:     ${deltaD.toFixed(4)} mm</text>
+        <text x="458" y="132" fill="#e2e8f0" font-size="10.5">Interface Press:   ${pContact}</text>
+        <text x="458" y="151" fill="#34d399" font-size="10.5">Torque Slip SF:    ${sfSlip}</text>
+        <text x="458" y="175" fill="#fbbf24" font-size="10.5">Modulus E:         ${eGpa} GPa</text>
+        <text x="458" y="194" fill="#fbbf24" font-size="10.5">Yield Sy / Se:     ${syMpa} / ${seMpa} MPa</text>
+        <text x="458" y="213" fill="#34d399" font-size="10.5">Global Survival:   C_F = ${cGlobal}</text>
+        <text x="458" y="237" fill="#94a3b8" font-size="9.5">GD&amp;T: Concentricity ⌖ Ø0.02 A | Ra 1.6 µm</text>
+        <text x="458" y="255" fill="#94a3b8" font-size="9.5">Source: ${latestFourceMdPacket ? 'LIVE FOURCE-MD WITNESS' : 'SCREENING BASELINE'}</text>
+        <text x="458" y="273" fill="#38bdf8" font-size="9">SHA256: ${hashStr.slice(0, 26)}…</text>
+
+        <rect x="8" y="318" width="744" height="74" fill="rgba(15,23,42,0.92)" stroke="#38bdf8" stroke-width="1.2" />
+        <line x1="260" y1="318" x2="260" y2="392" stroke="#334155" stroke-width="1" />
+        <line x1="530" y1="318" x2="530" y2="392" stroke="#334155" stroke-width="1" />
+        <text x="18" y="338" fill="#94a3b8" font-size="9.5">PROJECT / JOB ID</text>
+        <text x="18" y="356" fill="#e2e8f0" font-size="12" font-weight="bold">${jobId}</text>
+        <text x="18" y="376" fill="#38bdf8" font-size="10">LUMEN // 2. LAB ENGINEER</text>
+
+        <text x="272" y="338" fill="#94a3b8" font-size="9.5">PART / ASSEMBLY TITLE</text>
+        <text x="272" y="356" fill="#e2e8f0" font-size="11.5" font-weight="bold">${partName.slice(0, 32)}</text>
+        <text x="272" y="376" fill="#34d399" font-size="10">MATL: ${matName.slice(0, 34)}</text>
+
+        <text x="542" y="338" fill="#94a3b8" font-size="9.5">PROVENANCE &amp; GATE SEAL</text>
+        <text x="542" y="356" fill="#34d399" font-size="11" font-weight="bold">${latestFourceMdPacket ? 'WITNESS_PRIMARY (O=1.00)' : 'PROSPECTIVE DRAFT'}</text>
+        <text x="542" y="376" fill="#94a3b8" font-size="9.5">DATE: ${new Date().toISOString().slice(0, 10)}</text>
+      </svg>
+    `;
+
+    const titleEl = document.getElementById('dossier-title');
+    const bodyEl = document.getElementById('dossier-content');
+    const modal = document.getElementById('dossier-modal');
+    if (titleEl) titleEl.textContent = `PARAMETRIC CAD BLUEPRINT // ${jobId} (${partName})`;
+    if (bodyEl) {
+      bodyEl.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span style="font-family:var(--font-mono);font-size:0.74rem;color:#38bdf8;">
+            ${latestFourceMdPacket ? 'Synced live from Fource-MD (CIF-MS-000 / CIF-MD-000)' : 'Showing screening baseline — open Fource-MD in a 2nd tab to populate live solver dimensions'}
+          </span>
+          <button id="btn-download-cad-svg" class="active" type="button" style="padding:4px 10px;font-size:0.74rem;">Download Print (.svg)</button>
+        </div>
+        ${svgMarkup}
+      `;
+      document.getElementById('btn-download-cad-svg')?.addEventListener('click', () => {
+        const svgEl = document.getElementById('lumen-cad-svg');
+        if (!svgEl) return;
+        const blob = new Blob(new Array(svgEl.outerHTML), { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${jobId.replace(/[^a-zA-Z0-9_-]/g, '_')}_CAD_Print.svg`;
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+    }
+    if (modal && !modal.open) modal.showModal();
+  };
+
+  function mountCadPrintControls() {
+    setupFourceMdBridge();
+    const strip = document.querySelector('.tool-strip');
+    if (strip && !document.getElementById('btn-draft-cad-print')) {
+      const cadBtn = document.createElement('button');
+      cadBtn.id = 'btn-draft-cad-print';
+      cadBtn.textContent = 'Draft CAD Print';
+      cadBtn.title = 'Render dimensioned 2D orthographic SVG engineering blueprint from Fource-MD telemetry';
+      cadBtn.onclick = () => window.renderParametricCadBlueprint();
+      const moreBtn = document.getElementById('btn-toggle-more-tools');
+      if (moreBtn) strip.insertBefore(cadBtn, moreBtn);
+      else strip.appendChild(cadBtn);
+    }
+    const isEng = (window.LUMEN_STATE?.persona || 'base') === 'engineer';
+    const cadBtn = document.getElementById('btn-draft-cad-print');
+    const mdCard = document.getElementById('fource-md-live-card');
+    if (cadBtn) cadBtn.style.display = isEng ? '' : 'none';
+    if (mdCard) mdCard.style.display = isEng ? 'flex' : 'none';
+  }
+
+  const prevApplyForEng = applyArchetypeWorkspace;
+  applyArchetypeWorkspace = function(personaKey) {
+    prevApplyForEng(personaKey);
+    const isEng = personaKey === 'engineer';
+    const cadBtn = document.getElementById('btn-draft-cad-print');
+    const mdCard = document.getElementById('fource-md-live-card');
+    if (cadBtn) cadBtn.style.display = isEng ? '' : 'none';
+    if (mdCard) mdCard.style.display = isEng ? 'flex' : 'none';
+  };
+
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', mountCadPrintControls);
+  } else {
+    setTimeout(mountCadPrintControls, 90);
+  }
 
   // 5. Universal Starter Templates (All 10 Archetypes)
   const STARTER_MAP = {
