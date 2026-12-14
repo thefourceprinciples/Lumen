@@ -1006,6 +1006,196 @@
     setTimeout(mountTurnkeyControls, 50);
   }
 
+  // 4E. Provenance Class Lock (WITNESS_PRIMARY vs. SYNTHESIS_DERIVED) & Proposal-First Dispatch
+  function classifyProvenanceClass(metaOrText = '') {
+    const str = String(metaOrText || '');
+    if (/TIER-A WITNESS|WITNESS_PRIMARY|FOURCE-MD|CHRONOVISOR|BIO-LATTICE|HOSHI-BUNDLE|hoshi-engine\/canon\//i.test(str)) {
+      return 'WITNESS_PRIMARY';
+    }
+    return 'SYNTHESIS_DERIVED';
+  }
+
+  // Enforce provenance_class on all newly planted Almanac records so AI prose never masquerades as primary witness
+  const prevAutoPlantForProv = window.autoPlantCurrentWork;
+  if (typeof prevAutoPlantForProv === 'function') {
+    window.autoPlantCurrentWork = async function() {
+      const st = window.LUMEN_STATE || {};
+      const beforeIds = new Set((st.almanac || new Array()).map(s => s.framework_id));
+      await prevAutoPlantForProv.apply(this, arguments);
+      if (Array.isArray(st.almanac)) {
+        let updated = false;
+        st.almanac = st.almanac.map(seed => {
+          if (!beforeIds.has(seed.framework_id) || !seed.provenance_class) {
+            updated = true;
+            const pClass = st.attachedContext && !st.attachedQuarantined
+              ? 'WITNESS_PRIMARY'
+              : classifyProvenanceClass(seed.gate + ' ' + seed.name);
+            return {
+              ...seed,
+              provenance_class: pClass,
+              ratified_by_steward: pClass === 'WITNESS_PRIMARY'
+            };
+          }
+          return seed;
+        });
+        if (updated) {
+          localStorage.setItem('LUMEN_ALMANAC_SEEDS', JSON.stringify(st.almanac));
+        }
+      }
+    };
+  }
+  function buildExecutionProposal(personaKey, rawQuery) {
+    const query = String(rawQuery || '').trim() || (DEFAULT_TURNKEY_PROMPTS[personaKey] || DEFAULT_TURNKEY_PROMPTS.base);
+    const hasWitness = Boolean(window.LUMEN_STATE?.attachedContext && !window.LUMEN_STATE?.attachedQuarantined);
+    const provTag = hasWitness ? 'WITNESS_PRIMARY (Attached File Locked)' : 'SYNTHESIS_DERIVED (LLM + Canon Grounded)';
+
+    if (personaKey === 'detective') {
+      return {
+        persona: personaKey,
+        header: 'PROPOSED CHRONOVISOR & HOSHI SWEEP ENVELOPE',
+        provenance: provTag,
+        missingWarning: hasWitness ? '' : 'No local Tier-A witness file attached — will query Hoshi Canon + OpenAlex/Wiki baseline.',
+        fields: new Array(
+          { id: 'prop-target', label: 'Primary Historical Target', value: query },
+          { id: 'prop-window', label: 'Temporal & Geospatial Bounds (Tier 1)', value: 'Earliest recoverable material floor; exclude anachronistic overlays' },
+          { id: 'prop-sweep', label: 'Chronovisor Sweep Protocol', value: 'Level 3 — Multi-Track Parallel Sweep + Speculation Isolation' },
+          { id: 'prop-gate', label: 'Missing Witness Policy', value: 'Enforce [MISSING WITNESS — UNDERDETERMINED] if margin < 0.080' }
+        )
+      };
+    }
+
+    if (personaKey === 'engineer') {
+      return {
+        persona: personaKey,
+        header: 'PROPOSED CIF-MS / CIF-MD & CAD SPEC ENVELOPE',
+        provenance: provTag,
+        missingWarning: hasWitness ? '' : 'Missing print/BOM dimensions — predicted initial screening envelope pre-filled below for confirmation.',
+        fields: new Array(
+          { id: 'prop-target', label: 'Assembly / Subsystem Target', value: query },
+          { id: 'prop-materials', label: 'Candidate Material Pair (CIF-MS-000)', value: '316L Stainless Steel vs. Ti-6Al-4V (Galvanic & Thermal Check)' },
+          { id: 'prop-geometry', label: 'Predicted Screening Geometry (Draft)', value: 'OD 60 mm, Wall 4.0 mm, Max Depth 300 m (~3.0 MPa), Temp -2°C to +35°C' },
+          { id: 'prop-modules', label: 'Verification Nodes (CIF-MD-000)', value: 'Δ05 Buckling, Δ16 Bolted Flange, Δ18 O-Ring/Press Fit, C_total >= 0.50' }
+        )
+      };
+    }
+
+    const profile = ARCHETYPE_PROFILES[personaKey] || ARCHETYPE_PROFILES.base;
+    return {
+      persona: personaKey,
+      header: `PROPOSED EXECUTION PLAN // ${profile.title}`,
+      provenance: provTag,
+      missingWarning: hasWitness ? '' : 'Operating in SYNTHESIS_DERIVED mode — attach a witness via Parse File for WITNESS_PRIMARY lock.',
+      fields: new Array(
+        { id: 'prop-target', label: 'Primary Inquiry Target', value: query },
+        { id: 'prop-scope', label: 'Constraint & Scope Envelope', value: profile.subtitle },
+        { id: 'prop-gate', label: 'CUC & Almanac Guardrail', value: 'D(t) <= 0.150 · Auto-tag output as ' + (hasWitness ? 'WITNESS_PRIMARY' : 'SYNTHESIS_DERIVED') }
+      )
+    };
+  }
+
+  window.openProposalModal = function() {
+    const st = window.LUMEN_STATE || {};
+    const personaKey = st.persona || 'base';
+    const rawQuery = document.getElementById('prompt-input')?.value || '';
+    const proposal = buildExecutionProposal(personaKey, rawQuery);
+
+    let dlg = document.getElementById('lumen-proposal-modal');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'lumen-proposal-modal';
+      dlg.style.maxWidth = '680px';
+      document.body.appendChild(dlg);
+      dlg.addEventListener('click', e => {
+        if (e.target === dlg) dlg.close();
+      });
+    }
+
+    const fieldsHtml = proposal.fields.map(f => `
+      <div style="display:flex;flex-direction:column;gap:4px;">
+        <label for="${f.id}" style="font-family:var(--font-mono);font-size:0.72rem;color:var(--accent);">${f.label}</label>
+        <input id="${f.id}" type="text" value="${String(f.value).replace(/"/g, '&quot;')}" style="margin:0;padding:7px 9px;font-size:0.8rem;" />
+      </div>
+    `).join('');
+
+    const warnHtml = proposal.missingWarning
+      ? `<div style="padding:7px 10px;border:1px solid rgba(251,191,36,0.55);border-radius:6px;background:rgba(251,191,36,0.10);color:#fbbf24;font-size:0.76rem;"><strong>Steward Check:</strong> ${proposal.missingWarning}</div>`
+      : '';
+
+    dlg.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h2>${proposal.header}</h2>
+        <button id="btn-close-proposal" type="button">Cancel</button>
+      </div>
+      <div style="font-family:var(--font-mono);font-size:0.72rem;color:#94a3b8;margin-bottom:10px;">
+        PROVENANCE CLASS: <strong style="color:#34d399;">${proposal.provenance}</strong>
+      </div>
+      ${warnHtml}
+      <div style="display:flex;flex-direction:column;gap:10px;margin:12px 0;">
+        ${fieldsHtml}
+      </div>
+      <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:12px;">
+        <button id="btn-dispatch-hoshi-proposal" type="button" title="Queue this ratified target in hoshi-engine RESEARCH_QUEUE.md for autonomous sweep">Dispatch to Hoshi Sleep Cycle</button>
+        <button id="btn-approve-run-proposal" class="active" type="button">Approve &amp; Run Locally</button>
+      </div>
+    `;
+
+    dlg.querySelector('#btn-close-proposal')?.addEventListener('click', () => dlg.close());
+
+    dlg.querySelector('#btn-approve-run-proposal')?.addEventListener('click', async () => {
+      const assembled = proposal.fields.map(f => {
+        const val = dlg.querySelector('#' + f.id)?.value?.trim() || f.value;
+        return `${f.label}: ${val}`;
+      }).join('\n');
+      const box = document.getElementById('prompt-input');
+      if (box) box.value = assembled;
+      dlg.close();
+      if (typeof window.runArchetypePipeline === 'function') {
+        await window.runArchetypePipeline();
+      }
+    });
+
+    dlg.querySelector('#btn-dispatch-hoshi-proposal')?.addEventListener('click', async () => {
+      const targetVal = dlg.querySelector('#prop-target')?.value?.trim() || proposal.fields[0].value;
+      const boundsVal = proposal.fields.slice(1).map(f => dlg.querySelector('#' + f.id)?.value?.trim()).filter(Boolean).join(' | ');
+      const fullDispatch = boundsVal ? `${targetVal} [${boundsVal}]` : targetVal;
+      dlg.close();
+      if (typeof window.queueHoshiResearch === 'function') {
+        await window.queueHoshiResearch(fullDispatch);
+      }
+    });
+
+    if (!dlg.open) dlg.showModal();
+  };
+  // Mount "Propose & Dispatch" right after the primary pipeline button
+  function mountProposalButton() {
+    const strip = document.querySelector('.tool-strip');
+    if (!strip || document.getElementById('btn-propose-dispatch')) return;
+
+    const propBtn = document.createElement('button');
+    propBtn.id = 'btn-propose-dispatch';
+    propBtn.textContent = 'Propose & Dispatch';
+    propBtn.title = 'Inspect/edit predicted constraints & CAD parameters before running locally or dispatching to Hoshi';
+    propBtn.onclick = () => window.openProposalModal();
+
+    const primaryBtn = document.getElementById('btn-pipeline');
+    if (primaryBtn) primaryBtn.insertAdjacentElement('afterend', propBtn);
+    else strip.prepend(propBtn);
+  }
+
+  // Keep "Propose & Dispatch" visible in all archetypes even when More Tools is collapsed
+  const prevApplyForProposal = applyArchetypeWorkspace;
+  applyArchetypeWorkspace = function(personaKey) {
+    prevApplyForProposal(personaKey);
+    const propBtn = document.getElementById('btn-propose-dispatch');
+    if (propBtn) propBtn.style.display = '';
+  };
+
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', mountProposalButton);
+  } else {
+    setTimeout(mountProposalButton, 60);
+  }
+
   // 5. Universal Starter Templates (All 10 Archetypes)
   const STARTER_MAP = {
     base: new Array(
