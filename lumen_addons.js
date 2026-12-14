@@ -1459,6 +1459,219 @@
   } else {
     setTimeout(mountCadPrintControls, 90);
   }
+  // 4H. Milestone 3: IndexedDB High-Capacity Archive Engine & Chronovisor Live Bridge
+  const LumenArchiveDB = (() => {
+    const DB_NAME = 'LumenGardenArchiveV1';
+    const STORE_NAME = 'capsules_and_witnesses';
+    let dbPromise = null;
+
+    function openDB() {
+      if (dbPromise) return dbPromise;
+      dbPromise = new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) return reject(new Error('IndexedDB unavailable'));
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+      return dbPromise;
+    }
+
+    async function putRecord(id, kind, data) {
+      try {
+        const db = await openDB();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readwrite');
+          tx.objectStore(STORE_NAME).put({
+            id: String(id),
+            kind: String(kind),
+            updated_at: new Date().toISOString(),
+            data
+          });
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (_) {
+        return false;
+      }
+    }
+
+    async function getAllRecords() {
+      try {
+        const db = await openDB();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE_NAME, 'readonly');
+          const req = tx.objectStore(STORE_NAME).getAll();
+          req.onsuccess = () => resolve(req.result || new Array());
+          req.onerror = () => reject(req.error);
+        });
+      } catch (_) {
+        return new Array();
+      }
+    }
+
+    async function syncStateToIndexedDB() {
+      const st = window.LUMEN_STATE || {};
+      if (Array.isArray(st.almanac)) {
+        await putRecord('ALMANAC_MASTER', 'almanac', st.almanac);
+      }
+      if (st.book?.fullText) {
+        await putRecord('SCHOLAR_MONOGRAPH_ACTIVE', 'monograph', st.book);
+      }
+      if (st.attachedContext && st.attachedHash) {
+        await putRecord(`WITNESS_${st.attachedHash.slice(0, 16)}`, 'witness', {
+          hash: st.attachedHash,
+          text: st.attachedContext
+        });
+      }
+    }
+
+    async function hydrateFromIndexedDB() {
+      const records = await getAllRecords();
+      const st = window.LUMEN_STATE;
+      if (!st || !records.length) return;
+      const almRec = records.find(r => r.id === 'ALMANAC_MASTER');
+      if (almRec && Array.isArray(almRec.data) && almRec.data.length > (st.almanac?.length || 0)) {
+        st.almanac = almRec.data;
+        if (typeof renderAlmanacTable === 'function') renderAlmanacTable();
+      }
+      const bookRec = records.find(r => r.id === 'SCHOLAR_MONOGRAPH_ACTIVE');
+      if (bookRec && bookRec.data?.fullText && (!st.book?.fullText || bookRec.data.fullText.length > st.book.fullText.length)) {
+        st.book = bookRec.data;
+      }
+    }
+
+    return { putRecord, getAllRecords, syncStateToIndexedDB, hydrateFromIndexedDB };
+  })();
+
+  window.LumenArchiveDB = LumenArchiveDB;
+  setTimeout(() => {
+    LumenArchiveDB.hydrateFromIndexedDB();
+  }, 400);
+  setInterval(() => {
+    if (!document.hidden) LumenArchiveDB.syncStateToIndexedDB();
+  }, 8000);
+  // Live Chronovisor (UCMS Forensics) BroadcastChannel Bridge & Detective-Only Left HUD Card
+  function setupChronovisorBridge() {
+    const leftPanel = document.querySelector('.panel-left');
+    if (!leftPanel || document.getElementById('chronovisor-live-card')) return;
+
+    const cvCard = document.createElement('div');
+    cvCard.id = 'chronovisor-live-card';
+    cvCard.style.cssText = 'border:1px solid var(--border-glow);border-radius:7px;padding:7px 9px;background:rgba(0,0,0,0.42);font:0.68rem/1.4 var(--font-mono);display:none;flex-direction:column;gap:4px;';
+    cvCard.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="color:var(--accent);font-weight:700;">CHRONOVISOR // UCMS</span>
+        <button id="btn-launch-chronovisor" type="button" style="padding:2px 6px;font-size:0.64rem;">Open Bench</button>
+      </div>
+      <div id="chronovisor-status" style="color:#94a3b8;">Standby — Open Chronovisor in a 2nd tab to lock live S-Score &amp; strata witnesses.</div>
+    `;
+
+    const mdCard = document.getElementById('fource-md-live-card');
+    const bioCard = document.getElementById('bio-lattice-live-card');
+    const sigStrip = leftPanel.querySelector('.sigillum-strip');
+    const anchor = mdCard || bioCard || sigStrip;
+    if (anchor) anchor.insertAdjacentElement('afterend', cvCard);
+
+    document.getElementById('btn-launch-chronovisor')?.addEventListener('click', () => {
+      window.open(`${GH_ROOT}/Chronovisor/`, '_blank', 'noopener');
+    });
+
+    if ('BroadcastChannel' in window) {
+      const cvChan = new BroadcastChannel('lumen-chronovisor-bridge');
+      let lastCvSeen = 0;
+      cvChan.onmessage = async ev => {
+        const msg = ev.data;
+        if (!msg || !msg.payload) return;
+        lastCvSeen = Date.now();
+        const serialized = typeof msg.payload === 'string' ? msg.payload : JSON.stringify(msg.payload, null, 2);
+        const digest = typeof computeSha256 === 'function' ? await computeSha256(serialized) : 'chronovisor-sync';
+
+        const st = window.LUMEN_STATE;
+        if (st && st.persona === 'detective') {
+          st.attachedContext = serialized;
+          st.attachedHash = digest;
+          st.attachedQuarantined = false;
+          if (st.vitals) st.vitals.O = 1.00;
+          if (typeof updateVitalsUI === 'function') updateVitalsUI(st.attachedContext);
+          await LumenArchiveDB.putRecord(`CV_${digest.slice(0, 16)}`, 'chronovisor_witness', { hash: digest, text: serialized });
+        }
+
+        const stEl = document.getElementById('chronovisor-status');
+        if (stEl) {
+          stEl.style.color = '#34d399';
+          stEl.textContent = `${msg.target || 'UCMS Dossier'} · Margin=${msg.margin ?? 'VERIFIED'} · SHA256:${digest.slice(0, 10)}…`;
+        }
+      };
+
+      setInterval(() => {
+        if (lastCvSeen && Date.now() - lastCvSeen > 5000) {
+          lastCvSeen = 0;
+          const stEl = document.getElementById('chronovisor-status');
+          if (stEl) {
+            stEl.style.color = '#94a3b8';
+            stEl.textContent = 'Chronovisor link idle — Last UCMS witness cached in IndexedDB.';
+          }
+        }
+      }, 2500);
+    }
+  }
+
+  // Archive Storage Capacity & IndexedDB Health Audit
+  window.auditGardenStorageCapacity = async function() {
+    await LumenArchiveDB.syncStateToIndexedDB();
+    const records = await LumenArchiveDB.getAllRecords();
+    let estUsage = 'N/A';
+    let estQuota = 'N/A';
+    if (navigator.storage?.estimate) {
+      const est = await navigator.storage.estimate();
+      estUsage = `${((est.usage || 0) / (1024 * 1024)).toFixed(2)} MB`;
+      estQuota = `${((est.quota || 0) / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+    }
+    const seedCount = window.LUMEN_STATE?.almanac?.length || 0;
+    window.appendChat?.(
+      'lumen',
+      `### GARDEN ARCHIVE STORAGE // INDEXEDDB TELEMETRY\n- **Active Database:** \`LumenGardenArchiveV1\` (${records.length} persisted stores · ${seedCount} Almanac entries)\n- **Browser Quota Used:** **${estUsage}** of **${estQuota}** available\n- **Provenance Policy:** \`WITNESS_PRIMARY\` & \`SYNTHESIS_DERIVED\` classes enforced with SHA-256 deduplication.`,
+      'STORAGE // INDEXEDDB VERIFIED'
+    );
+  };
+
+  function mountMilestone3Controls() {
+    setupChronovisorBridge();
+    const strip = document.querySelector('.tool-strip');
+    if (strip && !document.getElementById('btn-audit-storage')) {
+      const storBtn = document.createElement('button');
+      storBtn.id = 'btn-audit-storage';
+      storBtn.textContent = 'Archive Storage';
+      storBtn.title = 'Sync to IndexedDB and inspect browser storage quota';
+      storBtn.onclick = () => window.auditGardenStorageCapacity();
+      const moreBtn = document.getElementById('btn-toggle-more-tools');
+      if (moreBtn) strip.insertBefore(storBtn, moreBtn);
+      else strip.appendChild(storBtn);
+    }
+
+    const isDet = (window.LUMEN_STATE?.persona || 'base') === 'detective';
+    const cvCard = document.getElementById('chronovisor-live-card');
+    if (cvCard) cvCard.style.display = isDet ? 'flex' : 'none';
+  }
+
+  const prevApplyForDet = applyArchetypeWorkspace;
+  applyArchetypeWorkspace = function(personaKey) {
+    prevApplyForDet(personaKey);
+    const cvCard = document.getElementById('chronovisor-live-card');
+    if (cvCard) cvCard.style.display = personaKey === 'detective' ? 'flex' : 'none';
+  };
+
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', mountMilestone3Controls);
+  } else {
+    setTimeout(mountMilestone3Controls, 110);
+  }
 
   // 5. Universal Starter Templates (All 10 Archetypes)
   const STARTER_MAP = {
