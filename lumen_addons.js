@@ -1196,6 +1196,46 @@
     setTimeout(mountProposalButton, 60);
   }
 
+    // 4F. Per-Archetype Isolated Chat Sessions & Apothecary-Only Left Bio-Lattice HUD
+  const ARCHETYPE_CHAT_BUFFERS = {};
+  let activeChatPersona = window.LUMEN_STATE?.persona || 'base';
+
+  function syncLeftBioCardVisibility(personaKey) {
+    const bioCard = document.getElementById('bio-lattice-live-card');
+    if (bioCard) {
+      bioCard.style.display = personaKey === 'apothecary' ? 'flex' : 'none';
+    }
+  }
+
+  const prevApplyForIsolation = applyArchetypeWorkspace;
+  applyArchetypeWorkspace = function(personaKey) {
+    const log = document.getElementById('chat-log');
+    if (log && activeChatPersona !== personaKey) {
+      // Save outgoing archetype's DOM messages
+      ARCHETYPE_CHAT_BUFFERS[activeChatPersona] = log.innerHTML;
+
+      if (ARCHETYPE_CHAT_BUFFERS[personaKey]) {
+        log.innerHTML = ARCHETYPE_CHAT_BUFFERS[personaKey];
+      } else {
+        // Fresh welcome card for the newly selected archetype
+        const profile = ARCHETYPE_PROFILES[personaKey] || ARCHETYPE_PROFILES.base;
+        log.innerHTML = `
+          <div class="msg lumen">
+            <div class="msg-meta">LUMEN // ${profile.title}</div>
+            <div>${profile.welcome}</div>
+          </div>
+        `;
+      }
+      activeChatPersona = personaKey;
+    }
+
+    prevApplyForIsolation(personaKey);
+    syncLeftBioCardVisibility(personaKey);
+  };
+
+  // Enforce initial visibility on load
+  setTimeout(() => syncLeftBioCardVisibility(window.LUMEN_STATE?.persona || 'base'), 80);
+
   // 5. Universal Starter Templates (All 10 Archetypes)
   const STARTER_MAP = {
     base: new Array(
