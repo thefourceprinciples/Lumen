@@ -925,6 +925,87 @@
   // Initialize placeholder for active persona on load
   syncArchetypePlaceholder(window.LUMEN_STATE?.persona || 'base');
 
+    // 4D. One-Click "Seal & File", Quick-Start Guide Modal & Apothecary-Only Bio-Lattice Guard
+  window.sealAndFileCurrentWork = async function() {
+    if (typeof window.generateCasFieldCard === 'function') {
+      window.generateCasFieldCard();
+    }
+    if (typeof window.autoPlantCurrentWork === 'function') {
+      await window.autoPlantCurrentWork();
+    }
+  };
+
+  function openQuickStartGuide() {
+    let dlg = document.getElementById('lumen-quickstart-modal');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'lumen-quickstart-modal';
+      dlg.style.maxWidth = '640px';
+      dlg.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <h2>LUMEN // 30-SECOND QUICK-START GUIDE</h2>
+          <button id="btn-close-quickstart" type="button">Close</button>
+        </div>
+        <div style="font-size:0.84rem;line-height:1.55;color:#e6f2ec;display:flex;flex-direction:column;gap:10px;">
+          <p><strong>1. Choose Your Workstation (Top Dropdown):</strong> Pick any of the 10 specialist modes (<em>Steward, Detective, Lab Engineer, Oracle, Apothecary-Shaman, Advocate, Architect, Strategist, Pedagogue,</em> or <em>Scholar</em>). The console header, prompt guide, and primary buttons adapt automatically.</p>
+          <p><strong>2. Enter a Target or Attach a Witness File:</strong> Type a question or thesis in the bottom box, click a starter pill, or click <code>Parse File</code> to lock in a <code>.txt</code>, <code>.md</code>, <code>.json</code>, or <code>.csv</code> source with a SHA-256 checksum. (Leaving the box empty and clicking <code>Run</code> automatically runs a ready-made turnkey example.)</p>
+          <p><strong>3. Run 3-Pass Synthesis, Continue, &amp; Seal:</strong> Click the green primary button to execute a 3-pass structured audit. If a reply ever cuts off mid-thought, click <code>Continue Thought</code>. When finished, click <code>Seal &amp; File</code> to verify <code>D(t) &le; 0.150</code> and save a SHA-256 certified entry into your Almanac.</p>
+          <p style="font-size:0.76rem;color:#94a3b8;"><strong>Tip:</strong> Want casual, unlogged brainstorming? Toggle <code>Porch Mode: ON</code> in the top bar. Want to connect an API key or local Ollama model? Click <code>API Key</code>.</p>
+        </div>
+      `;
+      document.body.appendChild(dlg);
+      dlg.querySelector('#btn-close-quickstart')?.addEventListener('click', () => dlg.close());
+      dlg.addEventListener('click', e => {
+        if (e.target === dlg) dlg.close();
+      });
+    }
+    if (!dlg.open) dlg.showModal();
+  }
+
+  // Wrap applyArchetypeWorkspace so Bio-Lattice (CUC-32) ONLY shows in Apothecary mode (even when More Tools is expanded)
+  const prevApplyWorkspace = applyArchetypeWorkspace;
+  applyArchetypeWorkspace = function(personaKey) {
+    prevApplyWorkspace(personaKey);
+    const bioStripBtn = document.getElementById('btn-bio-lattice-cuc');
+    if (bioStripBtn) {
+      bioStripBtn.style.display = personaKey === 'apothecary' ? '' : 'none';
+    }
+  };
+
+  // Inject "Seal & File" into the primary toolbar and "? Quick-Start" into the top header
+  function mountTurnkeyControls() {
+    const strip = document.querySelector('.tool-strip');
+    if (strip && !document.getElementById('btn-seal-and-file')) {
+      const sealBtn = document.createElement('button');
+      sealBtn.id = 'btn-seal-and-file';
+      sealBtn.textContent = 'Seal & File';
+      sealBtn.title = 'Compress into a CAS Field Card and file to the Almanac with SHA-256 verification';
+      sealBtn.onclick = () => window.sealAndFileCurrentWork();
+      const moreBtn = document.getElementById('btn-toggle-more-tools');
+      if (moreBtn) strip.insertBefore(sealBtn, moreBtn);
+      else strip.appendChild(sealBtn);
+    }
+
+    const headerGroups = document.querySelectorAll('header .controls-group');
+    const rightHeader = headerGroups.item(headerGroups.length - 1);
+    if (rightHeader && !document.getElementById('btn-quickstart-help')) {
+      const helpBtn = document.createElement('button');
+      helpBtn.id = 'btn-quickstart-help';
+      helpBtn.textContent = '? Quick-Start';
+      helpBtn.title = 'Open 30-second operator guide';
+      helpBtn.onclick = openQuickStartGuide;
+      rightHeader.appendChild(helpBtn);
+    }
+
+    applyArchetypeWorkspace(window.LUMEN_STATE?.persona || 'base');
+  }
+
+  if (document.readyState === 'loading') {
+    window.addEventListener('DOMContentLoaded', mountTurnkeyControls);
+  } else {
+    setTimeout(mountTurnkeyControls, 50);
+  }
+
   // 5. Universal Starter Templates (All 10 Archetypes)
   const STARTER_MAP = {
     base: new Array(
