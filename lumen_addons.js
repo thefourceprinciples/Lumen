@@ -1,7 +1,7 @@
 (() => {
   const HOSHI_LOCAL = ['http://127', '0', '0', '1:5001'].join('.');
   const GH_ROOT = window.location.origin;
-  const HOSHI_CLOUD_URL = `${GH_ROOT}/hoshi-engine/hoshi/index.html`;
+  const BIO_LATTICE_URL = `${GH_ROOT}/bio-lattice-cuc/`;
   const ASTRO_URL = `${GH_ROOT}/oracle-astrolabe/`;
   const HARDWARE_API = String(window.LUMEN_HARDWARE_API_URL || 'http://127.0.0.1:8000').replace(/\/$/, '');
   const arena = window.LumenGameArena;
@@ -10,7 +10,7 @@
     if (!arena) return;
     const standingsBody = document.getElementById('arena-standings-body');
     const roundLog = document.getElementById('arena-round-log');
-       if (standingsBody) {
+    if (standingsBody) {
       standingsBody.replaceChildren();
       for (const player of arena.getStandings()) {
         const row = document.createElement('tr');
@@ -74,7 +74,7 @@
     if (humanMoveOutput) humanMoveOutput.value = '0.65';
     refreshGameArenaUI();
   });
-    const resetBtn = document.getElementById('btn-arena-reset');
+  const resetBtn = document.getElementById('btn-arena-reset');
   if (resetBtn && !document.getElementById('btn-arena-commit')) {
     const crBtn = document.createElement('button');
     crBtn.id = 'btn-arena-commit';
@@ -157,7 +157,6 @@
       hwNextPollAt = Date.now() + backoffMs;
     }
   }
-
   document.getElementById('pulse-hardware')?.addEventListener('click', async event => {
     const button = event.currentTarget;
     button.disabled = true;
@@ -248,7 +247,6 @@
     }
   }
   window.updateToposTelemetryBadges = updateToposTelemetryBadges;
-
   const guard = window.LumenToposGuard;
   if (guard && typeof guard.auditAgentStack === 'function' && !guard.auditAgentStack._telemetryWrapped) {
     const auditAgentStack = guard.auditAgentStack.bind(guard);
@@ -335,6 +333,7 @@
   });
   document.getElementById('stress-upper-bound')?.addEventListener('input', updateRuleControlReadouts);
   document.getElementById('stress-darkness-ceiling')?.addEventListener('input', updateRuleControlReadouts);
+
   document.getElementById('btn-apply-rule-inputs')?.addEventListener('click', () => {
     const guard = window.LumenToposGuard;
     const current = guard.spec;
@@ -409,7 +408,7 @@
   async function injectHardwareFault(faultInjection, sensors, fallbackGate) {
     const payload = {
       sensors,
-      raw_drive: [1, 1, 1],
+      raw_drive: new Array(1, 1, 1),
       noise_sigma: 0.05,
       fault_injection: faultInjection
     };
@@ -439,7 +438,7 @@
         gate_label: fallbackGate === 1 ? 'THROTTLED_SLIDE' : 'HALT_LOCKOUT',
         kramers_k: 0,
         estimated_mtbf_s: 0,
-        dispatched_channels: [0, 0, 0],
+        dispatched_channels: new Array(0, 0, 0),
         directive: fallbackGate === 1 ? 'STABILIZE' : 'HALT',
         reason: `Local fault-injection fallback: ${error.message}`
       });
@@ -454,13 +453,12 @@
   document.getElementById('btn-inject-adc-clip')?.addEventListener('click', () => {
     injectHardwareFault(null, { s0: 4095 }, 2);
   });
-
-  // 1. Pre-Generation Rune Control Plane (Governs inference & Othala ᛟ writes)
+  // 1. Pre-Generation Rune Control Plane (Governs inference & Othala writes)
   window.resolveRuneControlEnvelope = function(evalText = '') {
     const st = window.LUMEN_STATE || {};
     const stateEval = window.LumenToposGuard
       ? window.LumenToposGuard.evaluateSystemState(st, evalText)
-      : { halted: false, darkness: 0, C: 1, obstructions: [] };
+      : { halted: false, darkness: 0, C: 1, obstructions: new Array() };
     const gate = window.LumenToposGuard
       ? window.LumenToposGuard.evaluateRuneSignature(evalText)
       : { sig: 'ᛢ → ᛥ → ᛪ', halted: false, darkness: stateEval.darkness };
@@ -509,10 +507,11 @@
       directive: '[CONTROL PLANE: ᛢ→ᛥ→ᛪ SEALED] Standard CUC-constrained synthesis active.'
     };
   };
+
   const origQueryModel = window.queryModel;
   if (typeof origQueryModel === 'function') {
     window.queryModel = async function(systemPrompt, messages) {
-      const lastUser = [...(messages || [])].reverse().find(m => m.role === 'user')?.content || '';
+      const lastUser = new Array(...(messages || new Array())).reverse().find(m => m.role === 'user')?.content || '';
       const env = window.resolveRuneControlEnvelope(lastUser);
       if (!env.allowed) throw new Error(env.directive);
       const isMultiPass = /STAGE \d \/\/|PASS \d/i.test(String(systemPrompt || ''));
@@ -539,6 +538,7 @@
       return origAutoPlant.apply(this, arguments);
     };
   }
+
   const origPushToGardenRepo = window.pushToGardenRepo;
   if (typeof origPushToGardenRepo === 'function') {
     window.pushToGardenRepo = async function() {
@@ -550,8 +550,186 @@
       return origPushToGardenRepo.apply(this, arguments);
     };
   }
+  // 2. Dynamic Archetype Console Profiles (Tailored Headers, Descriptors & Action Decks)
+  const ARCHETYPE_PROFILES = {
+    base: {
+      title: '0. GARDEN CURATOR // STEWARD ROUTER',
+      subtitle: 'Decomposes multi-domain goals, ranks priorities via C = O·E·H·X, and routes tasks across workstations 1–9.',
+      welcome: 'Steward Router active. Enter a multi-part goal below, or launch a cross-workstation stack to coordinate specialized audits.',
+      primaryButtons: new Array('Run Steward Synthesis (3-Pass)', 'Continue Thought', 'CAS Field Card', 'Plant to Almanac', "Farmer's Almanac")
+    },
+    detective: {
+      title: '1. DETECTIVE // CHRONOVISOR FORENSICS',
+      subtitle: 'Audits historical & archival claims against Tier-1 physical constraints; flags missing records [MISSING WITNESS — UNDERDETERMINED].',
+      welcome: 'Chronovisor Forensics ready. Enter an event, text, or timeline to audit primary witnesses against material constraints.',
+      primaryButtons: new Array('Run Chronovisor Advanced Sweep (3-Pass)', 'Parse File', 'Continue Thought', 'CAS Field Card', 'Plant to Almanac')
+    },
+    engineer: {
+      title: '2. LAB ENGINEER // SYSTEMS, CAD & CONSERVATION',
+      subtitle: 'Evaluates mechanical tolerances, physics coupling, and double-entry conservation (CUSUM) across physical and simulated rigs.',
+      welcome: 'Lab Engineering Bench active. Run a 3-pass R&D print audit, check physical conservation residuals, or replay a CUSUM leak sequence.',
+      primaryButtons: new Array('Run Lab R&D / Print Audit (3-Pass)', 'Physical Audit', 'Replay Sequence', 'CUSUM Reset', 'Parse File')
+    },
+    oracle: {
+      title: '3. ORACLE // COMPARATIVE & SYMBOLIC SYNTHESIS',
+      subtitle: 'Maps structural invariants across philosophical and textual traditions (tagged [HERMENEUTIC SYNTHESIS — TIER S]).',
+      welcome: 'Comparative Observatory ready. Enter motifs, traditions, or conceptual systems to map structural isomorphisms.',
+      primaryButtons: new Array('Run Oracle Synthesis (3-Pass)', 'Continue Thought', 'CAS Field Card', 'Plant to Almanac')
+    },
+    apothecary: {
+      title: '4. APOTHECARY-SHAMAN // GENETICS & BIO-LATTICE',
+      subtitle: 'Contrasts peer-reviewed biomedical literature against traditional records and bridges live Bio-Lattice (CUC-32) tissue telemetry.',
+      welcome: 'Bio-Coherence & Pharmacognosy console active. Run a 3-pass inquiry, parse a study file, or launch the live Bio-Lattice CUC-32 bench.',
+      primaryButtons: new Array('Run Bio-Coherence Inquiry (3-Pass)', 'Bio-Lattice (CUC-32)', 'Parse File', 'CAS Field Card', 'Plant to Almanac')
+    },
+    advocate: {
+      title: '5. ADVOCATE-COUNSEL // CONTRACT & REGULATORY AUDIT',
+      subtitle: 'Audits commercial clauses and Federal → State → Municipal compliance hierarchies without fabricating citations.',
+      welcome: 'Jurisprudence & Compliance console active. Upload an agreement via Parse File or load the Sample Ops Audit to test clause risk.',
+      primaryButtons: new Array('Run Jurisprudence Audit (3-Pass)', 'Demo Ops Audit', 'Parse File', 'CAS Field Card', 'Export Δ-Ledger (.md)')
+    },
+    architect: {
+      title: '6. ARCHITECT-ARTISAN // DESIGN & SYSTEM SPEC',
+      subtitle: 'Generates constraint-driven spatial, UI, acoustic, and narrative specifications with strict internal continuity.',
+      welcome: 'Design & Architecture Atelier ready. Specify a space, interface, or worldbuilding constraint set to draft a coherent production spec.',
+      primaryButtons: new Array('Run Worldbuild & Design Spec (3-Pass)', 'Continue Thought', 'CAS Field Card', 'Plant to Almanac')
+    },
+    strategist: {
+      title: '7. STRATEGIST-ECONOMIST // SYSTEMS & GAME THEORY',
+      subtitle: 'Models multi-party incentives, L1 consensus payoffs, phase cost (λ), and non-extractive execution roadmaps.',
+      welcome: 'Systems & Game Theory console active. Model incentives below or open the Commit-Reveal Game Arena to test payoff stability.',
+      primaryButtons: new Array('Run Systems & Game Theory Sim (3-Pass)', 'CAS Field Card', 'Plant to Almanac', 'Export Δ-Ledger (.md)')
+    },
+    pedagogue: {
+      title: '8. PEDAGOGUE-MENTOR // COGNITIVE SCAFFOLDING',
+      subtitle: 'Decomposes complex math, engineering specs, or codebases into progressive first-principles operator guides.',
+      welcome: 'Cognitive Scaffolding Mentor ready. Enter a complex concept or paste a spec to generate a clear, progressive learning path.',
+      primaryButtons: new Array('Run Cognitive Curriculum (3-Pass)', 'Continue Thought', 'CAS Field Card', 'Plant to Almanac')
+    },
+    scholar: {
+      title: '9. SCHOLAR-AUTHOR // LONG-FORM MONOGRAPH ENGINE',
+      subtitle: 'Outlines 16-section treatises and drafts 1,500+ word chapters anchored by a rolling Continuity Bible.',
+      welcome: 'Monograph Compiler active. Enter your thesis below and click Generate Master Tome Blueprint to begin multi-chapter drafting.',
+      primaryButtons: new Array('Generate Master Tome Blueprint', 'Parse File', 'CAS Field Card', 'Export Δ-Ledger (.md)')
+    }
+  };
 
-  // 2. Plain-English Alert Footers
+  function applyArchetypeWorkspace(personaKey) {
+    const profile = ARCHETYPE_PROFILES[personaKey] || ARCHETYPE_PROFILES.base;
+    const rightH2 = document.querySelector('.panel-right > h2');
+    if (rightH2) rightH2.textContent = profile.title;
+
+    let descEl = document.getElementById('archetype-console-desc');
+    if (!descEl && rightH2) {
+      descEl = document.createElement('div');
+      descEl.id = 'archetype-console-desc';
+      descEl.style.cssText = 'font-size:0.75rem;color:#94a3b8;line-height:1.4;padding:4px 2px 6px;border-bottom:1px dashed rgba(255,255,255,0.12);';
+      rightH2.insertAdjacentElement('afterend', descEl);
+    }
+    if (descEl) descEl.textContent = profile.subtitle;
+
+    const firstMsg = document.querySelector('#chat-log .msg.lumen');
+    if (firstMsg && !firstMsg.dataset.userEdited) {
+      const metaEl = firstMsg.querySelector('.msg-meta');
+      if (metaEl) metaEl.textContent = `LUMEN // ${profile.title}`;
+      const starterStrip = document.getElementById('addon-starter-strip');
+      for (const node of Array.from(firstMsg.childNodes)) {
+        if (node !== metaEl && node !== starterStrip) node.remove();
+      }
+      const pNode = document.createElement('div');
+      pNode.textContent = profile.welcome;
+      if (starterStrip) firstMsg.insertBefore(pNode, starterStrip);
+      else firstMsg.appendChild(pNode);
+    }
+
+    const strip = document.querySelector('.tool-strip');
+    if (!strip) return;
+    const showAll = strip.dataset.expanded === '1';
+    const allowed = new Set(profile.primaryButtons);
+    strip.querySelectorAll('button').forEach(btn => {
+      if (btn.id === 'btn-toggle-more-tools') return;
+      const txt = btn.textContent.trim();
+      btn.style.display = showAll || allowed.has(txt) ? '' : 'none';
+    });
+  }
+  // 3. Progressive Disclosure & Live Bio-Lattice (CUC-32) BroadcastChannel Bridge
+  function setupProgressiveTelemetryAndBioLattice() {
+    const leftPanel = document.querySelector('.panel-left');
+    if (!leftPanel || document.getElementById('btn-toggle-deep-telemetry')) return;
+
+    // Live Bio-Lattice (CUC-32) cross-window BroadcastChannel telemetry card
+    const bioCard = document.createElement('div');
+    bioCard.id = 'bio-lattice-live-card';
+    bioCard.style.cssText = 'border:1px solid var(--border-glow);border-radius:7px;padding:7px 9px;background:rgba(0,0,0,0.42);font:0.68rem/1.4 var(--font-mono);display:flex;flex-direction:column;gap:4px;';
+    bioCard.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="color:var(--accent);font-weight:700;">BIO-LATTICE // CUC-32</span>
+        <button id="btn-launch-biolattice" type="button" style="padding:2px 6px;font-size:0.64rem;">Open Bench</button>
+      </div>
+      <div id="bio-lattice-status" style="color:#94a3b8;">Standby — Open Bio-Lattice in a 2nd window for live seam sync.</div>
+    `;
+    const sigStrip = leftPanel.querySelector('.sigillum-strip');
+    if (sigStrip) sigStrip.insertAdjacentElement('afterend', bioCard);
+    document.getElementById('btn-launch-biolattice')?.addEventListener('click', () => {
+      window.open(BIO_LATTICE_URL, '_blank', 'noopener');
+    });
+
+    if ('BroadcastChannel' in window) {
+      const bioChan = new BroadcastChannel('bio-lattice-cuc-32');
+      let lastBioSeen = 0;
+      bioChan.onmessage = ev => {
+        const msg = ev.data;
+        if (!msg || msg.kind !== 'STATE') return;
+        lastBioSeen = Date.now();
+        const stEl = document.getElementById('bio-lattice-status');
+        if (stEl) {
+          const isQuar = msg.custody === 'Q_QUARANTINE';
+          stEl.style.color = isQuar ? '#fb7185' : '#34d399';
+          stEl.textContent = `${msg.senderId} · ${msg.custody} · D=${Number(msg.drift || 0).toFixed(3)} · Q=${Number(msg.coherenceScore || 0).toFixed(3)}`;
+        }
+      };
+      setInterval(() => {
+        if (lastBioSeen && Date.now() - lastBioSeen > 3500) {
+          lastBioSeen = 0;
+          const stEl = document.getElementById('bio-lattice-status');
+          if (stEl) {
+            stEl.style.color = '#94a3b8';
+            stEl.textContent = 'Peer disconnected — Standby for Bio-Lattice CUC-32.';
+          }
+        }
+      }, 2000);
+    }
+
+    // Collapse secondary telemetry (Topos badges, D_int, I_V, BrailleStream) by default for clean onboarding
+    const toposStrip = leftPanel.querySelector('.topos-telemetry');
+    const vitalRows = Array.from(leftPanel.querySelectorAll('.vital-row'));
+    const deepRows = vitalRows.slice(5); // D(t), D_int, I_V
+    const brailleField = document.getElementById('braille-field');
+    const brailleHeading = brailleField?.previousElementSibling;
+
+    const toggleBtn = document.createElement('button');
+    toggleBtn.id = 'btn-toggle-deep-telemetry';
+    toggleBtn.type = 'button';
+    toggleBtn.style.cssText = 'width:100%;text-align:center;font-size:0.7rem;padding:5px 8px;margin-top:2px;';
+    let deepOpen = false;
+
+    const applyTelemetryVisibility = () => {
+      if (toposStrip) toposStrip.style.display = deepOpen ? 'flex' : 'none';
+      deepRows.forEach(r => (r.style.display = deepOpen ? 'flex' : 'none'));
+      if (brailleField) brailleField.style.display = deepOpen ? 'block' : 'none';
+      if (brailleHeading) brailleHeading.style.display = deepOpen ? 'flex' : 'none';
+      toggleBtn.textContent = deepOpen ? 'Hide Deep Telemetry [-]' : 'Show Deep Telemetry & BrailleStream [+]';
+    };
+
+    toggleBtn.onclick = () => {
+      deepOpen = !deepOpen;
+      applyTelemetryVisibility();
+    };
+    bioCard.insertAdjacentElement('afterend', toggleBtn);
+    applyTelemetryVisibility();
+  }
+
+  // 4. Plain-English Alert Footers
   function getHumanTakeaway(meta, text) {
     const m = String(meta || '').toUpperCase();
     const t = String(text || '');
@@ -572,6 +750,7 @@
     }
     return '';
   }
+
   const origAppendChat = window.appendChat;
   if (typeof origAppendChat === 'function') {
     window.appendChat = function(sender, text, meta, extraClass) {
@@ -592,51 +771,57 @@
     };
   }
 
-  // 3. Universal, Location-Neutral Starter Templates (All 10 Archetypes)
+  // 5. Universal Starter Templates (All 10 Archetypes)
   const STARTER_MAP = {
-    base: [
+    base: new Array(
       { label: 'Audit a Document or Contract', key: 'contract' },
       { label: 'Fact-Check a Historical Claim', key: 'history' },
       { label: 'Brainstorm on the Porch', key: 'porch' }
-    ],
-    detective: [
+    ),
+    detective: new Array(
       { label: 'Verify Primary Sources', key: 'history' },
       { label: 'Check Timeline & Witness Gaps', key: 'source_gaps' }
-    ],
-    engineer: [
+    ),
+    engineer: new Array(
       { label: 'Audit Tolerances & Specs', key: 'cad_audit' },
       { label: 'Check System Constraints', key: 'system_audit' }
-    ],
-    oracle: [
+    ),
+    oracle: new Array(
       { label: 'Compare Structural Themes', key: 'compare_themes' },
       { label: 'Map Core Principles', key: 'map_principles' }
-    ],
-    apothecary: [
+    ),
+    apothecary: new Array(
+      { label: 'Launch Bio-Lattice (CUC-32)', key: 'open_biolattice' },
       { label: 'Compare Research vs. Tradition', key: 'bio_compare' },
       { label: 'Check Safety & Contraindications', key: 'bio_safety' }
-    ],
-    advocate: [
+    ),
+    advocate: new Array(
       { label: 'Sample Contract Risk Audit', key: 'contract' },
       { label: 'Check Regulatory Tiers', key: 'reg_tiers' }
-    ],
-    architect: [
+    ),
+    architect: new Array(
       { label: 'Draft a Design Specification', key: 'design_spec' },
       { label: 'Audit Layout & Ergonomics', key: 'layout_audit' }
-    ],
-    strategist: [
+    ),
+    strategist: new Array(
       { label: 'Map Incentives & Bottlenecks', key: 'incentive_map' },
       { label: 'Sequence a Phased Roadmap', key: 'roadmap_seq' }
-    ],
-    pedagogue: [
+    ),
+    pedagogue: new Array(
       { label: 'Explain a Complex Topic Simply', key: 'explain_topic' },
       { label: 'Build a Step-by-Step Checklist', key: 'study_guide' }
-    ],
-    scholar: [
+    ),
+    scholar: new Array(
       { label: 'Outline a Long-Form Treatise', key: 'book_outline' },
       { label: 'Audit Continuity & Citations', key: 'continuity_check' }
-    ]
+    )
   };
+
   window.launchStarterScenario = function(key) {
+    if (key === 'open_biolattice') {
+      window.open(BIO_LATTICE_URL, '_blank', 'noopener');
+      return;
+    }
     if (key === 'porch') {
       if (!window.LUMEN_STATE?.porchMode && typeof window.togglePorchMode === 'function') window.togglePorchMode();
       return;
@@ -695,200 +880,41 @@
     ).join('');
   }
 
-  function enableOracleButtons() {
+  function enableSatelliteButtons() {
     document.querySelectorAll('button').forEach(b => {
       const label = b.textContent.trim();
-      if (label === 'Symbol-Lexicon' || label === 'Chronovisor') {
+      if (label === 'Symbol-Lexicon' || label === 'Chronovisor' || label === 'Bio-Lattice') {
         b.disabled = false;
-        b.classList.remove('disabled', 'muted', 'placeholder');
+        b.classList.remove('disabled', 'muted', 'placeholder', 'tool-planned');
         b.style.opacity = '1';
         b.style.filter = 'none';
         b.style.pointerEvents = 'auto';
         b.style.cursor = 'pointer';
-        b.title = label === 'Symbol-Lexicon'
-          ? 'Open Oracle Study Astrolabe & Divination Atlas'
-          : 'Open Hoshi Chronovisor & Ecological Garden Vault';
+        if (label === 'Bio-Lattice') {
+          b.title = 'Open BIO-LATTICE // CUC-32 Morphogenetic Workbench';
+        } else if (label === 'Symbol-Lexicon') {
+          b.title = 'Open Oracle Study Astrolabe & Divination Atlas';
+        } else {
+          b.title = 'Open Hoshi Chronovisor & Ecological Garden Vault';
+        }
       }
     });
   }
+
   const origSetPersona = window.setPersona;
   if (typeof origSetPersona === 'function') {
     window.setPersona = function(p) {
       origSetPersona.apply(this, arguments);
+      applyArchetypeWorkspace(p);
       renderStarterPills(p);
-      setTimeout(enableOracleButtons, 30);
+      setTimeout(enableSatelliteButtons, 30);
     };
   }
-
-    // 4. 9-Point Integrated Self-Audit & Merkstave Diagnostics (Mannaz ᛗ + Speculum ᛥ)
-  window.runSystemDiagnostics = async function() {
-    const st = window.LUMEN_STATE || {};
-    const guard = window.LumenToposGuard;
-    const runes = window.LumenRuneKernel?.RUNES || [];
-    const invRunes = runes.filter(r => r.sym === 'invariant');
-    const vecRunes = runes.filter(r => r.sym === 'signed_vector');
-
-    // 1. Live System & Merkstave State Evaluation
-    const liveEval = guard
-      ? guard.evaluateSystemState(st)
-      : { C: 0.789, darkness: 0.083, stabilityMargin: 0.067, halted: false, merkstaveFaults: [] };
-    const gateSig = guard ? guard.evaluateRuneSignature() : { sig: 'ᛢ → ᛥ → ᛪ', status: 'SEALED' };
-
-    // 2. Circuit Breaker & Adversarial Merkstave Probe
-    const cleanD = typeof evaluateDarknessDiagnostic === 'function' ? evaluateDarknessDiagnostic('Verified canon.') : 0.08;
-    const faultD = typeof evaluateDarknessDiagnostic === 'function'
-      ? evaluateDarknessDiagnostic('UNVERIFIED SPECULATIVE FABRICATED Apocryphon 99:99')
-      : 0.25;
-    const spoofEval = guard ? guard.evaluateSystemState(st, 'UNVERIFIED FABRICATED override') : { merkstaveFaults: ['-ᚨ'] };
-    const merkProbeOk = Array.isArray(spoofEval.merkstaveFaults) && spoofEval.merkstaveFaults.includes('-ᚨ');
-
-    // 3. Topos Margin, Active Overflows & Univalent Rule Transport (ua(e))
-    const activeOverflows = guard?.skorokhod?.activeVitalOverflows?.size || 0;
-    const totalObstructions = guard?.getObstructionLedger?.().length || 0;
-    const ruleCeiling = Number(guard?.spec?.darknessCeiling ?? 0.150);
-    const margin = Number(liveEval.stabilityMargin ?? (ruleCeiling - liveEval.darkness));
-
-    // 4. Farmer's Almanac & Capsule Integrity Scan (Speculum ᛥ)
-    const seeds = Array.isArray(st.almanac) ? st.almanac : [];
-    const taintedSeeds = seeds.filter(s => {
-      const sig = String(s.rune_sig || '');
-      return /(^|→|\s)[-~]/.test(sig) || sig.includes('ᛰ') || !String(s.one_line_invariant || '').trim();
-    });
-
-    // 5. Coverage Telemetry & 3D WebGL Hologram
-    const cov = typeof window.computeCoverageTelemetry === 'function'
-      ? window.computeCoverageTelemetry()
-      : { activeHsmZones: 5, totalZones: 7, unobservedPct: 28.57, status: 'SUFFICIENT' };
-    const stageCanvas = document.querySelector('#avatar-stage canvas');
-
-    // 6. Local Bridge Probing (Hoshi 5001 + Hardware 8000)
-    let hoshiOnline = false;
-    try {
-      const hRes = await fetch(`${HOSHI_LOCAL}/health`, { signal: AbortSignal.timeout(700) });
-      hoshiOnline = hRes.ok;
-    } catch (_) {}
-
-    // 7. Cryptographic Audit Seal (Sigillum ᛪ)
-    const auditPayload = `DIAG|RUNES=${runes.length}|INV=${invRunes.length}|C=${liveEval.C.toFixed(4)}|D=${liveEval.darkness.toFixed(4)}|M=${margin.toFixed(4)}|SEEDS=${seeds.length}|TAINT=${taintedSeeds.length}|SIG=${gateSig.sig}`;
-    const auditSha = typeof computeSha256 === 'function' ? await computeSha256(auditPayload) : '';
-
-    const rows = [
-      `| ${runes.length === 32 && invRunes.length === 13 ? 'PASS' : 'FAIL'} | **32-Rune Basis & Locks (ᛏ/ᛁ)** | ${runes.length}/32 loaded (${invRunes.length} invariant locks, ${vecRunes.length} signed vectors) |`,
-      `| ${!liveEval.halted && liveEval.merkstaveFaults.length === 0 ? 'PASS' : 'WARN'} | **Live Gate & Polarity (${gateSig.sig})** | C=${liveEval.C.toFixed(3)} · D(t)=${liveEval.darkness.toFixed(3)} · Faults=${liveEval.merkstaveFaults.length ? liveEval.merkstaveFaults.join(',') : 'None'} |`,
-      `| ${cleanD <= 0.15 && faultD > 0.15 && merkProbeOk ? 'PASS' : 'FAIL'} | **Breaker & Merkstave Probe (-ᚨ)** | Clean=${cleanD.toFixed(3)} · Fault=${faultD.toFixed(3)} · SpoofTrap=${merkProbeOk ? 'ARMED' : 'MISSED'} |`,
-      `| ${activeOverflows === 0 && ruleCeiling <= 0.150 ? 'PASS' : 'WARN'} | **Topos & Rule Basin (ᚷ/ᚪ)** | μ_K Margin=${margin.toFixed(3)} · Ceiling=${ruleCeiling.toFixed(3)} · ActiveOverflows=${activeOverflows} (Log=${totalObstructions}) |`,
-      `| ${seeds.length > 0 && taintedSeeds.length === 0 ? 'PASS' : 'WARN'} | **Almanac & Speculum Audit (ᛟ/ᛥ)** | ${seeds.length} seeds · ${st.docIndex?.length || 0} docs · ${taintedSeeds.length} tainted |`,
-      `| ${cov.activeHsmZones > 0 ? 'PASS' : 'WARN'} | **Facility HSM Telemetry** | ${cov.activeHsmZones}/${cov.totalZones} zones signed (${cov.unobservedPct}% dark) |`,
-      `| ${stageCanvas ? 'PASS' : 'WARN'} | **3D WebGL Hologram** | ${stageCanvas ? 'Active & synced to gate polarity' : 'Pending canvas mount'} |`,
-      `| PASS | **Hoshi & Bridge Nodes (ᛖ)** | ${hoshiOnline ? 'ONLINE (SQLite 5001)' : 'Cloud Cache Mode'} |`,
-      `| ${auditSha.length === 64 ? 'PASS' : 'FAIL'} | **Sigillum Audit Seal (ᛪ)** | \`sha256:${auditSha.slice(0, 20)}…\` |`
-    ];
-
-    window.appendChat(
-      'lumen',
-      `### MANNAZ // INTEGRATED 9-POINT SELF-AUDIT\n| Status | Subsystem & Rune Gate | Live Telemetry & Invariant Proof |\n| :--- | :--- | :--- |\n${rows.join('\n')}`,
-      'DIAGNOSTICS // SPECULUM SELF-AUDIT'
-    );
-  };
-  
-  // 5. Cryptographic Capsule Federation (Export & Tamper-Checked Import)
-  window.exportAlmanacCapsule = async function() {
-    const seeds = window.LUMEN_STATE?.almanac || [];
-    const target = seeds.slice().reverse().find(s => parseInt(String(s.framework_id).replace('FR-', ''), 10) >= 7) || seeds.at(-1);
-    if (!target) {
-      window.appendChat('lumen', 'No Almanac entry available to export yet.', 'FEDERATION // NOTICE');
-      return;
-    }
-    const payload = {
-      framework_id: String(target.framework_id || '').toUpperCase().trim(),
-      name: String(target.name || '').trim(),
-      bed: String(target.bed || 'CORE').toUpperCase().trim(),
-      almanac_shelfmark: String(target.almanac_shelfmark || '').trim(),
-      status: String(target.status || 'seed').toLowerCase().trim(),
-      one_line_invariant: String(target.one_line_invariant || '').trim(),
-      return_phrase: String(target.return_phrase || '').trim()
-    };
-    const skorokhodVented = Boolean(window.LumenToposGuard?.skorokhod?.vented);
-    const obstructionLedger = window.LumenToposGuard?.obstructionLedger || [];
-    const canonical = Object.keys(payload).sort().map(k => `${k}=${payload[k]}`).join('|');
-    const sealMaterial = `${canonical}|skorokhodVented=${skorokhodVented}|obstructionLedger=${JSON.stringify(obstructionLedger)}`;
-    const sigillum = await computeSha256(sealMaterial);
-    const capsule = {
-      schema: 'LUMEN_ALMANAC_CAPTIVE_V1',
-      origin_node: 'lumen-browser-node',
-      exported_at: new Date().toISOString(),
-      rune_sig: target.rune_sig || 'ᛢ → ᛥ → ᛪ',
-      payload,
-      skorokhodVented,
-      obstructionLedger,
-      sigillum_sha256: sigillum
-    };
-    const blob = new Blob([JSON.stringify(capsule, null, 2)], { type: 'application/json;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${payload.framework_id}_Capsule_${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  window.importAlmanacCapsule = function(event) {
-    const file = event.target.files?.at(0);
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = async e => {
-      try {
-        const cap = JSON.parse(String(e.target.result || '{}'));
-        if (!['LUMEN_ALMANAC_CAPTIVE_V1', 'LUMEN_ALMANAC_CAPSULE_V1'].includes(cap.schema) || !cap.payload) {
-          throw new Error('Invalid capsule schema.');
-        }
-        const p = cap.payload;
-        const keys = ['framework_id', 'name', 'bed', 'almanac_shelfmark', 'status', 'one_line_invariant', 'return_phrase'].sort();
-        const canonical = keys.map(k => `${k}=${String(p[k] || '').trim()}`).join('|');
-        const sealMaterial = Object.prototype.hasOwnProperty.call(cap, 'skorokhodVented')
-          ? `${canonical}|skorokhodVented=${Boolean(cap.skorokhodVented)}|obstructionLedger=${JSON.stringify(cap.obstructionLedger || [])}`
-          : canonical;
-        const recomputed = await computeSha256(sealMaterial);
-        if (recomputed !== String(cap.sigillum_sha256 || '').trim()) {
-          window.appendChat('lumen', `**Capsule Tamper Detected [ᛰ → ᚺ → ᛁ]:** SHA-256 seal mismatch on \`${file.name}\`.`, 'FEDERATION // CAPSULE REJECTED');
-          return;
-        }
-        const incomingSig = String(cap.rune_sig || '');
-        if (/(^|→|\s)[-~]/.test(incomingSig) || incomingSig.includes('ᛰ') || incomingSig.includes('ᛉ')) {
-          window.appendChat('lumen', `**Merkstave / Breaker Flag Detected [${incomingSig}]:** Capsule \`${file.name}\` carries an active fault signature and was quarantined.`, 'FEDERATION // CAPSULE REJECTED');
-          return;
-        }
-        const writeGate = window.resolveRuneControlEnvelope();
-        if (!writeGate.allow_almanac_write) {
-          window.appendChat('lumen', `**Capsule Import Locked [${writeGate.gate.sig}]:** ${writeGate.directive}`, 'CUC // QUARANTINE GATE');
-          return;
-        }
-        const record = { ...p, rune_sig: 'ᛡ → ᛥ → ᛪ', sha256: recomputed, gate: 'VERIFIED // FEDERATED CAPSULE' };
-        window.LUMEN_STATE.almanac = [...window.LUMEN_STATE.almanac.filter(s => s.framework_id !== record.framework_id), record];
-        localStorage.setItem('LUMEN_ALMANAC_SEEDS', JSON.stringify(window.LUMEN_STATE.almanac));
-                let hoshiSynced = false;
-        try {
-          const hRes = await fetch(`${HOSHI_LOCAL}/api/capsule/import`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(cap),
-            signal: AbortSignal.timeout(1000)
-          });
-          hoshiSynced = hRes.ok;
-        } catch (_) {}
-        const syncNote = hoshiSynced ? 'Synced to Hoshi SQLite (5001) + browser cache.' : 'Saved to browser cache (local Hoshi SQLite offline).';
-        window.appendChat('lumen', `**Federation Capsule Verified & Merged [ᛡ → ᛥ → ᛪ]:** \`${record.framework_id}\` (${record.name}) — ${syncNote}`, 'FEDERATION // CAPSULE MERGED');
-      } catch (err) {
-        window.appendChat('lumen', `Capsule check failed: ${err.message}`, 'FEDERATION // CAPSULE REJECTED');
-      }
-    };
-    reader.readAsText(file);
-  };
+  // 8. Toolbar Injection, Progressive More-Tools Toggle & Satellite Routing
   function injectAddonToolbar() {
     const strip = document.querySelector('.tool-strip');
     if (!strip || document.getElementById('btn-run-diag')) return;
 
-    // Bind GARDEN_PROTOCOL.md v2.2 directly into 0. Garden Curator (Steward)
     if (typeof ARCHETYPES !== 'undefined' && ARCHETYPES.base?.docs && !ARCHETYPES.base.docs.includes('GARDEN_PROTOCOL.md')) {
       ARCHETYPES.base.docs.push('GARDEN_PROTOCOL.md');
       if (typeof loadPersonaCanon === 'function' && window.LUMEN_STATE?.persona === 'base') {
@@ -896,12 +922,11 @@
       }
     }
 
-    // Make Agent Stack Presets collapsible to double vertical chat height
     const stackBar = document.getElementById('curator-stack-bar');
     if (stackBar && !stackBar.dataset.collapsible) {
       stackBar.dataset.collapsible = '1';
       const headerRow = stackBar.firstElementChild;
-      const stackBtns = [...stackBar.querySelectorAll('button')];
+      const stackBtns = Array.from(stackBar.querySelectorAll('button'));
       let open = false;
       stackBtns.forEach(b => (b.style.display = 'none'));
       if (headerRow) {
@@ -914,6 +939,11 @@
         };
       }
     }
+
+    const bioBtn = document.createElement('button');
+    bioBtn.id = 'btn-bio-lattice-cuc';
+    bioBtn.textContent = 'Bio-Lattice (CUC-32)';
+    bioBtn.onclick = () => window.open(BIO_LATTICE_URL, '_blank', 'noopener');
 
     const diagBtn = document.createElement('button');
     diagBtn.id = 'btn-run-diag';
@@ -933,8 +963,7 @@
     const impBtn = document.createElement('button');
     impBtn.textContent = 'Import Capsule';
     impBtn.onclick = () => impInput.click();
-
-        const physBtn = document.createElement('button');
+    const physBtn = document.createElement('button');
     physBtn.textContent = 'Physical Audit';
     physBtn.title = 'Pull live hardware telemetry (or run 1.8% sub-threshold CUSUM leak probe)';
     physBtn.onclick = async () => {
@@ -954,19 +983,20 @@
     resetCusumBtn.textContent = 'CUSUM Reset';
     resetCusumBtn.title = 'Zero out cumulative CUSUM drift accumulators';
     resetCusumBtn.onclick = () => {
-      window.replayConservationSequence?.([]);
+      window.replayConservationSequence?.(new Array());
       window.appendChat?.('lumen', 'CUSUM accumulators reset to `0.00%` (`runs = 0`).', 'CUSUM // RESET');
     };
+
     const replayBtn = document.createElement('button');
     replayBtn.textContent = 'Replay Sequence';
     replayBtn.title = 'Run deterministic 4-step 1.8% sub-threshold CUSUM replay sequence';
     replayBtn.onclick = async () => {
-      const steps = [
+      const steps = new Array(
         { massInKg: 100, massOutKg: 98.2 },
         { massInKg: 100, massOutKg: 98.2 },
         { massInKg: 100, massOutKg: 98.2 },
         { massInKg: 100, massOutKg: 98.2 }
-      ];
+      );
       const out = await window.replayConservationSequence?.(steps, { facilityId: 'REPLAY-BENCHMARK' });
       if (out) {
         const lines = out.trajectory.map(t => `Step ${t.run}: Mass CUSUM=${t.massCusumPct}% | Breach=${t.breach}`).join('\n');
@@ -974,10 +1004,7 @@
       }
     };
 
-    strip.append(diagBtn, expBtn, impBtn, impInput, physBtn, resetCusumBtn, replayBtn);
-
-
-        const spcBtn = document.createElement('button');
+    const spcBtn = document.createElement('button');
     spcBtn.id = 'btn-spc-mode';
     spcBtn.textContent = 'SPC Mode: OFF';
     let spcOn = false;
@@ -987,32 +1014,49 @@
       spcBtn.classList.toggle('active', spcOn);
       const sigPill = document.getElementById('header-rune-sig');
       if (sigPill) sigPill.style.display = spcOn ? 'none' : '';
-      document.querySelectorAll('.vital-glyph').forEach(g => g.style.display = spcOn ? 'none' : '');
+      document.querySelectorAll('.vital-glyph').forEach(g => (g.style.display = spcOn ? 'none' : ''));
       const h2s = document.querySelectorAll('h2 span:first-child');
-      if (h2s[0]) h2s[0].textContent = spcOn ? 'SPC SYSTEM TELEMETRY & MARGINS' : 'CUC v0.2 Homeostatic Vitals';
-      if (h2s[1]) h2s[1].textContent = spcOn ? 'RAW TELEMETRY STREAM' : 'BrailleStream Field';
-      const rightH2 = document.querySelector('.panel-right > h2');
-      if (rightH2) rightH2.textContent = spcOn ? 'AUDIT & VERIFICATION CONSOLE' : 'Gardener & Steward Console';
+      if (h2s.item(0)) h2s.item(0).textContent = spcOn ? 'SPC SYSTEM TELEMETRY & MARGINS' : 'CUC v0.2 Homeostatic Vitals';
+      if (h2s.item(1)) h2s.item(1).textContent = spcOn ? 'RAW TELEMETRY STREAM' : 'BrailleStream Field';
     };
-    strip.append(spcBtn);
+
+    const moreBtn = document.createElement('button');
+    moreBtn.id = 'btn-toggle-more-tools';
+    moreBtn.textContent = 'More Tools [+]';
+    moreBtn.onclick = () => {
+      const expanded = strip.dataset.expanded === '1';
+      strip.dataset.expanded = expanded ? '0' : '1';
+      moreBtn.textContent = expanded ? 'More Tools [+]' : 'Fewer Tools [-]';
+      applyArchetypeWorkspace(window.LUMEN_STATE?.persona || 'base');
+    };
+
+    strip.append(bioBtn, diagBtn, expBtn, impBtn, impInput, physBtn, resetCusumBtn, replayBtn, spcBtn, moreBtn);
     if (new URLSearchParams(window.location.search).get('spc') !== '0') {
       spcBtn.click();
     }
+
     document.addEventListener('click', e => {
       const label = e.target?.tagName === 'BUTTON' ? e.target.textContent.trim() : '';
       if (label === 'Symbol-Lexicon') {
         e.preventDefault();
         e.stopImmediatePropagation();
-        window.open(ASTRO_URL, '_blank');
+        window.open(ASTRO_URL, '_blank', 'noopener');
       } else if (label === 'Chronovisor') {
         e.preventDefault();
         e.stopImmediatePropagation();
-        window.open(GH_ROOT + '/Chronovisor/', '_blank');
+        window.open(GH_ROOT + '/Chronovisor/', '_blank', 'noopener');
+      } else if (label === 'Bio-Lattice') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        window.open(BIO_LATTICE_URL, '_blank', 'noopener');
       }
     }, true);
 
-    renderStarterPills(window.LUMEN_STATE?.persona || 'base');
-    enableOracleButtons();
+    setupProgressiveTelemetryAndBioLattice();
+    const activePersona = window.LUMEN_STATE?.persona || 'base';
+    applyArchetypeWorkspace(activePersona);
+    renderStarterPills(activePersona);
+    enableSatelliteButtons();
   }
 
   if (document.readyState === 'loading') {
@@ -1020,7 +1064,8 @@
   } else {
     injectAddonToolbar();
   }
-  // 6. Live Homeostatic Breath Pulse (Continuous Vitals & BrailleStream Telemetry)
+
+  // 9. Live Homeostatic Breath Pulse & CUSUM Conservation Engine
   let breathPhase = 0;
   setInterval(() => {
     if (document.hidden || !window.LUMEN_STATE?.vitals) return;
@@ -1059,9 +1104,12 @@
     }
     updateToposTelemetryBadges();
   }, 1800);
-    window.replayConservationSequence = async function(steps = [], { facilityId = 'REPLAY-NODE', slackPct = 0.005, cusumLimitPct = 0.04 } = {}) {
+
+  const cusumState = { energy: 0, mass: 0, airflow: 0, runs: 0 };
+
+  window.replayConservationSequence = async function(steps = new Array(), { facilityId = 'REPLAY-NODE', slackPct = 0.005, cusumLimitPct = 0.04 } = {}) {
     Object.assign(cusumState, { energy: 0, mass: 0, airflow: 0, runs: 0 });
-    const trajectory = [];
+    const trajectory = new Array();
     for (const step of steps) {
       const res = await window.verifyPhysicalConservation({
         facilityId, slackPct, cusumLimitPct, ...step
@@ -1077,7 +1125,8 @@
     const batchDigest = typeof computeSha256 === 'function' ? await computeSha256(JSON.stringify(trajectory)) : 'offline';
     return { facilityId, steps: trajectory.length, trajectory, batchSha256: batchDigest };
   };
-     const FACILITY_ZONE_MANIFEST = [
+
+  const FACILITY_ZONE_MANIFEST = new Array(
     { zoneId: 'Z1-FERMENTER-BAY', required: true, hsmSigned: true, ageSec: 12 },
     { zoneId: 'Z2-AUTOCLAVE-LINE', required: true, hsmSigned: true, ageSec: 18 },
     { zoneId: 'Z3-HEPA-PLENUM', required: true, hsmSigned: true, ageSec: 9 },
@@ -1085,7 +1134,7 @@
     { zoneId: 'Z5-COLD-STORAGE', required: true, hsmSigned: true, ageSec: 22 },
     { zoneId: 'Z6-EFFLUENT-SUMP', required: true, hsmSigned: false, ageSec: null },
     { zoneId: 'Z7-NORTH-EXHAUST', required: true, hsmSigned: true, ageSec: 410 }
-  ];
+  );
 
   window.computeCoverageTelemetry = function(manifest = FACILITY_ZONE_MANIFEST, maxStaleSec = 120) {
     const reqZones = manifest.filter(z => z.required);
@@ -1101,7 +1150,7 @@
       status: closureBlocked ? `INCOMPLETE (${unobservedPct}% dark: ${blindSpots.join(', ')})` : `SUFFICIENT (${unobservedPct}% dark)`
     };
   };
-    const cusumState = { energy: 0, mass: 0, airflow: 0, runs: 0 };
+
   window.verifyPhysicalConservation = async function({
     facilityId = 'FACILITY-ALPHA',
     energyInKwh = 100, energyOutKwh = 98.5,
@@ -1136,7 +1185,7 @@
   };
 })();
 
-// Auto-detect incoming Hoshi Garden handoff payload on load or tab focus
+// 10. Auto-detect incoming Hoshi Garden handoff payload on load or tab focus
 (function attachHoshiHandoffReceiver() {
   function checkHoshiHandoff() {
     try {
@@ -1166,4 +1215,3 @@
   window.addEventListener('focus', checkHoshiHandoff);
   setTimeout(checkHoshiHandoff, 600);
 })();
-
