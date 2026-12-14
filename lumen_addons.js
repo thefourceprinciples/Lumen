@@ -568,7 +568,7 @@
       title: '2. LAB ENGINEER // SYSTEMS, CAD & CONSERVATION',
       subtitle: 'Evaluates mechanical tolerances, physics coupling, and double-entry conservation (CUSUM) across physical and simulated rigs.',
       welcome: 'Lab Engineering Bench active. Run a 3-pass R&D print audit, check physical conservation residuals, or replay a CUSUM leak sequence.',
-      primaryButtons: new Array('Run Lab R&D / Print Audit (3-Pass)', 'Physical Audit', 'Replay Sequence', 'CUSUM Reset', 'Parse File')
+      primaryButtons: new Array('Run Lab R&D / Print Audit (3-Pass)', 'Continue Thought', 'Physical Audit', 'Replay Sequence', 'Parse File')
     },
     oracle: {
       title: '3. ORACLE // COMPARATIVE & SYMBOLIC SYNTHESIS',
@@ -580,13 +580,13 @@
       title: '4. APOTHECARY-SHAMAN // GENETICS & BIO-LATTICE',
       subtitle: 'Contrasts peer-reviewed biomedical literature against traditional records and bridges live Bio-Lattice (CUC-32) tissue telemetry.',
       welcome: 'Bio-Coherence & Pharmacognosy console active. Run a 3-pass inquiry, parse a study file, or launch the live Bio-Lattice CUC-32 bench.',
-      primaryButtons: new Array('Run Bio-Coherence Inquiry (3-Pass)', 'Bio-Lattice (CUC-32)', 'Parse File', 'CAS Field Card', 'Plant to Almanac')
+      primaryButtons: new Array('Run Bio-Coherence Inquiry (3-Pass)', 'Continue Thought', 'Bio-Lattice (CUC-32)', 'Parse File', 'CAS Field Card')
     },
     advocate: {
       title: '5. ADVOCATE-COUNSEL // CONTRACT & REGULATORY AUDIT',
       subtitle: 'Audits commercial clauses and Federal → State → Municipal compliance hierarchies without fabricating citations.',
       welcome: 'Jurisprudence & Compliance console active. Upload an agreement via Parse File or load the Sample Ops Audit to test clause risk.',
-      primaryButtons: new Array('Run Jurisprudence Audit (3-Pass)', 'Demo Ops Audit', 'Parse File', 'CAS Field Card', 'Export Δ-Ledger (.md)')
+      primaryButtons: new Array('Run Jurisprudence Audit (3-Pass)', 'Continue Thought', 'Demo Ops Audit', 'Parse File', 'CAS Field Card')
     },
     architect: {
       title: '6. ARCHITECT-ARTISAN // DESIGN & SYSTEM SPEC',
@@ -598,7 +598,7 @@
       title: '7. STRATEGIST-ECONOMIST // SYSTEMS & GAME THEORY',
       subtitle: 'Models multi-party incentives, L1 consensus payoffs, phase cost (λ), and non-extractive execution roadmaps.',
       welcome: 'Systems & Game Theory console active. Model incentives below or open the Commit-Reveal Game Arena to test payoff stability.',
-      primaryButtons: new Array('Run Systems & Game Theory Sim (3-Pass)', 'CAS Field Card', 'Plant to Almanac', 'Export Δ-Ledger (.md)')
+      primaryButtons: new Array('Run Systems & Game Theory Sim (3-Pass)', 'Continue Thought', 'CAS Field Card', 'Plant to Almanac', 'Export Δ-Ledger (.md)')
     },
     pedagogue: {
       title: '8. PEDAGOGUE-MENTOR // COGNITIVE SCAFFOLDING',
@@ -610,7 +610,7 @@
       title: '9. SCHOLAR-AUTHOR // LONG-FORM MONOGRAPH ENGINE',
       subtitle: 'Outlines 16-section treatises and drafts 1,500+ word chapters anchored by a rolling Continuity Bible.',
       welcome: 'Monograph Compiler active. Enter your thesis below and click Generate Master Tome Blueprint to begin multi-chapter drafting.',
-      primaryButtons: new Array('Generate Master Tome Blueprint', 'Parse File', 'CAS Field Card', 'Export Δ-Ledger (.md)')
+      primaryButtons: new Array('Generate Master Tome Blueprint', 'Continue Thought', 'Parse File', 'CAS Field Card', 'Export Δ-Ledger (.md)')
     }
   };
 
@@ -770,7 +770,94 @@
       }
     };
   }
+  // 4B. Universal Continue Thought (Smart Fallback Memory + Inline Truncation Detector)
+  function isLikelyTruncated(rawText) {
+    const str = String(rawText || '').trim();
+    if (str.length < 220) return false;
+    const fenceCount = (str.match(/```/g) || new Array()).length;
+    if (fenceCount % 2 === 1) return true;
+    const lastLine = str.split('\n').map(l => l.trim()).filter(Boolean).at(-1) || '';
+    if (lastLine.startsWith('|') && !lastLine.endsWith('|')) return true;
+    if (/[,;:\-–—(]$/.test(str)) return true;
+    const endsCleanly = /[.!?"'”’)\]`|*]$/.test(str);
+    return !endsCleanly;
+  }
 
+  function highlightContinueButton(active) {
+    document.querySelectorAll('.tool-strip button').forEach(btn => {
+      if (btn.textContent.trim() === 'Continue Thought') {
+        btn.classList.toggle('active', Boolean(active));
+        btn.title = active
+          ? 'Truncated output detected — click to seamlessly continue'
+          : 'Continue generating from the end of the last response';
+      }
+    });
+  }
+
+  const origContinueThought = window.continueThought;
+  window.continueThought = async function() {
+    const st = window.LUMEN_STATE || {};
+    highlightContinueButton(false);
+
+    // Smart fallback: hydrate chatHistory from latestDossier, book buffer, or last chat bubble if empty
+    if (!Array.isArray(st.chatHistory) || st.chatHistory.length === 0) {
+      const domMsgs = Array.from(document.querySelectorAll('#chat-log .msg.lumen'));
+      const lastDomText = domMsgs.length > 1 ? (domMsgs.at(-1)?.textContent || '').trim() : '';
+      const fallbackSource = String(st.latestDossier || st.book?.fullText || lastDomText || '').trim();
+      if (fallbackSource) {
+        st.chatHistory = new Array(
+          { role: 'user', content: 'Generate structured analysis for the active target.' },
+          { role: 'assistant', content: fallbackSource.slice(-4500) }
+        );
+      }
+    }
+
+    const beforeLen = Array.isArray(st.chatHistory) ? st.chatHistory.length : 0;
+    if (typeof origContinueThought === 'function') {
+      await origContinueThought.apply(this, arguments);
+    }
+
+    // If in Scholar monograph mode, also append the continuation into state.book.fullText
+    if (st.persona === 'scholar' && st.book?.fullText && Array.isArray(st.chatHistory) && st.chatHistory.length > beforeLen) {
+      const added = st.chatHistory.at(-1)?.content || '';
+      if (added) {
+        st.book.fullText += '\n\n' + added + '\n\n';
+        if (typeof saveBookState === 'function') saveBookState();
+      }
+    }
+  };
+
+  const prevAppendChatForTrunc = window.appendChat;
+  if (typeof prevAppendChatForTrunc === 'function') {
+    window.appendChat = function(sender, text, meta, extraClass) {
+      prevAppendChatForTrunc(sender, text, meta, extraClass);
+      if (sender !== 'lumen') return;
+
+      const truncated = isLikelyTruncated(text);
+      highlightContinueButton(truncated);
+
+      const log = document.getElementById('chat-log');
+      const lastMsg = log?.lastElementChild;
+      if (truncated && lastMsg && !lastMsg.querySelector('.inline-continue-pill')) {
+        const pillWrap = document.createElement('div');
+        pillWrap.className = 'inline-continue-pill';
+        pillWrap.style.cssText = 'margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:6px;border-top:1px dashed rgba(251,191,36,0.45);font-size:0.75rem;color:#fbbf24;';
+        pillWrap.innerHTML = '<span>Output appears truncated mid-thought.</span>';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'active';
+        btn.style.cssText = 'padding:3px 9px;font-size:0.72rem;';
+        btn.textContent = 'Continue Thought →';
+        btn.onclick = () => {
+          pillWrap.remove();
+          window.continueThought();
+        };
+        pillWrap.appendChild(btn);
+        lastMsg.appendChild(pillWrap);
+        log.scrollTop = log.scrollHeight;
+      }
+    };
+  }
   // 5. Universal Starter Templates (All 10 Archetypes)
   const STARTER_MAP = {
     base: new Array(
