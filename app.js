@@ -1373,7 +1373,12 @@ window.runArchetypePipeline = async function() {
       appendChat('lumen', reply, stageTitle, 'sweep');
       state.vitals.H = Math.min(1.0, +(state.vitals.H + 0.01).toFixed(2));
       updateVitalsUI(reply);
-      if (i < arch.passes.length - 1) await new Promise(r => setTimeout(r, 3200));
+      if (i < arch.passes.length - 1) {
+        const isKeyless = !localStorage.getItem('LUMEN_GEMINI_KEY');
+        const waitMs = isKeyless ? 6500 : 3200;
+        if (isKeyless) logLedger(`Cooling down ${(waitMs / 1000).toFixed(1)}s for keyless Open-Core pacing...`);
+        await new Promise(r => setTimeout(r, waitMs));
+      }
     } catch (err) {
       appendChat('lumen', stageTitle + ' paused: ' + err.message + ' — Prior stages are saved in working memory; click "Continue Thought" or "CAS Field Card" anytime.', 'LUMEN // PAUSED');
       window.setForm('character');
