@@ -822,7 +822,7 @@ window.openAlmanacViewer = async function() {
 
 window.handleFileUpload = function(event) {
   const fileInput = event.target;
-  const file = fileInput.files?.at(0);
+  const file = fileInput.files && fileInput.files[0];
   if (!file) return;
 
   const reader = new FileReader();
