@@ -894,6 +894,9 @@ window.handleFileUpload = function(event) {
         logLedger(`Loaded Tier-A file: ${file.name} (${state.attachedContext.length} chars) [ᛡ → ᛥ → ᛪ | D_int=${ivStatus.lastDInt.toFixed(3)} | SHA256:${sha.slice(0, 12)}${ventNotice}].`);
         appendChat('lumen', `Attached verified source file \`${file.name}\` into working memory.\n- **Origin Integrity (O):** \`1.00\` (Locked)\n- **Interface Darkness ($D_{\\text{int}}$):** \`${ivStatus.lastDInt.toFixed(3)}\`\n- **3-Rune Gate Seal:** \`ᛡ → ᛥ → ᛪ\` (Nexus Witness Coupled)\n- **SHA-256 Checksum:** \`${sha.slice(0, 24)}...\`${ocpNote}`, 'FILE // TIER-A WITNESS ANCHOR');
       }
+       } catch (err) {
+   logLedger(`Parse File error on ${file.name}: ${err.message}`);
+   appendChat('lumen', `**Parse File Error:** ${err.message}`, 'FILE // FAULT');
     } finally {
       fileInput.value = '';
     }
@@ -952,11 +955,12 @@ async function queryModel(systemPrompt, messages, options = {}) {
   const router = window.LumenToposGuard?.router;
   const candidates = [];
   if (!apiKey || apiKey.toLowerCase().startsWith('ollama:')) candidates.push('ollama');
+  if (apiKey.startsWith('AQ.') || apiKey.startsWith('AIza')) candidates.push('gemini');
   if (apiKey.startsWith('gsk_')) candidates.push('groq');
   if (apiKey.startsWith('sk-or-')) candidates.push('openrouter');
   candidates.push('open-core');
   const maxLatencyMs = Number(options.maxLatencyMs ?? options.latencyBudgetMs ?? 15000);
-  const orderedProviders = router
+  const orderedProviders = router && !candidates.includes('gemini')
     ? router.selectOptimalChain({ maxLatencyMs, candidates })
     : candidates;
   if (!orderedProviders.length) {
@@ -966,6 +970,37 @@ async function queryModel(systemPrompt, messages, options = {}) {
   const diagnostics = [];
   const messagesForRequest = [{ role: 'system', content: safeSys }, ...safeMsgs];
   const attemptProvider = async provider => {
+     if (provider === 'gemini') {
+   const geminiModels = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+   const contents = safeMsgs.map(m => ({
+     role: m.role === 'assistant' ? 'model' : 'user',
+     parts: [{ text: m.content }]
+   }));
+   let lastGemErr = null;
+   for (const modelId of geminiModels) {
+     const endpoint = ['https', '://', 'generativelanguage', '.', 'googleapis', '.', 'com/v1beta/models/', modelId, ':generateContent'].join('');
+     const response = await fetch(endpoint, {
+       method: 'POST',
+       headers: {
+         'Content-Type': 'application/json',
+         'x-goog-api-key': apiKey
+       },
+       body: JSON.stringify({
+         systemInstruction: { parts: [{ text: safeSys }] },
+         contents,
+         generationConfig: { temperature: temp, maxOutputTokens: maxTokens }
+       })
+     });
+     const data = await response.json().catch(() => ({}));
+     const reply = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('') || '';
+     if (response.ok && reply.trim()) {
+       return { reply: reply.trim(), engine: `GEMINI (${modelId})` };
+     }
+     lastGemErr = new Error(`${modelId} (${response.status}): ${data?.error?.message || response.statusText}`);
+     diagnostics.push(lastGemErr.message);
+   }
+   throw lastGemErr || new Error('Gemini API returned an empty response.');
+ }
     if (provider === 'ollama') {
       const requestedModel = apiKey.toLowerCase().startsWith('ollama:') ? apiKey.slice(7).trim() : '';
       const oBase = 'http://127.0.0.1:11434';
@@ -1132,7 +1167,10 @@ window.generateBookBlueprint = async function() {
   if (!state.porchMode) window.setForm('orb');
   logLedger('Generating Master Tome Blueprint...');
   try {
-    const prompt = 'Create a comprehensive 16-section Master Monograph Outline for a multi-volume scholarly work titled: "' + title + '". Format EVERY section on its own line starting strictly with "SECTION: " followed by the Volume, Chapter, and detailed Section Thesis. Output 16 distinct SECTION lines.';
+    const attachedBlock = state.attachedContext
+   ? `\n\nATTACHED TIER-A SOURCE:\n${state.attachedContext.slice(0, 12000)}`
+   : '';
+    const prompt = 'Create a comprehensive 16-section Master Monograph Outline for a multi-volume scholarly work titled: "' + title + '". Format EVERY section on its own line starting strictly with "SECTION: " followed by the Volume, Chapter, and detailed Section Thesis. Output 16 distinct SECTION lines.+ attachedBlock';
     const { reply, engine } = await queryModel(ARCHETYPES.scholar.prompt, [{ role: 'user', content: prompt }], { requireHighReasoning: true, maxTokens: 3200 });
     const lines = reply.split('\n').map(l => l.trim()).filter(l => l.startsWith('SECTION:')).map(l => l.replace(/^SECTION:\s*/, ''));
     const sections = lines.length >= 4 ? lines : reply.split('\n').map(l => l.trim()).filter(l => l.length > 15).slice(0, 16);
