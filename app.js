@@ -971,7 +971,7 @@ async function queryModel(systemPrompt, messages, options = {}) {
   const messagesForRequest = [{ role: 'system', content: safeSys }, ...safeMsgs];
   const attemptProvider = async provider => {
      if (provider === 'gemini') {
-   const geminiModels = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+   const geminiModels = ['gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-4-hydrogen'];
    const contents = safeMsgs.map(m => ({
      role: m.role === 'assistant' ? 'model' : 'user',
      parts: [{ text: m.content }]
