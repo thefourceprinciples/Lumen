@@ -950,7 +950,7 @@ async function queryModel(systemPrompt, messages, options = {}) {
     return { role: m.role, content: clipMessage.text };
   });
   const temp = state.driftMode ? 0.72 : (options.temperature ?? 0.30);
-  const maxTokens = options.maxTokens || (['scholar', 'detective'].includes(state.persona) ? 4096 : 2400);
+  const maxTokens = options.maxTokens || (['scholar', 'detective'].includes(state.persona) ? 8192 : 2400);
   const requireHighReasoning = Boolean(options.requireHighReasoning || ['scholar', 'detective'].includes(state.persona));
   const router = window.LumenToposGuard?.router;
   const candidates = [];
@@ -1447,6 +1447,11 @@ window.continueThought = async function() {
   try {
     const { reply, engine } = await queryModel(fullSystem, contMessages);
     state.chatHistory.push({ role: 'assistant', content: reply });
+    state.latestDossier = (state.latestDossier ? state.latestDossier + '\n\n' : '') + reply;
+ if (state.persona === 'scholar') {
+   state.book.fullText = (state.book.fullText || '') + '\n\n' + reply;
+   saveBookState();
+ }
     if (!state.porchMode) {
       state.vitals.H = Math.min(1.0, +(state.vitals.H + 0.01).toFixed(2));
       updateVitalsUI(reply);
@@ -1569,6 +1574,10 @@ window.sendMessage = async function() {
     const { reply, engine } = await queryModel(fullSystem, state.chatHistory);
     state.chatHistory.push({ role: 'assistant', content: reply });
     state.latestDossier = reply;
+    if (state.persona === 'scholar' && !state.porchMode) {
+  state.book.fullText = (state.book.fullText ? state.book.fullText + '\n\n---\n\n' : '# THE ALEXANDRIAN GENESIS // CRITICAL RECONSTRUCTION\n\n') + reply;
+  saveBookState();
+}
 
     if (!state.porchMode) {
       state.vitals.H = Math.min(1.0, +(state.vitals.H + 0.01).toFixed(2));
