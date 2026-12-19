@@ -1038,14 +1038,20 @@
   <script>
     function loadAvatar3D() {
       if (!window.THREE) return;
-      const stl = document.createElement('script');
-      stl.src = ['https', '://', 'cdn', '.', 'jsdelivr', '.', 'net/npm/three@0.134.0/examples/js/loaders/STLLoader.js'].join('');
-      stl.onload = stl.onerror = () => {
-        const a2 = document.createElement('script');
-        a2.src = './avatar3d.js?v=282';
-        document.body.appendChild(a2);
+      const base = ['https', '://', 'cdn', '.', 'jsdelivr', '.', 'net/npm/three@0.134.0/examples/js'].join('');
+      const sLoad = document.createElement('script');
+      sLoad.src = base + '/loaders/STLLoader.js';
+      sLoad.onload = sLoad.onerror = () => {
+        const sExp = document.createElement('script');
+        sExp.src = base + '/exporters/STLExporter.js';
+        sExp.onload = sExp.onerror = () => {
+          const a2 = document.createElement('script');
+          a2.src = './avatar3d.js?v=283';
+          document.body.appendChild(a2);
+        };
+        document.body.appendChild(sExp);
       };
-      document.body.appendChild(stl);
+      document.body.appendChild(sLoad);
     }
 
     const cdnA = ['https', '://', 'cdnjs', '.', 'cloudflare', '.', 'com/ajax/libs/three.js/r134/three.min.js'].join('');
