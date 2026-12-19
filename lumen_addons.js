@@ -2174,6 +2174,7 @@
     }
     if (window.LUMEN_STATE?.persona !== 'engineer' && typeof window.setPersona === 'function') {
       window.setPersona('engineer');
+      await new Promise(r => setTimeout(r, 800));
     }
 
     window.appendChat?.('lumen', 'Switching to **2. Lab Engineer**, loading `fource-md-kernel` delta nodes, and synthesizing parametric 3D solid...', 'LAB ENGINEER // TURNKEY CAD');
