@@ -345,20 +345,23 @@ window.LumenCadStage = (() => {
 
   let isWireframe = true;
   let currentMat = null;
+  let exportGeometryMm = null;
+  let currentPartName = 'part.stl';
 
   function ensureHud() {
     let hud = document.getElementById('lumen-cad-hud');
     if (hud) return hud;
     hud = document.createElement('div');
     hud.id = 'lumen-cad-hud';
-    hud.style.cssText = 'position:absolute;bottom:12px;left:12px;right:12px;display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 12px;border-radius:8px;background:rgba(7,16,12,0.86);border:1px solid var(--border-glow);font:0.72rem var(--font-mono);color:var(--text-main);z-index:12;';
+    hud.style.cssText = 'position:absolute;bottom:12px;left:12px;right:12px;display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 12px;border-radius:8px;background:rgba(7,16,12,0.88);border:1px solid var(--border-glow);font:0.72rem var(--font-mono);color:var(--text-main);z-index:12;';
     hud.innerHTML = `
       <div>
         <strong id="cad-hud-name" style="color:var(--accent);">CAD PART</strong>
         <span id="cad-hud-dims" style="margin-left:8px;color:#94a3b8;">--</span>
       </div>
-      <div style="display:flex;gap:6px;">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button id="btn-cad-wire" type="button" style="padding:3px 8px;font-size:0.7rem;">Shading: Wireframe</button>
+        <button id="btn-cad-dl-stl" type="button" style="padding:3px 8px;font-size:0.7rem;">Download .STL</button>
         <button id="btn-cad-exit" type="button" class="active" style="padding:3px 8px;font-size:0.7rem;">Return to Lumen</button>
       </div>
     `;
@@ -372,6 +375,51 @@ window.LumenCadStage = (() => {
       }
       e.target.textContent = `Shading: ${isWireframe ? 'Wireframe' : 'Solid Alloy'}`;
     };
+
+    hud.querySelector('#btn-cad-dl-stl').onclick = () => {
+      if (!exportGeometryMm) return;
+      let blob;
+      const outName = currentPartName.toLowerCase().endsWith('.stl')
+        ? currentPartName
+        : `${currentPartName.replace(/[^a-z0-9_-]/gi, '_')}.stl`;
+
+      if (THREE.STLExporter) {
+        const exporter = new THREE.STLExporter();
+        const tempMesh = new THREE.Mesh(exportGeometryMm);
+        const stlBin = exporter.parse(tempMesh, { binary: true });
+        blob = new Blob([stlBin], { type: 'application/octet-stream' });
+      } else {
+        // Fallback ASCII STL writer if STLExporter CDN is offline
+        const pos = exportGeometryMm.attributes.position;
+        const lines = ['solid lumen_cad'];
+        const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
+        const cb = new THREE.Vector3(), ab = new THREE.Vector3();
+        for (let i = 0; i < pos.count; i += 3) {
+          vA.fromBufferAttribute(pos, i);
+          vB.fromBufferAttribute(pos, i + 1);
+          vC.fromBufferAttribute(pos, i + 2);
+          cb.subVectors(vC, vB);
+          ab.subVectors(vA, vB);
+          cb.cross(ab).normalize();
+          lines.push(`  facet normal ${cb.x.toFixed(6)} ${cb.y.toFixed(6)} ${cb.z.toFixed(6)}`);
+          lines.push('    outer loop');
+          lines.push(`      vertex ${vA.x.toFixed(4)} ${vA.y.toFixed(4)} ${vA.z.toFixed(4)}`);
+          lines.push(`      vertex ${vB.x.toFixed(4)} ${vB.y.toFixed(4)} ${vB.z.toFixed(4)}`);
+          lines.push(`      vertex ${vC.x.toFixed(4)} ${vC.y.toFixed(4)} ${vC.z.toFixed(4)}`);
+          lines.push('    endloop');
+          lines.push('  endfacet');
+        }
+        lines.push('endsolid lumen_cad');
+        blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = outName;
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
     hud.querySelector('#btn-cad-exit').onclick = () => {
       hud.style.display = 'none';
       window.setForm?.('character');
@@ -379,12 +427,11 @@ window.LumenCadStage = (() => {
     return hud;
   }
 
-  function loadStlBuffer(arrayBuffer, fileName = 'part.stl') {
-    if (!THREE.STLLoader) {
-      throw new Error('THREE.STLLoader not loaded yet — refresh once and retry.');
-    }
-    const loader = new THREE.STLLoader();
-    const geom = loader.parse(arrayBuffer);
+  function mountGeometry(rawGeomMm, fileName) {
+    exportGeometryMm = rawGeomMm.clone();
+    currentPartName = fileName;
+
+    const geom = rawGeomMm.clone();
     geom.computeVertexNormals();
     geom.computeBoundingBox();
 
@@ -393,11 +440,9 @@ window.LumenCadStage = (() => {
     geom.boundingBox.getSize(size);
     geom.boundingBox.getCenter(center);
 
-    // Center part at origin & rotate CAD Z-up into Three.js Y-up
     geom.translate(-center.x, -center.y, -center.z);
     geom.rotateX(-Math.PI / 2);
 
-    // Normalize scale so largest dimension fits cleanly inside ~2.1 units above the base ring
     const maxDim = Math.max(size.x, size.y, size.z, 0.001);
     const normScale = 2.1 / maxDim;
 
@@ -430,7 +475,73 @@ window.LumenCadStage = (() => {
     return { widthMm: size.x, depthMm: size.y, heightMm: size.z };
   }
 
-  // Hide CAD HUD automatically if user switches back to Hearth / Seed / Lantern
+  function loadStlBuffer(arrayBuffer, fileName = 'part.stl') {
+    if (!THREE.STLLoader) {
+      throw new Error('THREE.STLLoader not loaded yet — refresh once and retry.');
+    }
+    const loader = new THREE.STLLoader();
+    const geom = loader.parse(arrayBuffer);
+    return mountGeometry(geom, fileName);
+  }
+
+  function buildParametricSpec(spec = {}) {
+    const shapeType = String(spec.shape || 'plate').toLowerCase();
+    const w = Math.max(5, Number(spec.width_mm) || 140);
+    const d = Math.max(5, Number(spec.depth_mm) || 140);
+    const h = Math.max(1, Number(spec.height_mm) || 20);
+    const boreDia = Math.max(0, Number(spec.center_bore_mm) || 0);
+    const pocketXy = Math.max(0, Number(spec.pocket_square_mm) || 0);
+    const holes = Array.isArray(spec.holes) ? spec.holes : [];
+
+    const outer = new THREE.Shape();
+    if (shapeType === 'cylinder' || shapeType === 'spindle') {
+      const rOut = w / 2;
+      outer.absarc(0, 0, rOut, 0, Math.PI * 2, false);
+    } else {
+      const hw = w / 2, hd = d / 2;
+      outer.moveTo(-hw, -hd);
+      outer.lineTo(hw, -hd);
+      outer.lineTo(hw, hd);
+      outer.lineTo(-hw, hd);
+      outer.closePath();
+    }
+
+    if (pocketXy > 0 && pocketXy < Math.min(w, d)) {
+      const hp = pocketXy / 2;
+      const pocketPath = new THREE.Path();
+      pocketPath.moveTo(-hp, -hp);
+      pocketPath.lineTo(-hp, hp);
+      pocketPath.lineTo(hp, hp);
+      pocketPath.lineTo(hp, -hp);
+      pocketPath.closePath();
+      outer.holes.push(pocketPath);
+    } else if (boreDia > 0 && boreDia < Math.min(w, d)) {
+      const borePath = new THREE.Path();
+      borePath.absarc(0, 0, boreDia / 2, 0, Math.PI * 2, true);
+      outer.holes.push(borePath);
+    }
+
+    for (const hole of holes) {
+      const hx = Number(hole.x) || 0;
+      const hy = Number(hole.y) || 0;
+      const hr = Math.max(0.5, (Number(hole.dia_mm) || 6) / 2);
+      if (Math.abs(hx) + hr < w / 2 && Math.abs(hy) + hr < d / 2) {
+        const hPath = new THREE.Path();
+        hPath.absarc(hx, hy, hr, 0, Math.PI * 2, true);
+        outer.holes.push(hPath);
+      }
+    }
+
+    const extrudeGeom = new THREE.ExtrudeGeometry(outer, {
+      depth: h,
+      bevelEnabled: false,
+      curveSegments: 48,
+    });
+    const nonIndexed = extrudeGeom.index ? extrudeGeom.toNonIndexed() : extrudeGeom;
+    const partName = spec.part_file || `${String(spec.part_id || 'lumen_part').toLowerCase()}.stl`;
+    return mountGeometry(nonIndexed, partName);
+  }
+
   const origSetForm = window.setForm;
   if (typeof origSetForm === 'function') {
     window.setForm = function(f) {
@@ -440,6 +551,5 @@ window.LumenCadStage = (() => {
     };
   }
 
-  return { group: cadGroup, loadStlBuffer };
+  return { group: cadGroup, loadStlBuffer, buildParametricSpec };
 })();
-
