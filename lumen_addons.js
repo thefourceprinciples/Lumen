@@ -2137,7 +2137,7 @@
 
   async function loadFourceMdManifest() {
     try {
-      const res = await fetch(MANIFEST_URL, { signal: AbortSignal.timeout(2000) });
+      const res = await fetch(MANIFEST_URL, { signal: AbortSignal.timeout(1500) });
       if (res.ok) return await res.json();
     } catch (_) {}
     return FALLBACK_MANIFEST;
@@ -2151,21 +2151,54 @@
     return hasAction && hasCadNoun;
   }
 
-  function heuristicFallbackSpec(promptText) {
-    const lower = promptText.toLowerCase();
-    if (/cradle|tank|cuvette/.test(lower)) {
-      return { part_id: 'P02', part_file: '02_quartz_tank_cradle.stl', shape: 'cradle', width_mm: 140, depth_mm: 140, height_mm: 45, pocket_square_mm: 106, holes: [{ x: -58, y: -58, dia_mm: 6.6 }, { x: 58, y: -58, dia_mm: 6.6 }, { x: 58, y: 58, dia_mm: 6.6 }, { x: -58, y: 58, dia_mm: 6.6 }] };
+  function extractSpecFromPrompt(promptText) {
+    const q = String(promptText || '');
+    const lower = q.toLowerCase();
+    const isCyl = /\b(cylind|mandrel|spindle|tube|shaft|ring|collar)\b/.test(lower);
+
+    const boxMatch = q.match(/(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)\s*mm/i);
+    const diaMatch = q.match(/(\d+(?:\.\d+)?)\s*mm\s*(?:outer\s*)?(?:diameter|od)/i);
+    const tallMatch = q.match(/(?:by|x|×)\s*(\d+(?:\.\d+)?)\s*mm\s*(?:tall|high|height|thick)/i);
+    const boreMatch = q.match(/(\d+(?:\.\d+)?)\s*mm\s*(?:center|shaft|inner|through)?\s*(?:bore|id|hole)/i);
+    const pocketMatch = q.match(/(\d+(?:\.\d+)?)\s*mm\s*(?:square\s*)?(?:inner\s*)?pocket/i);
+
+    const w = boxMatch ? Number(boxMatch[1]) : (diaMatch ? Number(diaMatch[1]) : (isCyl ? 76 : 140));
+    const d = boxMatch ? Number(boxMatch[2]) : (isCyl ? w : 140);
+    const h = boxMatch ? Number(boxMatch[3]) : (tallMatch ? Number(tallMatch[1]) : (isCyl ? 65 : 45));
+    const bore = boreMatch ? Number(boreMatch[1]) : (isCyl ? 38 : 0);
+    const pocket = pocketMatch ? Number(pocketMatch[1]) : (/cradle|tank/.test(lower) ? 106 : 0);
+
+    const holes = [];
+    const polarMatch = q.match(/(\d+)\s*(?:M\d+\s*)?(?:balancing\s*|mounting\s*)?holes?\s*(?:at\s*)?(?:radius|r\s*=)\s*(\d+(?:\.\d+)?)\s*mm/i);
+    if (polarMatch) {
+      const count = Math.min(16, Math.max(1, parseInt(polarMatch[1], 10)));
+      const rad = Number(polarMatch[2]);
+      for (let i = 0; i < count; i++) {
+        const ang = (i / count) * Math.PI * 2;
+        holes.push({ x: +(Math.cos(ang) * rad).toFixed(2), y: +(Math.sin(ang) * rad).toFixed(2), dia_mm: 4.2 });
+      }
+    } else if (!isCyl) {
+      const offX = Math.max(10, w / 2 - 12);
+      const offY = Math.max(10, d / 2 - 12);
+      holes.push(
+        { x: -offX, y: -offY, dia_mm: 6.6 }, { x: offX, y: -offY, dia_mm: 6.6 },
+        { x: offX, y: offY, dia_mm: 6.6 }, { x: -offX, y: offY, dia_mm: 6.6 }
+      );
     }
-    if (/spindle|couette|mandrel|cylinder/.test(lower)) {
-      return { part_id: 'P03', part_file: '03_rotary_spindle_housing.stl', shape: 'cylinder', width_mm: 104, depth_mm: 104, height_mm: 72, center_bore_mm: 42, holes: [{ x: -43, y: 0, dia_mm: 6.0 }, { x: 43, y: 0, dia_mm: 6.0 }] };
-    }
-    if (/riser|projector/.test(lower)) {
-      return { part_id: 'P05', part_file: '05_dlp_projector_riser.stl', shape: 'riser', width_mm: 110, depth_mm: 82, height_mm: 27, center_bore_mm: 0, holes: [{ x: -45, y: -31, dia_mm: 6.6 }, { x: 45, y: -31, dia_mm: 6.6 }, { x: 45, y: 31, dia_mm: 6.6 }, { x: -45, y: 31, dia_mm: 6.6 }] };
-    }
-    if (/laser|mount|bracket/.test(lower)) {
-      return { part_id: 'P04', part_file: '04_laser_sheet_mount.stl', shape: 'plate', width_mm: 68, depth_mm: 74, height_mm: 54, center_bore_mm: 25.4, holes: [{ x: -23.5, y: -28, dia_mm: 6.6 }, { x: 23.5, y: -28, dia_mm: 6.6 }, { x: 23.5, y: 28, dia_mm: 6.6 }, { x: -23.5, y: 28, dia_mm: 6.6 }] };
-    }
-    return { part_id: 'P01', part_file: '01_optical_subplate.stl', shape: 'plate', width_mm: 450, depth_mm: 350, height_mm: 19.05, center_bore_mm: 44, holes: [{ x: -58, y: -58, dia_mm: 5.0 }, { x: 58, y: -58, dia_mm: 5.0 }, { x: 58, y: 58, dia_mm: 5.0 }, { x: -58, y: 58, dia_mm: 5.0 }] };
+
+    const slug = q.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 32) || 'custom_part';
+    return {
+      part_id: isCyl ? 'P07' : 'P02',
+      part_file: `${slug}.stl`,
+      shape: isCyl ? 'cylinder' : (pocket > 0 ? 'cradle' : 'plate'),
+      width_mm: w,
+      depth_mm: d,
+      height_mm: h,
+      center_bore_mm: bore,
+      pocket_square_mm: pocket,
+      holes,
+      material: '6061-T6 Aluminum'
+    };
   }
 
   window.runTurnkeyCadGeneration = async function(userPrompt) {
@@ -2177,26 +2210,8 @@
       await new Promise(r => setTimeout(r, 800));
     }
 
-    window.appendChat?.('lumen', 'Switching to **2. Lab Engineer**, loading `fource-md-kernel` delta nodes, and synthesizing parametric 3D solid...', 'LAB ENGINEER // TURNKEY CAD');
-
     const manifest = await loadFourceMdManifest();
-    let spec = null;
-
-    if (typeof window.queryModel === 'function') {
-      try {
-        const sysPrompt =
-          'You are Lumen CAD Kernel Predictor. Output ONLY valid JSON (no markdown fences, no prose) matching this exact schema:\n' +
-          '{"part_id":"P01","part_file":"custom_part.stl","shape":"plate|cylinder|cradle|riser","width_mm":140,"depth_mm":140,"height_mm":20,"center_bore_mm":0,"pocket_square_mm":0,"holes":[{"x":0,"y":0,"dia_mm":6.0}],"material":"6061-T6 Aluminum"}\n' +
-          'Use these fource-md-kernel invariants when relevant: ' + JSON.stringify(manifest.delta_nodes || {});
-        const { reply } = await window.queryModel(sysPrompt, [{ role: 'user', content: userPrompt }], { temperature: 0.1, maxTokens: 700 });
-        const jsonMatch = String(reply || '').match(/\{[\s\S]*\}/);
-        if (jsonMatch) spec = JSON.parse(jsonMatch[0]);
-      } catch (_) {}
-    }
-
-    if (!spec || !spec.width_mm) {
-      spec = heuristicFallbackSpec(userPrompt);
-    }
+    const spec = extractSpecFromPrompt(userPrompt);
 
     if (!window.LumenCadStage?.buildParametricSpec) {
       window.appendChat?.('lumen', '3D CAD Stage not ready yet—hard-refresh once and try again.', 'CAD STAGE // NOTICE');
@@ -2204,7 +2219,8 @@
     }
 
     const dims = window.LumenCadStage.buildParametricSpec(spec);
-    const minWall = (Math.min(dims.widthMm, dims.depthMm) - Math.max(Number(spec.center_bore_mm) || 0, Number(spec.pocket_square_mm) || 0)) / 2;
+    const innerSpan = Math.max(Number(spec.center_bore_mm) || 0, Number(spec.pocket_square_mm) || 0);
+    const minWall = (Math.min(dims.widthMm, dims.depthMm) - innerSpan) / 2;
     const kernelPass = minWall >= 3.0;
 
     if (window.LUMEN_STATE) {
@@ -2239,4 +2255,3 @@
     };
   }
 })();
-
