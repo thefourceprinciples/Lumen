@@ -2161,7 +2161,7 @@
     const lower = q.toLowerCase();
     const isCyl = /\b(cylind|mandrel|spindle|tube|shaft|ring|collar)\b/.test(lower);
 
-    const boxMatch = q.match(/(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)\s*mm/i);
+    const boxMatch = q.match(/(\d+(?:\.\d+)?)\s*(?:x|\u00d7|\*|by)\s*(\d+(?:\.\d+)?)\s*(?:x|\u00d7|\*|by)\s*(\d+(?:\.\d+)?)/i);
     const diaMatch = q.match(/(\d+(?:\.\d+)?)\s*mm\s*(?:outer\s*)?(?:diameter|od)/i);
     const tallMatch = q.match(/(?:by|x|×)\s*(\d+(?:\.\d+)?)\s*mm\s*(?:tall|high|height|thick)/i);
     const boreMatch = q.match(/(\d+(?:\.\d+)?)\s*mm\s*(?:center|shaft|inner|through)?\s*(?:bore|id|hole)/i);
