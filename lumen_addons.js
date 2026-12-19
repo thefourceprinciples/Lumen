@@ -642,7 +642,7 @@
       else firstMsg.appendChild(pNode);
     }
 
-    const strip = document.querySelector('.tool-strip');
+    const strip = document.querySelector('.tool-strip-primary') || document.querySelector('.tool-strip');
     if (!strip) return;
     const showAll = strip.dataset.expanded === '1';
     const allowed = new Set(profile.primaryButtons);
@@ -2260,3 +2260,41 @@
     };
   }
 })();
+
+// 12. Persistent "Synthesize 3D CAD" Button Mount for Lab Engineer Toolbar
+(function keepSynthCadButtonMounted() {
+  function mountBtn() {
+    const strip = document.querySelector('.tool-strip-primary') || document.querySelector('.tool-strip');
+    if (!strip || document.getElementById('btn-synth-3d-cad')) return;
+
+    const btn = document.createElement('button');
+    btn.id = 'btn-synth-3d-cad';
+    btn.className = 'active';
+    btn.textContent = 'Synthesize 3D CAD';
+    btn.title = 'Transform center hologram into a 3D .STL part from pasted table specs or dimensions';
+    btn.onclick = () => {
+      const box = document.getElementById('prompt-input');
+      const txt = box ? box.value.trim() : '';
+      if (txt) {
+        box.value = '';
+        window.appendChat?.('user', txt, 'STEWARD // CAD SPEC');
+      }
+      window.runTurnkeyCadGeneration?.(txt);
+    };
+
+    const packetBtn = document.getElementById('btn-draft-cad-print');
+    if (packetBtn && packetBtn.parentElement === strip) {
+      packetBtn.insertAdjacentElement('afterend', btn);
+    } else {
+      strip.prepend(btn);
+    }
+  }
+
+  mountBtn();
+  setTimeout(mountBtn, 300);
+  const rootStrip = document.querySelector('.tool-strip');
+  if (rootStrip) {
+    new MutationObserver(mountBtn).observe(rootStrip, { childList: true, subtree: true });
+  }
+})();
+
