@@ -107,6 +107,7 @@ def main() -> None:
 
     part = build_p01_optical_subplate()
     cq.exporters.export(part, str(out_step), exportType="STEP")
+    cq.exporters.export(part, str(out_dir / "01_optical_subplate.stl"), exportType="STL")
     print(f"[PASS] Exported P01 -> {out_step} (Envelope: {PLATE_LENGTH}x{PLATE_WIDTH}x{PLATE_THICKNESS} mm)")
 
 if __name__ == "__main__":
