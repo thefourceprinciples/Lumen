@@ -347,6 +347,7 @@ window.LumenCadStage = (() => {
   let currentMat = null;
   let exportGeometryMm = null;
   let currentPartName = 'part.stl';
+  let activeSpecMeta = null;
 
   function ensureHud() {
     let hud = document.getElementById('lumen-cad-hud');
@@ -539,6 +540,7 @@ window.LumenCadStage = (() => {
     });
     const nonIndexed = extrudeGeom.index ? extrudeGeom.toNonIndexed() : extrudeGeom;
     const partName = spec.part_file || `${String(spec.part_id || 'lumen_part').toLowerCase()}.stl`;
+    activeSpecMeta = { ...spec, part_file: partName, width_mm: w, depth_mm: d, height_mm: h, center_bore_mm: bore, pocket_square_mm: pocket };
     return mountGeometry(nonIndexed, partName);
   }
 
@@ -551,5 +553,12 @@ window.LumenCadStage = (() => {
     };
   }
 
-  return { group: cadGroup, loadStlBuffer, buildParametricSpec };
+  return {
+  group: cadGroup,
+  loadStlBuffer,
+  buildParametricSpec,
+  getActiveSpec: () => activeSpecMeta,
+  downloadStl: () => document.getElementById('btn-cad-dl-stl')?.click(),
+};
+
 })();
