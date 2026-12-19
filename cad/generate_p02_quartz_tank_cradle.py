@@ -42,12 +42,14 @@ P02_BOLT_COORDS = [
     (-P02_BOLT_OFFSET, P02_BOLT_OFFSET),
 ]
 
+
 def verify_p02_constraints() -> None:
     """Enforces 100 mm optical aperture, Couette clearance, and thermal port sizing."""
     wall_thickness = (CRADLE_OUTER_XY - TANK_POCKET_XY) / 2.0
     assert wall_thickness == 17.0, "Wall thickness must be 17.0 mm to house M6 counterbores."
     assert WINDOW_WIDTH >= 90.0, "Optical window must clear 90 mm active Radon projection width."
     assert BOTTOM_CLEAR_BORE_DIA >= 80.0, "Bottom bore must clear 78 mm Couette mandrel (P07)."
+
 
 def build_p02_quartz_tank_cradle() -> cq.Workplane:
     verify_p02_constraints()
@@ -87,16 +89,6 @@ def build_p02_quartz_tank_cradle() -> cq.Workplane:
     )
 
     # 5. Viton O-ring groove on the pocket floor (Z = BASE_FLOOR_THICKNESS)
-    outer_ring = cq.Workplane("XY").workplane(offset=BASE_FLOOR_THICKNESS).rect(
-        ORING_TRACK_XY + ORING_GROOVE_WIDTH, ORING_TRACK_XY + ORING_GROOVE_WIDTH
-    )
-    inner_ring = cq.Workplane("XY").workplane(offset=BASE_FLOOR_THICKNESS).rect(
-        ORING_TRACK_XY - ORING_GROOVE_WIDTH, ORING_TRACK_XY - ORING_GROOVE_WIDTH
-    )
-    oring_cut = outer_ring.cutBlind(-ORING_GROOVE_DEPTH).cut(
-        inner_ring.cutBlind(-ORING_GROOVE_DEPTH)
-    )
-    # Build groove via explicit solid subtraction
     groove_outer = (
         cq.Workplane("XY")
         .workplane(offset=BASE_FLOOR_THICKNESS - ORING_GROOVE_DEPTH)
@@ -154,6 +146,7 @@ def build_p02_quartz_tank_cradle() -> cq.Workplane:
 
     return cradle
 
+
 def main() -> None:
     out_dir = Path("cad_exports")
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -162,6 +155,7 @@ def main() -> None:
     part = build_p02_quartz_tank_cradle()
     cq.exporters.export(part, str(out_step), exportType="STEP")
     print(f"[PASS] Exported P02 -> {out_step} (Envelope: {CRADLE_OUTER_XY}x{CRADLE_OUTER_XY}x{CRADLE_HEIGHT} mm)")
+
 
 if __name__ == "__main__":
     main()
