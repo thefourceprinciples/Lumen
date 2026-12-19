@@ -568,7 +568,7 @@
       title: '2. LAB ENGINEER // SYSTEMS, CAD & CONSERVATION',
       subtitle: 'Evaluates mechanical tolerances, physics coupling, and double-entry conservation (CUSUM) across physical and simulated rigs.',
       welcome: 'Lab Engineering Bench active. Run a 3-pass R&D print audit, check physical conservation residuals, or replay a CUSUM leak sequence.',
-      primaryButtons: new Array('Run Lab R&D / Print Audit (3-Pass)', 'Continue Thought', 'Physical Audit', 'Replay Sequence', 'Parse File')
+      primaryButtons: new Array('Run Lab R&D / Print Audit (3-Pass)', 'Synthesize 3D CAD', 'Machinist Packet', 'Parse File', 'Continue Thought')
     },
     oracle: {
       title: '3. ORACLE // COMPARATIVE & SYMBOLIC SYNTHESIS',
@@ -1301,23 +1301,26 @@
       }, 2500);
     }
   }
-  window.renderParametricCadBlueprint = function() {
+    window.renderParametricCadBlueprint = function() {
+    const activeCad = window.LumenCadStage?.getActiveSpec?.() || null;
     const pkt = latestFourceMdPacket || {};
     const ms = pkt.materials_state || {};
     const pf = pkt.geometry?.pressfit || {};
 
     const jobId = pkt.job_id || 'JOB-2026-001';
-    const partName = pkt.part_name || 'Pressure Housing / Press-Fit Hub Assembly';
-    const matName = ms.name || 'Ti-6Al-4V / 316L Screening Baseline';
-    const eGpa = ms.E ?? 113.8;
-    const syMpa = ms.Sy ?? 880;
-    const seMpa = ms.Se ?? 437;
+    const partName = activeCad?.part_file || pkt.part_name || 'Pressure Housing / Press-Fit Hub Assembly';
+    const matName = activeCad?.material || ms.name || '6061-T6 Aluminum / 316L Baseline';
+    const eGpa = ms.E ?? 68.9;
+    const syMpa = ms.Sy ?? 276;
+    const seMpa = ms.Se ?? 96.5;
     const cGlobal = ms.C_F ?? ms.cGlobal ?? 0.96;
     const hashStr = pkt.audit_root_hash || 'UNSEALED-SCREENING-DRAFT';
 
-    const dIn = Number.isFinite(pf.d) && pf.d > 0 ? pf.d : 35;
-    const dOut = Number.isFinite(pf.Do) && pf.Do > dIn ? pf.Do : 75;
-    const len = Number.isFinite(pf.L) && pf.L > 0 ? pf.L : 35;
+    const dOut = activeCad ? Number(activeCad.width_mm) : (Number.isFinite(pf.Do) && pf.Do > 0 ? pf.Do : 75);
+    const dIn = activeCad
+      ? Math.max(Number(activeCad.center_bore_mm) || 0, Number(activeCad.pocket_square_mm) || 0)
+      : (Number.isFinite(pf.d) && pf.d > 0 ? pf.d : 35);
+    const len = activeCad ? Number(activeCad.height_mm) : (Number.isFinite(pf.L) && pf.L > 0 ? pf.L : 35);
     const deltaD = Number.isFinite(pf.deltaD) ? pf.deltaD : 0.044;
     const wall = +((dOut - dIn) / 2).toFixed(2);
     const pContact = pf.pText || '118.4 MPa';
@@ -1406,20 +1409,22 @@
             ${latestFourceMdPacket ? 'Synced live from Fource-MD (CIF-MS-000 / CIF-MD-000)' : 'Showing screening baseline — open Fource-MD in a 2nd tab to populate live solver dimensions'}
           </span>
           <button id="btn-download-cad-svg" class="active" type="button" style="padding:4px 10px;font-size:0.74rem;">Download Print (.svg)</button>
+          <button id="btn-print-cad-pdf" class="active" type="button" style="padding:4px 10px;font-size:0.74rem;">Save Print (.pdf)</button>
+          <button id="btn-download-cad-json" type="button" style="padding:4px 10px;font-size:0.74rem;">Spec (.json)</button>
         </div>
         ${svgMarkup}
       `;
-      document.getElementById('btn-download-cad-svg')?.addEventListener('click', () => {
-        const svgEl = document.getElementById('lumen-cad-svg');
-        if (!svgEl) return;
-        const blob = new Blob(new Array(svgEl.outerHTML), { type: 'image/svg+xml;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `${jobId.replace(/[^a-zA-Z0-9_-]/g, '_')}_CAD_Print.svg`;
-        a.click();
-        URL.revokeObjectURL(url);
-      });
+      document.getElementById('btn-print-cad-pdf')?.addEventListener('click', () => window.print());
+      document.getElementById('btn-download-cad-json')?.addEventListener('click', () => {
+  const payload = activeCad || pkt;
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${String(partName).replace(/\.stl$/i, '').replace(/[^a-z0-9_-]/gi, '_')}_spec.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+   });
     }
     if (modal && !modal.open) modal.showModal();
   };
@@ -1430,8 +1435,8 @@
     if (strip && !document.getElementById('btn-draft-cad-print')) {
       const cadBtn = document.createElement('button');
       cadBtn.id = 'btn-draft-cad-print';
-      cadBtn.textContent = 'Draft CAD Print';
-      cadBtn.title = 'Render dimensioned 2D orthographic SVG engineering blueprint from Fource-MD telemetry';
+      cadBtn.textContent = 'Machinist Packet';
+      cadBtn.title = 'Open 2D ASME Y14.5 shop drawing (PDF / SVG) & verified JSON spec for the active 3D part';
       cadBtn.onclick = () => window.renderParametricCadBlueprint();
       const moreBtn = document.getElementById('btn-toggle-more-tools');
       if (moreBtn) strip.insertBefore(cadBtn, moreBtn);
