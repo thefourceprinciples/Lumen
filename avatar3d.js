@@ -306,6 +306,10 @@ function animate() {
   charMesh.visible = (st.form === 'character');
   orbMesh.visible = (st.form === 'orb');
   lanternMesh.visible = (st.form === 'lantern');
+  if (window.LumenCadStage?.group) {
+    window.LumenCadStage.group.visible = (st.form === 'cad');
+    if (st.form === 'cad') window.LumenCadStage.group.rotation.y = t * 0.35;
+  }
 
   if (st.form === 'orb') {
     orbMesh.rotation.y = t * 0.8;
@@ -333,3 +337,109 @@ function animate() {
   renderer.render(scene, camera);
 }
 animate();
+
+window.LumenCadStage = (() => {
+  const cadGroup = new THREE.Group();
+  cadGroup.visible = false;
+  holoGroup.add(cadGroup);
+
+  let isWireframe = true;
+  let currentMat = null;
+
+  function ensureHud() {
+    let hud = document.getElementById('lumen-cad-hud');
+    if (hud) return hud;
+    hud = document.createElement('div');
+    hud.id = 'lumen-cad-hud';
+    hud.style.cssText = 'position:absolute;bottom:12px;left:12px;right:12px;display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 12px;border-radius:8px;background:rgba(7,16,12,0.86);border:1px solid var(--border-glow);font:0.72rem var(--font-mono);color:var(--text-main);z-index:12;';
+    hud.innerHTML = `
+      <div>
+        <strong id="cad-hud-name" style="color:var(--accent);">CAD PART</strong>
+        <span id="cad-hud-dims" style="margin-left:8px;color:#94a3b8;">--</span>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button id="btn-cad-wire" type="button" style="padding:3px 8px;font-size:0.7rem;">Shading: Wireframe</button>
+        <button id="btn-cad-exit" type="button" class="active" style="padding:3px 8px;font-size:0.7rem;">Return to Lumen</button>
+      </div>
+    `;
+    container.appendChild(hud);
+
+    hud.querySelector('#btn-cad-wire').onclick = (e) => {
+      isWireframe = !isWireframe;
+      if (currentMat) {
+        currentMat.wireframe = isWireframe;
+        currentMat.opacity = isWireframe ? 0.85 : 0.92;
+      }
+      e.target.textContent = `Shading: ${isWireframe ? 'Wireframe' : 'Solid Alloy'}`;
+    };
+    hud.querySelector('#btn-cad-exit').onclick = () => {
+      hud.style.display = 'none';
+      window.setForm?.('character');
+    };
+    return hud;
+  }
+
+  function loadStlBuffer(arrayBuffer, fileName = 'part.stl') {
+    if (!THREE.STLLoader) {
+      throw new Error('THREE.STLLoader not loaded yet — refresh once and retry.');
+    }
+    const loader = new THREE.STLLoader();
+    const geom = loader.parse(arrayBuffer);
+    geom.computeVertexNormals();
+    geom.computeBoundingBox();
+
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    geom.boundingBox.getSize(size);
+    geom.boundingBox.getCenter(center);
+
+    // Center part at origin & rotate CAD Z-up into Three.js Y-up
+    geom.translate(-center.x, -center.y, -center.z);
+    geom.rotateX(-Math.PI / 2);
+
+    // Normalize scale so largest dimension fits cleanly inside ~2.1 units above the base ring
+    const maxDim = Math.max(size.x, size.y, size.z, 0.001);
+    const normScale = 2.1 / maxDim;
+
+    while (cadGroup.children.length) cadGroup.remove(cadGroup.children[0]);
+
+    const hex = PALETTES[window.LUMEN_STATE?.persona || 'engineer'] || 0x38bdf8;
+    currentMat = new THREE.MeshStandardMaterial({
+      color: hex,
+      emissive: hex,
+      emissiveIntensity: 0.35,
+      metalness: 0.45,
+      roughness: 0.35,
+      wireframe: isWireframe,
+      transparent: true,
+      opacity: isWireframe ? 0.85 : 0.92,
+    });
+
+    const mesh = new THREE.Mesh(geom, currentMat);
+    mesh.scale.setScalar(normScale);
+    mesh.position.y = 0.15;
+    cadGroup.add(mesh);
+
+    const hud = ensureHud();
+    hud.style.display = 'flex';
+    hud.querySelector('#cad-hud-name').textContent = fileName;
+    hud.querySelector('#cad-hud-dims').textContent =
+      `${size.x.toFixed(2)} × ${size.y.toFixed(2)} × ${size.z.toFixed(2)} mm`;
+
+    window.setForm?.('cad');
+    return { widthMm: size.x, depthMm: size.y, heightMm: size.z };
+  }
+
+  // Hide CAD HUD automatically if user switches back to Hearth / Seed / Lantern
+  const origSetForm = window.setForm;
+  if (typeof origSetForm === 'function') {
+    window.setForm = function(f) {
+      const hud = document.getElementById('lumen-cad-hud');
+      if (hud && f !== 'cad') hud.style.display = 'none';
+      return origSetForm.apply(this, arguments);
+    };
+  }
+
+  return { group: cadGroup, loadStlBuffer };
+})();
+
