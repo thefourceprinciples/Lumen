@@ -825,6 +825,38 @@ window.handleFileUpload = function(event) {
   const file = fileInput.files && fileInput.files[0];
   if (!file) return;
 
+  if (file.name.toLowerCase().endsWith('.stl')) {
+    const stlReader = new FileReader();
+    stlReader.onload = async ev => {
+      try {
+        const buf = ev.target.result;
+        const hashBuf = await crypto.subtle.digest('SHA-256', buf);
+        const sha = Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
+        if (!window.LumenCadStage?.loadStlBuffer) {
+          throw new Error('3D CAD stage not initialized yet — refresh once and retry.');
+        }
+        const dims = window.LumenCadStage.loadStlBuffer(buf, file.name);
+        state.attachedContext = `CAD_STL_WITNESS: ${file.name} | Envelope: ${dims.widthMm.toFixed(2)} x ${dims.depthMm.toFixed(2)} x ${dims.heightMm.toFixed(2)} mm | SHA256: ${sha}`;
+        state.attachedHash = sha;
+        state.attachedQuarantined = false;
+        state.vitals.O = 1.00;
+        updateVitalsUI(state.attachedContext);
+        logLedger(`Rendered 3D CAD mesh ${file.name} (${dims.widthMm.toFixed(1)}x${dims.depthMm.toFixed(1)}x${dims.heightMm.toFixed(1)} mm) [SHA256:${sha.slice(0, 12)}].`);
+        appendChat(
+          'lumen',
+          `Morphed center holographic stage into **3D CAD Part \`${file.name}\`**.\n- **Measured Envelope:** \`${dims.widthMm.toFixed(2)} × ${dims.depthMm.toFixed(2)} × ${dims.heightMm.toFixed(2)} mm\`\n- **Origin Integrity (O):** \`1.00\` (Locked)\n- **SHA-256 Digest:** \`${sha.slice(0, 24)}...\`\n- **Stage Controls:** Drag to orbit, scroll to zoom, toggle **Wireframe / Solid Alloy** in the stage HUD, or click **Return to Lumen** anytime.`,
+          'LAB ENGINEER // 3D CAD STAGE'
+        );
+      } catch (err) {
+        appendChat('lumen', `**STL Stage Error:** ${err.message}`, 'CAD STAGE // FAULT');
+      } finally {
+        fileInput.value = '';
+      }
+    };
+    stlReader.readAsArrayBuffer(file);
+    return;
+  }
+
   const reader = new FileReader();
   reader.onload = async e => {
     try {
