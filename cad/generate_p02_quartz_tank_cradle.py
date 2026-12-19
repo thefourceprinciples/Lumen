@@ -154,6 +154,7 @@ def main() -> None:
 
     part = build_p02_quartz_tank_cradle()
     cq.exporters.export(part, str(out_step), exportType="STEP")
+    cq.exporters.export(part, str(out_dir / "02_quartz_tank_cradle.stl"), exportType="STL")
     print(f"[PASS] Exported P02 -> {out_step} (Envelope: {CRADLE_OUTER_XY}x{CRADLE_OUTER_XY}x{CRADLE_HEIGHT} mm)")
 
 
