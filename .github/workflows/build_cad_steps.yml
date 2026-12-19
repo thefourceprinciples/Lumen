@@ -1,4 +1,4 @@
-name: Build Bridge Rig CAD STEP Files
+name: Build Bridge Rig CAD STEP & STL Files
 
 on:
   push:
@@ -6,6 +6,7 @@ on:
     paths:
       - "cad/generate_p01_optical_subplate.py"
       - "cad/generate_p02_quartz_tank_cradle.py"
+      - "cad_exports/**"
       - ".github/workflows/build_cad_steps.yml"
   workflow_dispatch:
 
@@ -27,22 +28,19 @@ jobs:
           python -m pip install --upgrade pip
           pip install cadquery
 
-      - name: Generate P01 and P02 STEP files
+      - name: Generate P01 and P02 STEP & STL files
         run: |
           python cad/generate_p01_optical_subplate.py
           python cad/generate_p02_quartz_tank_cradle.py
 
       - name: Compute genuine SHA-256 provenance receipt
         run: |
-          sha256sum cad_exports/*.step > cad_exports/STEP_SHA256_RECEIPT.txt
-          cat cad_exports/STEP_SHA256_RECEIPT.txt
+          sha256sum cad_exports/*.step cad_exports/*.stl > cad_exports/CAD_SHA256_RECEIPT.txt
+          cat cad_exports/CAD_SHA256_RECEIPT.txt
 
-      - name: Upload STEP files and receipt as downloadable artifact
+      - name: Upload cad_exports directory as downloadable artifact
         uses: actions/upload-artifact@v4
         with:
-          name: bridge-rig-100mm-cad-steps
-          path: |
-            cad_exports/01_optical_subplate.step
-            cad_exports/02_quartz_tank_cradle.step
-            cad_exports/STEP_SHA256_RECEIPT.txt
+          name: bridge-rig-100mm-cad-exports
+          path: cad_exports/
           retention-days: 90
