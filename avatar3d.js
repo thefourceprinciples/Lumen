@@ -540,7 +540,7 @@ window.LumenCadStage = (() => {
     });
     const nonIndexed = extrudeGeom.index ? extrudeGeom.toNonIndexed() : extrudeGeom;
     const partName = spec.part_file || `${String(spec.part_id || 'lumen_part').toLowerCase()}.stl`;
-    activeSpecMeta = { ...spec, part_file: partName, width_mm: w, depth_mm: d, height_mm: h, center_bore_mm: bore, pocket_square_mm: pocket };
+    activeSpecMeta = { ...spec, part_file: partName, width_mm: w, depth_mm: d, height_mm: h, center_bore_mm: boreDia, pocket_square_mm: pocketXy };
     return mountGeometry(nonIndexed, partName);
   }
 
