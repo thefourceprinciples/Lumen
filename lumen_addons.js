@@ -1280,19 +1280,13 @@
           if (typeof updateVitalsUI === 'function') updateVitalsUI(st.attachedContext);
         }
 
-                const activeCad = window.LumenCadStage?.getActiveSpec?.() || null;
-        const ms = msg.payload.materials_state || {};
-        const steelMismatch = activeCad &&
-          !String(activeCad.material || '').toUpperCase().includes('1045') &&
-          String(ms.name || '').toUpperCase().includes('1045');
-
-        if (!steelMismatch) {
-          const stEl = document.getElementById('fource-md-status');
-          if (stEl) {
-            const ok = msg.payload.passed !== false;
-            stEl.style.color = ok ? '#34d399' : '#fbbf24';
-            stEl.textContent = `${ms.name || 'Alloy'} · E=${ms.E ?? '--'} GPa · Sy=${ms.Sy ?? '--'} MPa · C_F=${ms.C_F ?? ms.cGlobal ?? '--'} · SHA256:${String(msg.audit_root_hash || '').slice(0, 10)}…`;
-          }
+        const stEl = document.getElementById('fource-md-status');
+        if (stEl) {
+          const ms = msg.payload.materials_state || {};
+          const ok = msg.payload.passed !== false;
+          stEl.style.color = ok ? '#34d399' : '#fbbf24';
+          stEl.textContent = `${ms.name || 'Alloy'} · E=${ms.E ?? '--'} GPa · Sy=${ms.Sy ?? '--'} MPa · C_F=${ms.C_F ?? ms.cGlobal ?? '--'} · SHA256:${String(msg.audit_root_hash || '').slice(0, 10)}…`;
+        }
       };
 
       setInterval(() => {
@@ -2405,31 +2399,6 @@
     }
     const minWall = Math.min(primaryWall, ...hWalls);
     const kernelPass = minWall >= 3.0;
-
-    const UNIVERSAL_MS_CARDS = {
-      '6061_T6':    { E: 68.9,  Sy: 276.0, C_F: 0.8914 },
-      '7075_T6':    { E: 71.7,  Sy: 503.0, C_F: 0.9120 },
-      '1045_STEEL': { E: 205.0, Sy: 310.0, C_F: 0.9234 },
-      '304_SS':     { E: 193.0, Sy: 215.0, C_F: 0.9050 },
-      'TI_6AL_4V':  { E: 113.8, Sy: 880.0, C_F: 0.9480 },
-      'PEEK_POLY':  { E: 3.6,   Sy: 95.0,  C_F: 0.8420 },
-      'BOROSILICATE': { E: 64.0, Sy: 50.0, C_F: 0.8650 },
-    };
-    const mUp = String(spec.material || '6061-T6 Aluminum').toUpperCase();
-    const pKey = mUp.includes('1045') ? '1045_STEEL'
-      : mUp.includes('7075') ? '7075_T6'
-      : (mUp.includes('304') || mUp.includes('316')) ? '304_SS'
-      : mUp.includes('TI') ? 'TI_6AL_4V'
-      : mUp.includes('PEEK') ? 'PEEK_POLY'
-      : mUp.includes('BORO') || mUp.includes('QUARTZ') ? 'BOROSILICATE'
-      : '6061_T6';
-    const card = UNIVERSAL_MS_CARDS[pKey];
-
-    const mdStatusEl = document.getElementById('fource-md-status');
-    if (mdStatusEl) {
-      mdStatusEl.style.color = kernelPass ? '#34d399' : '#fb7185';
-      mdStatusEl.textContent = `${spec.part_id || 'CAD'} (${spec.material}) · E=${card.E} GPa · Sy=${card.Sy} MPa · Wall=${minWall.toFixed(2)}mm [${kernelPass ? 'PASS' : 'WARN'}]`;
-    }
 
     if (window.LUMEN_STATE) {
       window.LUMEN_STATE.attachedContext = `TURNKEY_CAD_SPEC: ${JSON.stringify(spec)} | fource-md-kernel: ${kernelPass ? 'PASS' : 'WARN'}`;
