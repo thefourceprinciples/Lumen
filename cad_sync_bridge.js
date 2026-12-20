@@ -15,6 +15,7 @@
   const RIG = Object.freeze({
     rig_id: 'LUMEN-BRIDGE-RIG-100MM',
     revision: 'MAE-PRINT-4D-001-B',
+    expected_part_count: 14,
     r1_mm: 38.0,
     r2_mm: 50.0,
     annular_gap_mm: 12.0,
@@ -70,14 +71,18 @@
   ]);
 
   function resolveKey(mat) {
-    const m = String(mat || '6061-T6 Aluminum').toUpperCase();
-    if (m.includes('1045')) return '1045_STEEL';
-    if (m.includes('7075')) return '7075_T6';
-    if (m.includes('304') || m.includes('316')) return '304_SS';
-    if (m.includes('TI')) return 'TI_6AL_4V';
-    if (m.includes('PEEK')) return 'PEEK_POLY';
-    if (m.includes('BORO') || m.includes('QUARTZ')) return 'BOROSILICATE';
-    return '6061_T6';
+    if (mat === undefined || mat === null || String(mat).trim() === '') {
+      return null;
+    }
+    const m = String(mat).trim().toUpperCase();
+    if (m === '6061_T6' || m.includes('6061')) return '6061_T6';
+    if (m === '7075_T6' || m.includes('7075')) return '7075_T6';
+    if (m === '1045_STEEL' || m.includes('1045')) return '1045_STEEL';
+    if (m === '304_SS' || m.includes('304') || m.includes('316')) return '304_SS';
+    if (m === 'TI_6AL_4V' || m.includes('TI-6AL-4V') || m.includes('TITANIUM')) return 'TI_6AL_4V';
+    if (m === 'PEEK_POLY' || m.includes('PEEK')) return 'PEEK_POLY';
+    if (m === 'BOROSILICATE' || m.includes('BORO') || m.includes('QUARTZ')) return 'BOROSILICATE';
+    return null;
   }
 
   function isRecord(value) {
@@ -136,7 +141,6 @@
     }
     return value;
   }
-
   function addRangeObstruction(
     obstructions,
     field,
@@ -278,8 +282,6 @@
       '12.0 mm'
     );
 
-    // If the CAD part explicitly carries both radii but omits a separately
-    // stored gap, derive the gap and still subject it to the same finite gate.
     if (gap === null && r1 !== null && r2 !== null) {
       gap = r2 - r1;
     }
@@ -361,7 +363,6 @@
       'degC'
     );
   }
-
   function validateRigSpec(spec, partId, materialKey) {
     const obstructions = [];
     const deltaNode = PART_NODE[partId];
@@ -372,6 +373,16 @@
         field: 'part_id',
         actual: partId,
         reason: 'Part ID is not present in the canonical 14-part bridge-rig registry.'
+      });
+    }
+
+    if (!materialKey || !CARDS[materialKey]) {
+      obstructions.push({
+        code: 'CAD-UNKNOWN-MATERIAL',
+        field: 'material',
+        actual: spec?.material ?? null,
+        expected: Object.keys(CARDS).join(', '),
+        reason: `Unrecognized or missing material '${spec?.material ?? ''}' cannot fall back to default alloy.`
       });
     }
 
@@ -402,6 +413,95 @@
     };
   }
 
+  function validateFullAssembly(specs) {
+    const obstructions = [];
+    if (!Array.isArray(specs)) {
+      return {
+        passed: false,
+        rig_id: RIG.rig_id,
+        rig_revision: RIG.revision,
+        part_count: 0,
+        expected_part_count: RIG.expected_part_count,
+        obstructions: [{
+          code: 'CAD-ASSEMBLY-INVALID-INPUT',
+          reason: 'Assembly specification must be an array of 14 part specs.'
+        }],
+        part_results: []
+      };
+    }
+
+    const seenIds = new Set();
+    const partResults = [];
+
+    for (const item of specs) {
+      if (!isRecord(item)) {
+        obstructions.push({
+          code: 'CAD-ASSEMBLY-INVALID-PART',
+          reason: 'Every assembly entry must be a part specification object.'
+        });
+        continue;
+      }
+      const partId = String(item.part_id || '');
+      if (seenIds.has(partId)) {
+        obstructions.push({
+          code: 'CAD-ASSEMBLY-DUPLICATE-PART',
+          field: 'part_id',
+          actual: partId,
+          reason: `Duplicate part '${partId}' in 14-part assembly.`
+        });
+      }
+      seenIds.add(partId);
+
+      const rev = item.rig_revision || item.geometry_revision;
+      if (rev && rev !== RIG.revision) {
+        obstructions.push({
+          code: 'CAD-ASSEMBLY-REVISION-MISMATCH',
+          field: 'rig_revision',
+          part_id: partId,
+          actual: rev,
+          expected: RIG.revision,
+          reason: `Part '${partId}' revision '${rev}' does not match assembly revision '${RIG.revision}'.`
+        });
+      }
+
+      const materialKey = resolveKey(item.material);
+      const res = validateRigSpec(item, partId, materialKey);
+      partResults.push({ part_id: partId, ...res });
+      if (!res.passed) {
+        for (const obs of res.obstructions) {
+          obstructions.push({ part_id: partId, ...obs });
+        }
+      }
+    }
+
+    for (const requiredId of Object.keys(PART_NODE)) {
+      if (!seenIds.has(requiredId)) {
+        obstructions.push({
+          code: 'CAD-ASSEMBLY-MISSING-PART',
+          field: 'part_id',
+          actual: null,
+          expected: requiredId,
+          reason: `Required bridge-rig part '${requiredId}' is missing from assembly.`
+        });
+      }
+    }
+
+    const passed = obstructions.length === 0 && seenIds.size === RIG.expected_part_count;
+    if (!passed) {
+      notifyToposGuard(obstructions, { part_id: 'FULL_ASSEMBLY_14_PARTS' });
+    }
+
+    return {
+      passed,
+      rig_id: RIG.rig_id,
+      rig_revision: RIG.revision,
+      part_count: seenIds.size,
+      expected_part_count: RIG.expected_part_count,
+      obstructions,
+      part_results: partResults
+    };
+  }
+
   function notifyToposGuard(obstructions, spec) {
     const skorokhod = window.LumenToposGuard?.skorokhod;
     if (!skorokhod || typeof skorokhod.recordObstruction !== 'function') {
@@ -423,7 +523,6 @@
     };
 
     try {
-      // Lumen's Skorokhod ledger accepts a structured obstruction record.
       skorokhod.recordObstruction(detail);
       window.updateToposTelemetryBadges?.();
       return true;
@@ -438,17 +537,18 @@
     if (!statusElement) return;
 
     const label = spec.part_id || 'CAD';
-    if (validation.passed) {
+    const matLabel = spec.material || presetKey || 'UNKNOWN_MATERIAL';
+    if (validation.passed && card) {
       statusElement.style.color = '#34d399';
       statusElement.textContent =
-        `${label} (${spec.material || presetKey}) · ` +
+        `${label} (${matLabel}) · ` +
         `E=${card.E} GPa · Sy=${card.Sy} MPa · ` +
         `C_F=${card.C_F} · CONSTRAINTS PASS`;
       statusElement.removeAttribute('title');
     } else {
       statusElement.style.color = '#fb7185';
       statusElement.textContent =
-        `${label} (${spec.material || presetKey}) · ` +
+        `${label} (${matLabel}) · ` +
         `CONSTRAINT HOLD · ${validation.obstructions.length} obstruction(s)`;
       statusElement.title = validation.obstructions
         .map(item => item.reason || item.code)
@@ -483,20 +583,16 @@
     }
   }
 
-  function syncActiveCadPart() {
-    const spec = window.LumenCadStage?.getActiveSpec?.();
+  function evaluateSpecObject(spec) {
     if (!spec || !isRecord(spec)) return null;
-
     const presetKey = resolveKey(spec.material);
-    const card = CARDS[presetKey];
+    const card = presetKey ? CARDS[presetKey] : null;
     const partId = String(spec.part_id || '');
     const validation = validateRigSpec(spec, partId, presetKey);
 
     updateStatus(spec, card, validation, presetKey);
 
     if (!validation.passed) {
-      // Record the Algiz Merkstave obstruction before broadcasting the failed
-      // state. No failing spec can be emitted with passed:true.
       notifyToposGuard(validation.obstructions, spec);
     }
 
@@ -504,10 +600,37 @@
     return validation;
   }
 
-  // Keep the established turnkey-generation integration hook intact.
+  function syncActiveCadPart() {
+    const spec = window.LumenCadStage?.getActiveSpec?.();
+    if (!spec || !isRecord(spec)) return null;
+    return evaluateSpecObject(spec);
+  }
+
+  // Pre-generation fail-closed authorization gate: blocks turnkey CAD export
+  // if the candidate specification is missing, invalid, or violates constraints.
   const origRun = window.runTurnkeyCadGeneration;
   if (typeof origRun === 'function' && !origRun._fourceCadWrapped) {
     const wrappedRun = async function() {
+      const candidateSpec = isRecord(arguments[0])
+        ? arguments[0]
+        : window.LumenCadStage?.getActiveSpec?.();
+
+      const preCheck = candidateSpec
+        ? evaluateSpecObject(candidateSpec)
+        : validateRigSpec({}, '', null);
+
+      if (!preCheck || !preCheck.passed) {
+        if (!candidateSpec) {
+          notifyToposGuard(preCheck.obstructions, { part_id: 'MISSING_ACTIVE_SPEC' });
+        }
+        return {
+          blocked: true,
+          passed: false,
+          rune_fault: '-ᛉ',
+          obstructions: preCheck ? preCheck.obstructions : []
+        };
+      }
+
       const result = await origRun.apply(this, arguments);
       syncActiveCadPart();
       return result;
@@ -516,16 +639,15 @@
     window.runTurnkeyCadGeneration = wrappedRun;
   }
 
-  // Existing periodic synchronization behavior is retained.
   setInterval(syncActiveCadPart, 2600);
 
-  // Expose a small diagnostic hook without changing existing integrations.
   window.LumenCadConstraintSync = Object.freeze({
     rig: RIG,
     validate: function(spec) {
       const materialKey = resolveKey(spec?.material);
       return validateRigSpec(spec || {}, String(spec?.part_id || ''), materialKey);
     },
+    validateAssembly: validateFullAssembly,
     sync: syncActiveCadPart
   });
 })();
