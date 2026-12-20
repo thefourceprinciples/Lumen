@@ -1307,7 +1307,7 @@
         }
       }, 2500);
     }
-    
+  }
       window.renderParametricCadBlueprint = function() {
     const activeCad = window.LumenCadStage?.getActiveSpec?.() || null;
     const pkt = latestFourceMdPacket || {};
@@ -2227,7 +2227,7 @@
     window.appendChat?.('lumen', `### CUSUM CONSERVATION AUDIT // ${facilityId} (Run #${cusumState.runs})\n- **Mass Residual:** ${mass.delta} kg (${(mass.ratio*100).toFixed(2)}%) | **CUSUM:** ${(mass.cusum*100).toFixed(2)}%\n- **Energy Residual:** ${energy.delta} kWh (${(energy.ratio*100).toFixed(2)}%) | **CUSUM:** ${(energy.cusum*100).toFixed(2)}%\n- **Verdict:** **${anyBreach ? 'DRIFT / BREACH DETECTED' : 'WITHIN CONTROL LIMITS'}** · \`sha256:${seal.slice(0,16)}…\``, anyBreach ? 'CUSUM // ALERT' : 'CUSUM // NOMINAL');
     return { facilityId, runs: cusumState.runs, energy, mass, airflow, anyBreach, sha256: seal };
   };
-  })();
+})();
 
 // 10. Auto-detect incoming Hoshi Garden handoff payload on load or tab focus
 (function attachHoshiHandoffReceiver() {
