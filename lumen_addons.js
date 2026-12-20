@@ -1377,10 +1377,11 @@
     const sigmaTh = (eGpa * 1e3) * (card.cte * 1e-6) * 15.0 * kt;
     const sfThermal = syMpa / Math.max(sigmaTh, 1e-6);
 
-    const row3Label = isPlanar ? 'Aperture Stress:' : 'Interface Press:';
-    const row3Value = isPlanar ? `${sigmaTh.toFixed(2)} MPa (Kt=${kt.toFixed(2)})` : (pf.pText || '118.4 MPa');
-    const row4Label = isPlanar ? 'Thermal Yield SF:' : 'Torque Slip SF:';
-    const row4Value = isPlanar ? `${sfThermal.toFixed(2)}x (Limit >= 2.0x)` : (pf.sfSlip || '2.35x');
+    const isPressFit = !isPlanar && holes.length === 0 && Boolean(pf.pText);
+    const row3Label = isPressFit ? 'Interface Press:' : (isPlanar ? 'Aperture Stress:' : 'Ring Hoop Stress:');
+    const row3Value = isPressFit ? pf.pText : `${sigmaTh.toFixed(2)} MPa (Kt=${kt.toFixed(2)})`;
+    const row4Label = isPressFit ? 'Torque Slip SF:' : (isPlanar ? 'Thermal Yield SF:' : 'Ring Yield SF:');
+    const row4Value = isPressFit ? (pf.sfSlip || '2.35x') : `${sfThermal.toFixed(2)}x (Limit >= 2.0x)`;
 
     const scale = isPlanar
       ? Math.min(240 / Math.max(wMm, 1), 175 / Math.max(dMm, 1))
