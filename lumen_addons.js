@@ -1314,10 +1314,26 @@
     const shapeType = String(activeCad?.shape || 'cylinder').toLowerCase();
     const isPlanar = shapeType === 'plate' || shapeType === 'cradle' || shapeType === 'riser';
 
-    const eGpa = ms.E ?? 68.9;
-    const syMpa = ms.Sy ?? 276;
-    const seMpa = ms.Se ?? 96.5;
-    const cGlobal = ms.C_F ?? ms.cGlobal ?? 0.96;
+        const MS_LOCAL_CARDS = {
+      '6061_T6': { E: 68.9, Sy: 276.0, Sut: 310.0, Se: 96.5, cte: 23.6, rho: 2.70, C_F: 0.8914 },
+      '7075_T6': { E: 71.7, Sy: 503.0, Sut: 572.0, Se: 159.0, cte: 23.6, rho: 2.81, C_F: 0.9120 },
+      '1045_STEEL': { E: 205.0, Sy: 310.0, Sut: 565.0, Se: 259.9, cte: 11.5, rho: 7.85, C_F: 0.9234 },
+      '304_SS': { E: 193.0, Sy: 215.0, Sut: 505.0, Se: 240.0, cte: 17.3, rho: 8.00, C_F: 0.9050 },
+      'TI_6AL_4V': { E: 113.8, Sy: 880.0, Sut: 950.0, Se: 510.0, cte: 8.6, rho: 4.43, C_F: 0.9480 },
+    };
+    const matUpper = String(matName).toUpperCase();
+    const presetKey = matUpper.includes('1045') ? '1045_STEEL'
+      : matUpper.includes('7075') ? '7075_T6'
+      : matUpper.includes('304') || matUpper.includes('316') ? '304_SS'
+      : matUpper.includes('TI') ? 'TI_6AL_4V'
+      : '6061_T6';
+    const card = MS_LOCAL_CARDS[presetKey];
+    const useLiveSteelOverride = activeCad && !matUpper.includes('1045') && String(ms.name || '').toUpperCase().includes('1045');
+
+    const eGpa = (!useLiveSteelOverride && ms.E) ? ms.E : card.E;
+    const syMpa = (!useLiveSteelOverride && ms.Sy) ? ms.Sy : card.Sy;
+    const seMpa = (!useLiveSteelOverride && ms.Se) ? ms.Se : card.Se;
+    const cGlobal = (!useLiveSteelOverride && (ms.C_F ?? ms.cGlobal)) ? (ms.C_F ?? ms.cGlobal) : card.C_F;
     const hashStr = pkt.audit_root_hash || 'UNSEALED-SCREENING-DRAFT';
 
     const wMm = activeCad ? Number(activeCad.width_mm) : (Number.isFinite(pf.Do) && pf.Do > 0 ? pf.Do : 75);
@@ -1327,10 +1343,44 @@
     const pocketMm = activeCad ? Number(activeCad.pocket_square_mm || 0) : 0;
     const holes = Array.isArray(activeCad?.holes) ? activeCad.holes : [];
 
-    const innerSpan = Math.max(boreMm, pocketMm);
-    const wall = +((Math.min(wMm, dMm) - innerSpan) / 2).toFixed(2);
-    const pContact = pf.pText || '118.4 MPa';
-    const sfSlip = pf.sfSlip || '2.35x';
+    // True minimum wall audit (matches fource_md.cad_bridge._compute_wall_metrics)
+    const rBore = boreMm / 2;
+    const halfPocket = pocketMm / 2;
+    const primaryWall = (Math.min(wMm, dMm) / 2) - Math.max(rBore, halfPocket);
+    const holeWalls = [];
+    for (const h of holes) {
+      const hx = Number(h.x || 0), hy = Number(h.y || 0), rH = (Number(h.dia_mm) || 0) / 2;
+      if (shapeType === 'cylinder') {
+        const rOut = Math.min(wMm, dMm) / 2;
+        holeWalls.push(rOut - Math.hypot(hx, hy) - rH);
+        if (rBore > 0) holeWalls.push(Math.hypot(hx, hy) - rBore - rH);
+      } else {
+        holeWalls.push((wMm / 2) - Math.abs(hx) - rH, (dMm / 2) - Math.abs(hy) - rH);
+        if (halfPocket > 0) {
+          const dx = Math.max(0, Math.abs(hx) - halfPocket);
+          const dy = Math.max(0, Math.abs(hy) - halfPocket);
+          const distP = (Math.abs(hx) < halfPocket && Math.abs(hy) < halfPocket)
+            ? -Math.min(halfPocket - Math.abs(hx), halfPocket - Math.abs(hy))
+            : Math.hypot(dx, dy);
+          holeWalls.push(distP - rH);
+        } else if (rBore > 0) {
+          holeWalls.push(Math.hypot(hx, hy) - rBore - rH);
+        }
+      }
+    }
+    const wall = +Math.min(primaryWall, ...holeWalls).toFixed(2);
+    const wallOk = wall >= 3.0;
+
+    // Pilkey Kt & optical thermal hoop stress (ΔT = 15 K) for planar plates/cradles
+    const rw = boreMm > 0 ? Math.min(0.85, boreMm / Math.max(Math.min(wMm, dMm), 1e-6)) : 0;
+    const kt = boreMm > 0 ? (3.0 - 3.14 * rw + 3.667 * (rw ** 2) - 1.527 * (rw ** 3)) : 1.0;
+    const sigmaTh = (eGpa * 1e3) * (card.cte * 1e-6) * 15.0 * kt;
+    const sfThermal = syMpa / Math.max(sigmaTh, 1e-6);
+
+    const row3Label = isPlanar ? 'Aperture Stress:' : 'Interface Press:';
+    const row3Value = isPlanar ? `${sigmaTh.toFixed(2)} MPa (Kt=${kt.toFixed(2)})` : (pf.pText || '118.4 MPa');
+    const row4Label = isPlanar ? 'Thermal Yield SF:' : 'Torque Slip SF:';
+    const row4Value = isPlanar ? `${sfThermal.toFixed(2)}x (Limit >= 2.0x)` : (pf.sfSlip || '2.35x');
 
     const scale = isPlanar
       ? Math.min(240 / Math.max(wMm, 1), 175 / Math.max(dMm, 1))
@@ -1419,9 +1469,9 @@
         <text x="458" y="68" fill="#38bdf8" font-size="11" font-weight="bold">CIF-MS + MD VERIFIED SPEC CALLOUTS</text>
         <line x1="458" y1="75" x2="728" y2="75" stroke="#334155" stroke-width="1" />
         <text x="458" y="94" fill="#e2e8f0" font-size="10.5">Part ID / Shape:   ${partId} (${shapeType.toUpperCase()})</text>
-        <text x="458" y="113" fill="#e2e8f0" font-size="10.5">Min Wall Margin:   ${wall} mm (>= 1.85 mm)</text>
-        <text x="458" y="132" fill="#e2e8f0" font-size="10.5">Interface Press:   ${pContact}</text>
-        <text x="458" y="151" fill="#34d399" font-size="10.5">Torque Slip SF:    ${sfSlip}</text>
+        <text x="458" y="113" fill="${wallOk ? '#e2e8f0' : '#fb7185'}" font-size="10.5">Min Wall Margin:   ${wall} mm (${wallOk ? 'PASS >= 3.0' : 'WARN < 3.0'})</text>
+        <text x="458" y="132" fill="#e2e8f0" font-size="10.5">${row3Label.padEnd(19)}${row3Value}</text>
+        <text x="458" y="151" fill="#34d399" font-size="10.5">${row4Label.padEnd(19)}${row4Value}</text>
         <text x="458" y="175" fill="#fbbf24" font-size="10.5">Modulus E:         ${eGpa} GPa</text>
         <text x="458" y="194" fill="#fbbf24" font-size="10.5">Yield Sy / Se:     ${syMpa} / ${seMpa} MPa</text>
         <text x="458" y="213" fill="#34d399" font-size="10.5">Global Survival:   C_F = ${cGlobal}</text>
@@ -2321,9 +2371,32 @@
       return;
     }
 
-    const dims = window.LumenCadStage.buildParametricSpec(spec);
-    const innerSpan = Math.max(Number(spec.center_bore_mm) || 0, Number(spec.pocket_square_mm) || 0);
-    const minWall = (Math.min(dims.widthMm, dims.depthMm) - innerSpan) / 2;
+        const dims = window.LumenCadStage.buildParametricSpec(spec);
+    const rBore = (Number(spec.center_bore_mm) || 0) / 2;
+    const halfPocket = (Number(spec.pocket_square_mm) || 0) / 2;
+    const primaryWall = (Math.min(dims.widthMm, dims.depthMm) / 2) - Math.max(rBore, halfPocket);
+    const hWalls = [];
+    for (const h of (spec.holes || [])) {
+      const hx = Number(h.x || 0), hy = Number(h.y || 0), rH = (Number(h.dia_mm) || 0) / 2;
+      if (spec.shape === 'cylinder') {
+        const rOut = Math.min(dims.widthMm, dims.depthMm) / 2;
+        hWalls.push(rOut - Math.hypot(hx, hy) - rH);
+        if (rBore > 0) hWalls.push(Math.hypot(hx, hy) - rBore - rH);
+      } else {
+        hWalls.push((dims.widthMm / 2) - Math.abs(hx) - rH, (dims.depthMm / 2) - Math.abs(hy) - rH);
+        if (halfPocket > 0) {
+          const dx = Math.max(0, Math.abs(hx) - halfPocket);
+          const dy = Math.max(0, Math.abs(hy) - halfPocket);
+          const distP = (Math.abs(hx) < halfPocket && Math.abs(hy) < halfPocket)
+            ? -Math.min(halfPocket - Math.abs(hx), halfPocket - Math.abs(hy))
+            : Math.hypot(dx, dy);
+          hWalls.push(distP - rH);
+        } else if (rBore > 0) {
+          hWalls.push(Math.hypot(hx, hy) - rBore - rH);
+        }
+      }
+    }
+    const minWall = Math.min(primaryWall, ...hWalls);
     const kernelPass = minWall >= 3.0;
 
     if (window.LUMEN_STATE) {
