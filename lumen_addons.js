@@ -1307,7 +1307,7 @@
         }
       }, 2500);
     }
-  }
+    
       window.renderParametricCadBlueprint = function() {
     const activeCad = window.LumenCadStage?.getActiveSpec?.() || null;
     const pkt = latestFourceMdPacket || {};
