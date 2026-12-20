@@ -1293,7 +1293,6 @@
             stEl.style.color = ok ? '#34d399' : '#fbbf24';
             stEl.textContent = `${ms.name || 'Alloy'} · E=${ms.E ?? '--'} GPa · Sy=${ms.Sy ?? '--'} MPa · C_F=${ms.C_F ?? ms.cGlobal ?? '--'} · SHA256:${String(msg.audit_root_hash || '').slice(0, 10)}…`;
           }
-        }
       };
 
       setInterval(() => {
