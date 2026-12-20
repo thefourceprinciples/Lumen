@@ -2334,7 +2334,7 @@
 
     window.appendChat?.(
       'lumen',
-      `### TURNKEY 3D CAD SYNTHESIS COMPLETE // \`${spec.part_file}\`\n` +
+      `### 3D CAD SYNTHESIS COMPLETE // \`${spec.part_file}\`\n` +
       `- **Archetype Lock:** \`2. Lab Engineer\` (Auto-activated)\n` +
       `- **Kernel Validation (\`fource-md-kernel\` v${manifest.manifest_version || '2.1.0'}):** **${kernelPass ? 'PASS' : 'THIN-WALL WARNING'}** (Min wall = \`${minWall.toFixed(2)} mm\`, Caustic limit \`>= 1.85 mm\`)\n` +
       `- **Live Stage Envelope:** \`${dims.widthMm.toFixed(2)} × ${dims.depthMm.toFixed(2)} × ${dims.heightMm.toFixed(2)} mm\`\n` +
