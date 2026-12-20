@@ -2431,6 +2431,19 @@
       mdStatusEl.style.color = kernelPass ? '#34d399' : '#fb7185';
       mdStatusEl.textContent = `${spec.part_id || 'CAD'} (${spec.material}) · E=${card.E} GPa · Sy=${card.Sy} MPa · Wall=${minWall.toFixed(2)}mm [${kernelPass ? 'PASS' : 'WARN'}]`;
     }
+    
+    if ('BroadcastChannel' in window) {
+      const mdOutChan = new BroadcastChannel('fource-md-cuc-32');
+      mdOutChan.postMessage({
+        kind: 'LUMEN_CAD_SPEC',
+        preset_key: pKey,
+        spec,
+        min_wall_mm: +minWall.toFixed(2),
+        passed: kernelPass,
+        timestamp: new Date().toISOString(),
+      });
+      mdOutChan.close();
+    }
 
     if (window.LUMEN_STATE) {
       window.LUMEN_STATE.attachedContext = `TURNKEY_CAD_SPEC: ${JSON.stringify(spec)} | fource-md-kernel: ${kernelPass ? 'PASS' : 'WARN'}`;
