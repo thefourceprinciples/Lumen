@@ -1,3 +1,4 @@
+
 {
   "schema_version": "1.1.0",
   "system": "Lumen-Hoshi-CUC-32",
@@ -5,8 +6,9 @@
   "constitutional_charter": {
     "title": "The Charter of Autonomous Stewardship",
     "articles": "I–XII",
-    "canonical_doc": "https://github.com",
-    "mirror_repo": "https://github.com",
+    "canonical_doc": "https://github.com/thefourceprinciples/Lumen/blob/main/docs/CHARTER_OF_AUTONOMOUS_STEWARDSHIP.md",
+    "mirror_repo": "https://github.com/thefourceprinciples/stewarded-stochastic-intelligence",
+    "stewarded_stochastic_intelligence": "https://github.com/thefourceprinciples/stewarded-stochastic-intelligence",
     "core_maxim": "Autonomy is a capacity. Authority is a responsibility. Sovereignty cannot be self-assumed.",
     "non_sovereign_constraint": true,
     "non_self_authorization": true,
@@ -29,13 +31,22 @@
   "merkstave_faults": {
     "algiz_inverted": {
       "glyph": "-ᛉ",
+      "name": "Algiz Merkstave",
       "code": "OBS-NUMERIC",
+      "description": "Fail-closed numeric and physical-constraint fault gate. An invalid numeric state or violated physical constraint is inadmissible and must not propagate into trusted state, sealed evidence, or consequential operations.",
       "triggers": [
         "non_finite_vital_overflow",
+        "NaN",
+        "positive_infinity",
+        "negative_infinity",
+        "non_finite_derived_numeric_value",
         "skorokhod_boundary_breach",
         "physical_constraint_violation"
       ],
-      "action": "HALT"
+      "action": "HALT",
+      "quarantine_sequence": "-ᛉ → ᚾ → ᛉ",
+      "fail_closed_behavior": "Reject the affected input or state transition, halt dependent propagation, preserve the fault and its provenance, and isolate the affected state in quarantine pending independent validation.",
+      "recovery_requirement": "Recovery requires correction of the originating fault, finite-value and constraint revalidation, and an explicitly authorized release from quarantine. The faulty state cannot self-authorize its own release."
     }
   },
   "data_provenance": {
