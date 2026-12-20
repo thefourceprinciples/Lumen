@@ -1,4 +1,7 @@
+/* global window, document, BroadcastChannel, setInterval */
 (function initIsolatedCadSyncBridge() {
+  'use strict';
+
   const CARDS = {
     '6061_T6':      { E: 68.9,  Sy: 276.0, C_F: 0.8914 },
     '7075_T6':      { E: 71.7,  Sy: 503.0, C_F: 0.9120 },
@@ -6,8 +9,65 @@
     '304_SS':       { E: 193.0, Sy: 215.0, C_F: 0.9050 },
     'TI_6AL_4V':    { E: 113.8, Sy: 880.0, C_F: 0.9480 },
     'PEEK_POLY':    { E: 3.6,   Sy: 95.0,  C_F: 0.8420 },
-    'BOROSILICATE': { E: 64.0,  Sy: 50.0,  C_F: 0.8650 },
+    'BOROSILICATE': { E: 64.0,  Sy: 50.0,  C_F: 0.8650 }
   };
+
+  const RIG = Object.freeze({
+    rig_id: 'LUMEN-BRIDGE-RIG-100MM',
+    revision: 'MAE-PRINT-4D-001-B',
+    r1_mm: 38.0,
+    r2_mm: 50.0,
+    annular_gap_mm: 12.0,
+    d_caustic_min_mm: 1.85,
+    t_max_delta_max_c: 1.5,
+    d_crit_nominal_mj_cm2: 42.5,
+    d_crit_uncertainty_mj_cm2: 1.2,
+    wall_min_peek_mm: 2.5,
+    wall_borosilicate_mm: 3.0
+  });
+
+  const PART_NODE = Object.freeze({
+    '01_optical_breadboard_bridge_plate': 'DELTA_THM_D_CAUSTIC',
+    '02_couette_inner_rotor_spindle': 'DELTA_FLD_COUETTE_H1',
+    '03_halbach_array_stator_ring': 'DELTA_FLD_COUETTE_H1',
+    '04_borosilicate_vat_100mm': 'DELTA_OPT_D_CRIT',
+    '05_rotary_stage_collet_adapter': 'DELTA_THM_D_CAUSTIC',
+    '06_kagome_aperture_mask_holder': 'DELTA_OPT_D_CRIT',
+    '07_dual_wavelength_beam_combiner_mount': 'DELTA_OPT_D_CRIT',
+    '08_fluidic_cooling_jacket_manifold': 'DELTA_THM_T_MAX',
+    '09_peristaltic_pump_reservoir_bracket': 'DELTA_THM_T_MAX',
+    '10_thermistor_probe_gland_ring': 'DELTA_THM_T_MAX',
+    '11_couette_bearing_seal_cartridge': 'DELTA_FLD_COUETTE_H1',
+    '12_esp32_controller_enclosure': 'DELTA_THM_T_MAX',
+    '13_pinhole_caustic_calibration_target': 'DELTA_THM_D_CAUSTIC',
+    '14_runout_dial_indicator_jig': 'DELTA_FLD_COUETTE_H1'
+  });
+
+  const COUETTE_PARTS = new Set([
+    '02_couette_inner_rotor_spindle',
+    '03_halbach_array_stator_ring',
+    '11_couette_bearing_seal_cartridge',
+    '14_runout_dial_indicator_jig'
+  ]);
+
+  const CAUSTIC_PARTS = new Set([
+    '01_optical_breadboard_bridge_plate',
+    '05_rotary_stage_collet_adapter',
+    '13_pinhole_caustic_calibration_target'
+  ]);
+
+  const OPTICAL_PARTS = new Set([
+    '04_borosilicate_vat_100mm',
+    '06_kagome_aperture_mask_holder',
+    '07_dual_wavelength_beam_combiner_mount'
+  ]);
+
+  const THERMAL_PARTS = new Set([
+    '08_fluidic_cooling_jacket_manifold',
+    '09_peristaltic_pump_reservoir_bracket',
+    '10_thermistor_probe_gland_ring',
+    '12_esp32_controller_enclosure'
+  ]);
 
   function resolveKey(mat) {
     const m = String(mat || '6061-T6 Aluminum').toUpperCase();
@@ -20,37 +80,452 @@
     return '6061_T6';
   }
 
-  function syncActiveCadPart() {
-    const spec = window.LumenCadStage?.getActiveSpec?.();
-    if (!spec) return;
-    const pKey = resolveKey(spec.material);
-    const card = CARDS[pKey];
-    const stEl = document.getElementById('fource-md-status');
-    if (stEl) {
-      stEl.style.color = '#34d399';
-      stEl.textContent = `${spec.part_id || 'CAD'} (${spec.material || pKey}) · E=${card.E} GPa · Sy=${card.Sy} MPa · C_F=${card.C_F} · SYNCED`;
+  function isRecord(value) {
+    return value !== null &&
+      typeof value === 'object' &&
+      !Array.isArray(value);
+  }
+
+  function getPath(object, path) {
+    let current = object;
+    for (const key of path) {
+      if (!isRecord(current) || !Object.prototype.hasOwnProperty.call(current, key)) {
+        return undefined;
+      }
+      current = current[key];
     }
-    if ('BroadcastChannel' in window) {
-      const ch = new BroadcastChannel('fource-md-cuc-32');
-      ch.postMessage({
-        kind: 'LUMEN_CAD_SPEC',
-        preset_key: pKey,
-        spec,
-        passed: true,
-        timestamp: new Date().toISOString(),
+    return current;
+  }
+
+  function firstDefined(spec, paths) {
+    for (const path of paths) {
+      const value = getPath(spec, path);
+      if (value !== undefined && value !== null && value !== '') {
+        return value;
+      }
+    }
+    return undefined;
+  }
+
+  function readFinite(spec, label, paths, obstructions, options = {}) {
+    const raw = firstDefined(spec, paths);
+
+    if (raw === undefined) {
+      if (options.required !== false) {
+        obstructions.push({
+          code: 'CAD-CONSTRAINT-MISSING',
+          field: label,
+          expected: options.expected || 'finite numeric value',
+          actual: null,
+          reason: `Required bridge-rig value '${label}' is missing.`
+        });
+      }
+      return null;
+    }
+
+    const value = typeof raw === 'number' ? raw : Number(raw);
+    if (!Number.isFinite(value)) {
+      obstructions.push({
+        code: 'CAD-NON-FINITE',
+        field: label,
+        expected: options.expected || 'finite numeric value',
+        actual: String(raw),
+        reason: `Bridge-rig value '${label}' must be finite.`
       });
-      ch.close();
+      return null;
+    }
+    return value;
+  }
+
+  function addRangeObstruction(
+    obstructions,
+    field,
+    value,
+    minimum,
+    maximum,
+    unit
+  ) {
+    if (!Number.isFinite(value)) return;
+
+    if (
+      (minimum !== null && value < minimum) ||
+      (maximum !== null && value > maximum)
+    ) {
+      const rangeText = minimum !== null && maximum !== null
+        ? `${minimum} to ${maximum}`
+        : minimum !== null
+          ? `>= ${minimum}`
+          : `<= ${maximum}`;
+
+      obstructions.push({
+        code: 'CAD-DIMENSION-OUT-OF-BOUNDS',
+        field,
+        actual: value,
+        minimum,
+        maximum,
+        unit,
+        reason: `${field}=${value} ${unit} violates required bound ${rangeText} ${unit}.`
+      });
     }
   }
 
-  // Re-sync whenever a new CAD part is synthesized or after kernel heartbeats
-  const origRun = window.runTurnkeyCadGeneration;
-  if (typeof origRun === 'function') {
-    window.runTurnkeyCadGeneration = async function() {
-      const res = await origRun.apply(this, arguments);
-      syncActiveCadPart();
-      return res;
+  function addEqualityObstruction(obstructions, field, value, expected, unit) {
+    if (!Number.isFinite(value)) return;
+    const tolerance = 1e-6;
+    if (Math.abs(value - expected) > tolerance) {
+      obstructions.push({
+        code: 'CAD-ASSEMBLY-DIMENSION-MISMATCH',
+        field,
+        actual: value,
+        expected,
+        unit,
+        reason: `${field}=${value} ${unit}; bridge-rig nominal is ${expected} ${unit}.`
+      });
+    }
+  }
+
+  function readConstraintValue(spec, key, aliases, obstructions, expected) {
+    const paths = [];
+    for (const alias of aliases) {
+      paths.push([alias]);
+      paths.push(['constraints', alias]);
+      paths.push(['delta_constraints', alias]);
+      paths.push(['physical_constraints', alias]);
+      paths.push(['physical_constraints', key, 'value']);
+      paths.push(['constraints', key, 'value']);
+      paths.push(['delta_constraints', key, 'value']);
+    }
+    return readFinite(spec, key, paths, obstructions, { expected });
+  }
+
+  function validateWallThickness(spec, partId, materialKey, obstructions) {
+    const wall = readFinite(
+      spec,
+      'wall_thickness_mm',
+      [
+        ['wall_thickness_mm'],
+        ['min_wall_mm'],
+        ['minimum_wall_actual_mm'],
+        ['dimensions', 'wall_thickness_mm'],
+        ['geometry', 'wall_thickness_mm'],
+        ['features', 'wall_thickness_mm']
+      ],
+      obstructions,
+      {
+        required: partId === '04_borosilicate_vat_100mm' ||
+          partId === '08_fluidic_cooling_jacket_manifold' ||
+          partId === '09_peristaltic_pump_reservoir_bracket' ||
+          partId === '12_esp32_controller_enclosure'
+      }
+    );
+
+    if (wall === null) return null;
+
+    let minimum = 0;
+    if (materialKey === 'PEEK_POLY') minimum = RIG.wall_min_peek_mm;
+    if (materialKey === 'BOROSILICATE') minimum = RIG.wall_borosilicate_mm;
+
+    const explicitMinimum = readFinite(
+      spec,
+      'minimum_wall_required_mm',
+      [
+        ['minimum_wall_required_mm'],
+        ['minimum_wall_mm'],
+        ['features', 'minimum_wall_mm'],
+        ['constraints', 'minimum_wall_mm']
+      ],
+      obstructions,
+      { required: false }
+    );
+
+    if (explicitMinimum !== null) {
+      minimum = Math.max(minimum, explicitMinimum);
+    }
+
+    addRangeObstruction(
+      obstructions,
+      'wall_thickness_mm',
+      wall,
+      minimum,
+      null,
+      'mm'
+    );
+    return wall;
+  }
+
+  function validateCouette(spec, obstructions) {
+    const r1 = readConstraintValue(
+      spec,
+      'R1_mm',
+      ['R1_mm', 'inner_cylinder_R1_mm', 'couette_R1_mm'],
+      obstructions,
+      '38.0 mm'
+    );
+
+    const r2 = readConstraintValue(
+      spec,
+      'R2_mm',
+      ['R2_mm', 'outer_chamber_R2_mm', 'couette_R2_mm'],
+      obstructions,
+      '50.0 mm'
+    );
+
+    let gap = readConstraintValue(
+      spec,
+      'annular_gap_mm',
+      ['annular_gap_mm', 'couette_annular_gap_mm'],
+      obstructions,
+      '12.0 mm'
+    );
+
+    // If the CAD part explicitly carries both radii but omits a separately
+    // stored gap, derive the gap and still subject it to the same finite gate.
+    if (gap === null && r1 !== null && r2 !== null) {
+      gap = r2 - r1;
+    }
+
+    addEqualityObstruction(obstructions, 'R1_mm', r1, RIG.r1_mm, 'mm');
+    addEqualityObstruction(obstructions, 'R2_mm', r2, RIG.r2_mm, 'mm');
+    addEqualityObstruction(
+      obstructions,
+      'annular_gap_mm',
+      gap,
+      RIG.annular_gap_mm,
+      'mm'
+    );
+
+    if (r1 !== null && r2 !== null && gap !== null) {
+      if (Math.abs((r2 - r1) - gap) > 1e-6) {
+        obstructions.push({
+          code: 'CAD-COUETTE-GEOMETRY-INCONSISTENT',
+          field: 'annular_gap_mm',
+          actual: gap,
+          derived: r2 - r1,
+          unit: 'mm',
+          reason: 'annular_gap_mm must equal R2_mm - R1_mm.'
+        });
+      }
+    }
+  }
+
+  function validateCaustic(spec, obstructions) {
+    const dCaustic = readConstraintValue(
+      spec,
+      'd_caustic_mm',
+      ['d_caustic_mm', 'd_caustic', 'caustic_spacing_mm'],
+      obstructions,
+      '>= 1.85 mm'
+    );
+    addRangeObstruction(
+      obstructions,
+      'd_caustic_mm',
+      dCaustic,
+      RIG.d_caustic_min_mm,
+      null,
+      'mm'
+    );
+  }
+
+  function validateOptical(spec, obstructions) {
+    const dCrit = readConstraintValue(
+      spec,
+      'D_crit_mJ_cm2',
+      ['D_crit_mJ_cm2', 'D_crit', 'd_crit_mj_cm2'],
+      obstructions,
+      '42.5 +/- 1.2 mJ/cm^2'
+    );
+    addRangeObstruction(
+      obstructions,
+      'D_crit_mJ_cm2',
+      dCrit,
+      RIG.d_crit_nominal_mj_cm2 - RIG.d_crit_uncertainty_mj_cm2,
+      RIG.d_crit_nominal_mj_cm2 + RIG.d_crit_uncertainty_mj_cm2,
+      'mJ/cm^2'
+    );
+  }
+
+  function validateThermal(spec, obstructions) {
+    const tMax = readConstraintValue(
+      spec,
+      'T_max_delta_C',
+      ['T_max_delta_C', 'T_max_delta', 'thermal_excursion_C'],
+      obstructions,
+      '<= 1.5 degC'
+    );
+    addRangeObstruction(
+      obstructions,
+      'T_max_delta_C',
+      tMax,
+      null,
+      RIG.t_max_delta_max_c,
+      'degC'
+    );
+  }
+
+  function validateRigSpec(spec, partId, materialKey) {
+    const obstructions = [];
+    const deltaNode = PART_NODE[partId];
+
+    if (!deltaNode) {
+      obstructions.push({
+        code: 'CAD-PART-ID-UNKNOWN',
+        field: 'part_id',
+        actual: partId,
+        reason: 'Part ID is not present in the canonical 14-part bridge-rig registry.'
+      });
+    }
+
+    if (COUETTE_PARTS.has(partId)) {
+      validateCouette(spec, obstructions);
+    }
+
+    if (CAUSTIC_PARTS.has(partId)) {
+      validateCaustic(spec, obstructions);
+    }
+
+    if (OPTICAL_PARTS.has(partId)) {
+      validateOptical(spec, obstructions);
+    }
+
+    if (THERMAL_PARTS.has(partId)) {
+      validateThermal(spec, obstructions);
+    }
+
+    validateWallThickness(spec, partId, materialKey, obstructions);
+
+    return {
+      passed: obstructions.length === 0,
+      obstructions,
+      delta_node: deltaNode || null,
+      rig_id: RIG.rig_id,
+      rig_revision: RIG.revision
     };
   }
+
+  function notifyToposGuard(obstructions, spec) {
+    const skorokhod = window.LumenToposGuard?.skorokhod;
+    if (!skorokhod || typeof skorokhod.recordObstruction !== 'function') {
+      return false;
+    }
+
+    const detail = {
+      code: '-ᛉ',
+      rune: 'Algiz Merkstave',
+      source: 'cad_sync_bridge',
+      defect: '100 mm bridge-rig physical constraint validation failed',
+      detail: JSON.stringify({
+        part_id: spec?.part_id || 'UNKNOWN',
+        rig_id: RIG.rig_id,
+        obstructions
+      }),
+      obstructions,
+      timestamp: new Date().toISOString()
+    };
+
+    try {
+      // Lumen's Skorokhod ledger accepts a structured obstruction record.
+      skorokhod.recordObstruction(detail);
+      window.updateToposTelemetryBadges?.();
+      return true;
+    } catch (error) {
+      console.error('[Lumen CAD] Failed to record ToposGuard obstruction:', error);
+      return false;
+    }
+  }
+
+  function updateStatus(spec, card, validation, presetKey) {
+    const statusElement = document.getElementById('fource-md-status');
+    if (!statusElement) return;
+
+    const label = spec.part_id || 'CAD';
+    if (validation.passed) {
+      statusElement.style.color = '#34d399';
+      statusElement.textContent =
+        `${label} (${spec.material || presetKey}) · ` +
+        `E=${card.E} GPa · Sy=${card.Sy} MPa · ` +
+        `C_F=${card.C_F} · CONSTRAINTS PASS`;
+      statusElement.removeAttribute('title');
+    } else {
+      statusElement.style.color = '#fb7185';
+      statusElement.textContent =
+        `${label} (${spec.material || presetKey}) · ` +
+        `CONSTRAINT HOLD · ${validation.obstructions.length} obstruction(s)`;
+      statusElement.title = validation.obstructions
+        .map(item => item.reason || item.code)
+        .join('\n');
+    }
+  }
+
+  function broadcastCadResult(spec, presetKey, validation) {
+    if (!('BroadcastChannel' in window)) return;
+
+    const channel = new BroadcastChannel('fource-md-cuc-32');
+    try {
+      channel.postMessage({
+        kind: 'LUMEN_CAD_SPEC',
+        rig_id: RIG.rig_id,
+        rig_revision: RIG.revision,
+        delta_node: validation.delta_node,
+        preset_key: presetKey,
+        spec,
+        passed: validation.passed,
+        obstructions: validation.obstructions,
+        validation: {
+          passed: validation.passed,
+          obstruction_count: validation.obstructions.length,
+          obstructions: validation.obstructions
+        },
+        rune_fault: validation.passed ? null : '-ᛉ',
+        timestamp: new Date().toISOString()
+      });
+    } finally {
+      channel.close();
+    }
+  }
+
+  function syncActiveCadPart() {
+    const spec = window.LumenCadStage?.getActiveSpec?.();
+    if (!spec || !isRecord(spec)) return null;
+
+    const presetKey = resolveKey(spec.material);
+    const card = CARDS[presetKey];
+    const partId = String(spec.part_id || '');
+    const validation = validateRigSpec(spec, partId, presetKey);
+
+    updateStatus(spec, card, validation, presetKey);
+
+    if (!validation.passed) {
+      // Record the Algiz Merkstave obstruction before broadcasting the failed
+      // state. No failing spec can be emitted with passed:true.
+      notifyToposGuard(validation.obstructions, spec);
+    }
+
+    broadcastCadResult(spec, presetKey, validation);
+    return validation;
+  }
+
+  // Keep the established turnkey-generation integration hook intact.
+  const origRun = window.runTurnkeyCadGeneration;
+  if (typeof origRun === 'function' && !origRun._fourceCadWrapped) {
+    const wrappedRun = async function() {
+      const result = await origRun.apply(this, arguments);
+      syncActiveCadPart();
+      return result;
+    };
+    wrappedRun._fourceCadWrapped = true;
+    window.runTurnkeyCadGeneration = wrappedRun;
+  }
+
+  // Existing periodic synchronization behavior is retained.
   setInterval(syncActiveCadPart, 2600);
+
+  // Expose a small diagnostic hook without changing existing integrations.
+  window.LumenCadConstraintSync = Object.freeze({
+    rig: RIG,
+    validate: function(spec) {
+      const materialKey = resolveKey(spec?.material);
+      return validateRigSpec(spec || {}, String(spec?.part_id || ''), materialKey);
+    },
+    sync: syncActiveCadPart
+  });
 })();
