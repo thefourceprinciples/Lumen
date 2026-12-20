@@ -481,4 +481,3 @@ class ToposGuard:
             ),
             obstructions=audit_obstructions,
         )
-```
