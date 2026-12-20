@@ -452,17 +452,19 @@
       }
       seenIds.add(partId);
 
-      const rev = item.rig_revision || item.geometry_revision;
-      if (rev && rev !== RIG.revision) {
-        obstructions.push({
-          code: 'CAD-ASSEMBLY-REVISION-MISMATCH',
-          field: 'rig_revision',
-          part_id: partId,
-          actual: rev,
-          expected: RIG.revision,
-          reason: `Part '${partId}' revision '${rev}' does not match assembly revision '${RIG.revision}'.`
-        });
-      }
+    const rev = item.rig_revision || item.geometry_revision;
+    if (rev !== RIG.revision) {
+     obstructions.push({
+       code: rev ? 'CAD-ASSEMBLY-REVISION-MISMATCH' : 'CAD-ASSEMBLY-REVISION-MISSING',
+       field: 'rig_revision',
+       part_id: partId,
+       actual: rev ?? null,
+       expected: RIG.revision,
+       reason: rev
+         ? `Part '${partId}' revision '${rev}' does not match assembly revision '${RIG.revision}'.`
+         : `Part '${partId}' is missing mandatory assembly revision '${RIG.revision}'.`
+     });
+   }
 
       const materialKey = resolveKey(item.material);
       const res = validateRigSpec(item, partId, materialKey);
@@ -610,31 +612,98 @@
   // if the candidate specification is missing, invalid, or violates constraints.
   const origRun = window.runTurnkeyCadGeneration;
   if (typeof origRun === 'function' && !origRun._fourceCadWrapped) {
-    const wrappedRun = async function() {
-      const candidateSpec = isRecord(arguments[0])
-        ? arguments[0]
-        : window.LumenCadStage?.getActiveSpec?.();
+  private quarantineSender(senderId: string): void {
+    this.quarantinedSenders.add(senderId);
+    this.peers.delete(senderId);
+    this.peerSessions.delete(senderId);
+    this.rejectedPackets++;
+    this.pruneStale();
+  }
 
-      const preCheck = candidateSpec
-        ? evaluateSpecObject(candidateSpec)
-        : validateRigSpec({}, '', null);
+  private handleMessage(raw: unknown): void {
+    if (!raw || typeof raw !== "object") {
+      this.rejectedPackets++;
+      return;
+    }
+    const msg = raw as Partial<MeshMessage>;
+    // Ignore malformed/unrecognized sender IDs before peer state or quarantine tracking
+    if (!isValidSenderId(msg.senderId)) {
+      this.rejectedPackets++;
+      return;
+    }
+    if (msg.senderId === this.nodeId) return;
 
-      if (!preCheck || !preCheck.passed) {
-        if (!candidateSpec) {
-          notifyToposGuard(preCheck.obstructions, { part_id: 'MISSING_ACTIVE_SPEC' });
-        }
-        return {
-          blocked: true,
-          passed: false,
-          rune_fault: '-ᛉ',
-          obstructions: preCheck ? preCheck.obstructions : []
-        };
+    if (this.quarantinedSenders.has(msg.senderId)) {
+      this.rejectedPackets++;
+      return;
+    }
+
+    if (!isValidNonce(msg.sessionNonce) || !isValidTimestamp(msg.timestamp) || typeof msg.seq !== "number") {
+      this.quarantineSender(msg.senderId);
+      return;
+    }
+
+    if (msg.kind === "HEKA_CMD") {
+      const peerState = this.peers.get(msg.senderId);
+      if (!peerState || peerState.custody === "Q_QUARANTINE") {
+        this.quarantineSender(msg.senderId);
+        return;
       }
+      if (
+        !msg.preset ||
+        !VALID_HEKA_PRESETS.has(msg.preset) ||
+        typeof msg.durationSec !== "number" ||
+        !Number.isFinite(msg.durationSec)
+      ) {
+        this.quarantineSender(msg.senderId);
+        return;
+      }
+      if (!this.validateAndAdvanceReplayWindow(msg.senderId, msg.sessionNonce, msg.seq)) {
+        this.quarantineSender(msg.senderId);
+        return;
+      }
+      const boundedDuration = Math.max(
+        MIN_HEKA_DURATION_SEC,
+        Math.min(MAX_HEKA_DURATION_SEC, msg.durationSec),
+      );
+      this.onRemoteHeka?.(msg.preset, boundedDuration);
+      return;
+    }
 
-      const result = await origRun.apply(this, arguments);
-      syncActiveCadPart();
-      return result;
-    };
+    if (msg.kind === "STATE") {
+      if (
+        typeof msg.scenario !== "string" ||
+        msg.scenario.length === 0 ||
+        msg.scenario.length > 32 ||
+        !msg.custody ||
+        !VALID_CUSTODY_STATES.has(msg.custody) ||
+        typeof msg.coherenceScore !== "number" ||
+        !Number.isFinite(msg.coherenceScore) ||
+        msg.coherenceScore < 0 ||
+        msg.coherenceScore > 1 ||
+        typeof msg.drift !== "number" ||
+        !Number.isFinite(msg.drift) ||
+        msg.drift < 0 ||
+        !isValidEdgeArray(msg.rightEdgeV) ||
+        !isValidEdgeArray(msg.leftEdgeV)
+      ) {
+        this.quarantineSender(msg.senderId);
+        return;
+      }
+      if (!this.validateAndAdvanceReplayWindow(msg.senderId, msg.sessionNonce, msg.seq)) {
+        this.quarantineSender(msg.senderId);
+        return;
+      }
+      if (msg.custody === "Q_QUARANTINE") {
+        this.quarantinedSenders.add(msg.senderId);
+      }
+      this.peers.set(msg.senderId, msg as PeerPacket);
+      this.pruneStale();
+      return;
+    }
+
+    this.quarantineSender(msg.senderId);
+  }
     wrappedRun._fourceCadWrapped = true;
     window.runTurnkeyCadGeneration = wrappedRun;
   }
