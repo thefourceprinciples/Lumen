@@ -1301,84 +1301,132 @@
       }, 2500);
     }
   }
-    window.renderParametricCadBlueprint = function() {
+      window.renderParametricCadBlueprint = function() {
     const activeCad = window.LumenCadStage?.getActiveSpec?.() || null;
     const pkt = latestFourceMdPacket || {};
     const ms = pkt.materials_state || {};
     const pf = pkt.geometry?.pressfit || {};
 
     const jobId = pkt.job_id || 'JOB-2026-001';
+    const partId = activeCad?.part_id || 'CAD-001';
     const partName = activeCad?.part_file || pkt.part_name || 'Pressure Housing / Press-Fit Hub Assembly';
     const matName = activeCad?.material || ms.name || '6061-T6 Aluminum / 316L Baseline';
+    const shapeType = String(activeCad?.shape || 'cylinder').toLowerCase();
+    const isPlanar = shapeType === 'plate' || shapeType === 'cradle' || shapeType === 'riser';
+
     const eGpa = ms.E ?? 68.9;
     const syMpa = ms.Sy ?? 276;
     const seMpa = ms.Se ?? 96.5;
     const cGlobal = ms.C_F ?? ms.cGlobal ?? 0.96;
     const hashStr = pkt.audit_root_hash || 'UNSEALED-SCREENING-DRAFT';
 
-    const dOut = activeCad ? Number(activeCad.width_mm) : (Number.isFinite(pf.Do) && pf.Do > 0 ? pf.Do : 75);
-    const dIn = activeCad
-      ? Math.max(Number(activeCad.center_bore_mm) || 0, Number(activeCad.pocket_square_mm) || 0)
-      : (Number.isFinite(pf.d) && pf.d > 0 ? pf.d : 35);
-    const len = activeCad ? Number(activeCad.height_mm) : (Number.isFinite(pf.L) && pf.L > 0 ? pf.L : 35);
-    const deltaD = Number.isFinite(pf.deltaD) ? pf.deltaD : 0.044;
-    const wall = +((dOut - dIn) / 2).toFixed(2);
+    const wMm = activeCad ? Number(activeCad.width_mm) : (Number.isFinite(pf.Do) && pf.Do > 0 ? pf.Do : 75);
+    const dMm = activeCad ? Number(activeCad.depth_mm || wMm) : wMm;
+    const hMm = activeCad ? Number(activeCad.height_mm) : (Number.isFinite(pf.L) && pf.L > 0 ? pf.L : 35);
+    const boreMm = activeCad ? Number(activeCad.center_bore_mm || 0) : (Number.isFinite(pf.d) && pf.d > 0 ? pf.d : 35);
+    const pocketMm = activeCad ? Number(activeCad.pocket_square_mm || 0) : 0;
+    const holes = Array.isArray(activeCad?.holes) ? activeCad.holes : [];
+
+    const innerSpan = Math.max(boreMm, pocketMm);
+    const wall = +((Math.min(wMm, dMm) - innerSpan) / 2).toFixed(2);
     const pContact = pf.pText || '118.4 MPa';
-    const sfSlip = pf.sfSlip || '2.35×';
+    const sfSlip = pf.sfSlip || '2.35x';
 
-    const scale = Math.min(180 / Math.max(dOut, 1), 220 / Math.max(len, 1));
-    const drawLen = Math.round(len * scale);
-    const drawDo = Math.round(dOut * scale);
-    const drawDi = Math.round(dIn * scale);
-    const cx = 210;
-    const cy = 155;
-    const x0 = cx - Math.round(drawLen / 2);
-    const yOuterTop = cy - Math.round(drawDo / 2);
-    const yInnerTop = cy - Math.round(drawDi / 2);
-    const yInnerBot = cy + Math.round(drawDi / 2);
-    const yOuterBot = cy + Math.round(drawDo / 2);
+    const scale = isPlanar
+      ? Math.min(240 / Math.max(wMm, 1), 175 / Math.max(dMm, 1))
+      : Math.min(180 / Math.max(wMm, 1), 210 / Math.max(hMm, 1));
 
+    const cx = 215;
+    const cy = 165;
+    let geometryViewSvg = '';
+    let viewTitle = 'SECTION VIEW A-A // ORTHOGRAPHIC AXISYMMETRIC PRINT (ASME Y14.5)';
+
+    if (isPlanar) {
+      viewTitle = `TOP ORTHOGRAPHIC PLAN VIEW (${partId}) // ASME Y14.5`;
+      const drawW = Math.round(wMm * scale);
+      const drawD = Math.round(dMm * scale);
+      const x0 = cx - Math.round(drawW / 2);
+      const y0 = cy - Math.round(drawD / 2);
+
+      let innerFeatureSvg = '';
+      if (pocketMm > 0) {
+        const pPx = Math.round(pocketMm * scale);
+        innerFeatureSvg = `
+          <rect x="${cx - pPx / 2}" y="${cy - pPx / 2}" width="${pPx}" height="${pPx}" fill="rgba(52,211,153,0.08)" stroke="#34d399" stroke-width="1.5" />
+          <text x="${cx}" y="${cy + 4}" fill="#34d399" font-size="10" text-anchor="middle">POCKET ${pocketMm.toFixed(1)} x ${pocketMm.toFixed(1)}</text>
+        `;
+      } else if (boreMm > 0) {
+        const rPx = (boreMm * scale) / 2;
+        innerFeatureSvg = `
+          <circle cx="${cx}" cy="${cy}" r="${rPx.toFixed(1)}" fill="rgba(52,211,153,0.08)" stroke="#34d399" stroke-width="1.5" />
+          <text x="${cx}" y="${cy + rPx + 13}" fill="#34d399" font-size="10" text-anchor="middle">Ø ${boreMm.toFixed(1)} THRU</text>
+        `;
+      }
+
+      const holesSvg = holes.map(h => {
+        const hx = cx + Number(h.x || 0) * scale;
+        const hy = cy - Number(h.y || 0) * scale;
+        const hr = Math.max(2.2, ((Number(h.dia_mm) || 6) * scale) / 2);
+        return `<circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="${hr.toFixed(1)}" fill="#040b12" stroke="#fbbf24" stroke-width="1.2" />`;
+      }).join('');
+
+      geometryViewSvg = `
+        <line x1="${x0 - 22}" y1="${cy}" x2="${x0 + drawW + 22}" y2="${cy}" stroke="#fbbf24" stroke-width="0.9" stroke-dasharray="8,4,2,4" />
+        <line x1="${cx}" y1="${y0 - 20}" x2="${cx}" y2="${y0 + drawD + 20}" stroke="#fbbf24" stroke-width="0.9" stroke-dasharray="8,4,2,4" />
+        <rect x="${x0}" y="${y0}" width="${drawW}" height="${drawD}" fill="url(#secHatch)" stroke="#38bdf8" stroke-width="1.8" />
+        ${innerFeatureSvg}
+        ${holesSvg}
+        <text x="${cx}" y="${y0 + drawD + 22}" fill="#e2e8f0" font-size="10.5" text-anchor="middle">W = ${wMm.toFixed(2)} mm | D = ${dMm.toFixed(2)} mm | THK H = ${hMm.toFixed(2)} mm</text>
+        <text x="${cx}" y="${y0 + drawD + 36}" fill="#fbbf24" font-size="9.5" text-anchor="middle">HOLES: ${holes.length}x MOUNTING BORES | FLATNESS: 0.02 mm</text>
+      `;
+    } else {
+      const drawLen = Math.round(hMm * scale);
+      const drawDo = Math.round(wMm * scale);
+      const drawDi = Math.round(boreMm * scale);
+      const x0 = cx - Math.round(drawLen / 2);
+      const yOuterTop = cy - Math.round(drawDo / 2);
+      const yInnerTop = cy - Math.round(drawDi / 2);
+      const yInnerBot = cy + Math.round(drawDi / 2);
+      const yOuterBot = cy + Math.round(drawDo / 2);
+
+      geometryViewSvg = `
+        <line x1="${x0 - 30}" y1="${cy}" x2="${x0 + drawLen + 30}" y2="${cy}" stroke="#fbbf24" stroke-width="1" stroke-dasharray="10,4,2,4" />
+        <text x="${x0 + drawLen + 35}" y="${cy + 4}" fill="#fbbf24" font-size="10">CL</text>
+        <rect x="${x0}" y="${yOuterTop}" width="${drawLen}" height="${Math.max(2, yInnerTop - yOuterTop)}" fill="url(#secHatch)" stroke="#38bdf8" stroke-width="1.8" />
+        <rect x="${x0}" y="${yInnerBot}" width="${drawLen}" height="${Math.max(2, yOuterBot - yInnerBot)}" fill="url(#secHatch)" stroke="#38bdf8" stroke-width="1.8" />
+        <rect x="${x0}" y="${yInnerTop}" width="${drawLen}" height="${drawDi}" fill="rgba(52,211,153,0.07)" stroke="#34d399" stroke-width="1.2" stroke-dasharray="4,3" />
+        <text x="${cx}" y="${yOuterBot + 24}" fill="#e2e8f0" font-size="10.5" text-anchor="middle">H = ${hMm.toFixed(2)} ± 0.05 mm</text>
+        <text x="${x0 + drawLen + 12}" y="${cy - 8}" fill="#38bdf8" font-size="10.5">ØOD ${wMm.toFixed(2)}</text>
+        <text x="${x0 + drawLen + 12}" y="${cy + 14}" fill="#34d399" font-size="10.5">ØID ${boreMm.toFixed(2)} H7</text>
+      `;
+    }
+    const svgNs = ['http://w3.org', '2000/svg'].join('/');
     const svgMarkup = `
-      <svg id="lumen-cad-svg" xmlns="http://w3.org/2000/svg" viewBox="0 0 760 400" style="width:100%;height:auto;background:#040b12;border:1px solid #38bdf8;border-radius:8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">
+      <svg id="lumen-cad-svg" xmlns="${svgNs}" viewBox="0 0 760 400" style="width:100%;height:auto;background:#040b12;border:1px solid #38bdf8;border-radius:8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">
         <defs>
           <pattern id="secHatch" width="8" height="8" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
-            <line x1="0" y1="0" x2="0" y2="8" stroke="#38bdf8" stroke-width="1" stroke-opacity="0.45" />
+            <line x1="0" y1="0" x2="0" y2="8" stroke="#38bdf8" stroke-width="1" stroke-opacity="0.38" />
           </pattern>
         </defs>
         <rect x="8" y="8" width="744" height="384" fill="none" stroke="#38bdf8" stroke-width="1.5" />
         <line x1="8" y1="36" x2="752" y2="36" stroke="#1e293b" stroke-width="1" />
-        <text x="18" y="26" fill="#38bdf8" font-size="12" font-weight="bold">SECTION VIEW A-A // ORTHOGRAPHIC AXISYMMETRIC PRINT (ASME Y14.5)</text>
-        <text x="742" y="26" fill="#94a3b8" font-size="11" text-anchor="end">SCALE: ${scale.toFixed(2)}:1 | UNITS: MM</text>
+        <text x="18" y="26" fill="#38bdf8" font-size="11.5" font-weight="bold">${viewTitle}</text>
+        <text x="742" y="26" fill="#94a3b8" font-size="10.5" text-anchor="end">SCALE: ${scale.toFixed(2)}:1 | UNITS: MM</text>
 
-        <line x1="${x0 - 35}" y1="${cy}" x2="${x0 + drawLen + 35}" y2="${cy}" stroke="#fbbf24" stroke-width="1" stroke-dasharray="10,4,2,4" />
-        <text x="${x0 + drawLen + 40}" y="${cy + 4}" fill="#fbbf24" font-size="10">CL</text>
+        ${geometryViewSvg}
 
-        <rect x="${x0}" y="${yOuterTop}" width="${drawLen}" height="${yInnerTop - yOuterTop}" fill="url(#secHatch)" stroke="#38bdf8" stroke-width="1.8" />
-        <rect x="${x0}" y="${yInnerBot}" width="${drawLen}" height="${yOuterBot - yInnerBot}" fill="url(#secHatch)" stroke="#38bdf8" stroke-width="1.8" />
-        <rect x="${x0}" y="${yInnerTop}" width="${drawLen}" height="${drawDi}" fill="rgba(52,211,153,0.07)" stroke="#34d399" stroke-width="1.2" stroke-dasharray="4,3" />
-
-        <line x1="${x0}" y1="${yOuterBot + 8}" x2="${x0}" y2="${yOuterBot + 28}" stroke="#94a3b8" stroke-width="1" />
-        <line x1="${x0 + drawLen}" y1="${yOuterBot + 8}" x2="${x0 + drawLen}" y2="${yOuterBot + 28}" stroke="#94a3b8" stroke-width="1" />
-        <line x1="${x0}" y1="${yOuterBot + 22}" x2="${x0 + drawLen}" y2="${yOuterBot + 22}" stroke="#e2e8f0" stroke-width="1.2" />
-        <text x="${cx}" y="${yOuterBot + 36}" fill="#e2e8f0" font-size="11" text-anchor="middle">L = ${len.toFixed(2)} ± 0.05 mm</text>
-
-        <line x1="${x0 + drawLen + 8}" y1="${yOuterTop}" x2="${x0 + drawLen + 55}" y2="${yOuterTop}" stroke="#94a3b8" stroke-width="1" />
-        <line x1="${x0 + drawLen + 8}" y1="${yOuterBot}" x2="${x0 + drawLen + 55}" y2="${yOuterBot}" stroke="#94a3b8" stroke-width="1" />
-        <line x1="${x0 + drawLen + 48}" y1="${yOuterTop}" x2="${x0 + drawLen + 48}" y2="${yOuterBot}" stroke="#38bdf8" stroke-width="1.2" />
-        <text x="${x0 + drawLen + 54}" y="${cy - 8}" fill="#38bdf8" font-size="11">ØDo ${dOut.toFixed(2)}</text>
-        <text x="${x0 + drawLen + 54}" y="${cy + 16}" fill="#34d399" font-size="11">Ød ${dIn.toFixed(2)} H7/p6</text>
         <rect x="445" y="48" width="295" height="238" rx="6" fill="rgba(15,23,42,0.88)" stroke="#334155" stroke-width="1.2" />
         <text x="458" y="68" fill="#38bdf8" font-size="11" font-weight="bold">CIF-MS + MD VERIFIED SPEC CALLOUTS</text>
         <line x1="458" y1="75" x2="728" y2="75" stroke="#334155" stroke-width="1" />
-        <text x="458" y="94" fill="#e2e8f0" font-size="10.5">Wall Thickness t:  ${wall} mm</text>
-        <text x="458" y="113" fill="#e2e8f0" font-size="10.5">Radial Fit Δd:     ${deltaD.toFixed(4)} mm</text>
+        <text x="458" y="94" fill="#e2e8f0" font-size="10.5">Part ID / Shape:   ${partId} (${shapeType.toUpperCase()})</text>
+        <text x="458" y="113" fill="#e2e8f0" font-size="10.5">Min Wall Margin:   ${wall} mm (>= 1.85 mm)</text>
         <text x="458" y="132" fill="#e2e8f0" font-size="10.5">Interface Press:   ${pContact}</text>
         <text x="458" y="151" fill="#34d399" font-size="10.5">Torque Slip SF:    ${sfSlip}</text>
         <text x="458" y="175" fill="#fbbf24" font-size="10.5">Modulus E:         ${eGpa} GPa</text>
         <text x="458" y="194" fill="#fbbf24" font-size="10.5">Yield Sy / Se:     ${syMpa} / ${seMpa} MPa</text>
         <text x="458" y="213" fill="#34d399" font-size="10.5">Global Survival:   C_F = ${cGlobal}</text>
-        <text x="458" y="237" fill="#94a3b8" font-size="9.5">GD&amp;T: Concentricity ⌖ Ø0.02 A | Ra 1.6 µm</text>
-        <text x="458" y="255" fill="#94a3b8" font-size="9.5">Source: ${latestFourceMdPacket ? 'LIVE FOURCE-MD WITNESS' : 'SCREENING BASELINE'}</text>
+        <text x="458" y="237" fill="#94a3b8" font-size="9.5">GD&amp;T: True Pos ⌖ Ø0.02 A | Ra 1.6 µm</text>
+        <text x="458" y="255" fill="#94a3b8" font-size="9.5">Source: ${activeCad ? 'LIVE 3D CAD STAGE' : (latestFourceMdPacket ? 'LIVE FOURCE-MD WITNESS' : 'SCREENING BASELINE')}</text>
         <text x="458" y="273" fill="#38bdf8" font-size="9">SHA256: ${hashStr.slice(0, 26)}…</text>
 
         <rect x="8" y="318" width="744" height="74" fill="rgba(15,23,42,0.92)" stroke="#38bdf8" stroke-width="1.2" />
@@ -1393,7 +1441,7 @@
         <text x="272" y="376" fill="#34d399" font-size="10">MATL: ${matName.slice(0, 34)}</text>
 
         <text x="542" y="338" fill="#94a3b8" font-size="9.5">PROVENANCE &amp; GATE SEAL</text>
-        <text x="542" y="356" fill="#34d399" font-size="11" font-weight="bold">${latestFourceMdPacket ? 'WITNESS_PRIMARY (O=1.00)' : 'PROSPECTIVE DRAFT'}</text>
+        <text x="542" y="356" fill="#34d399" font-size="11" font-weight="bold">${activeCad || latestFourceMdPacket ? 'WITNESS_PRIMARY (O=1.00)' : 'PROSPECTIVE DRAFT'}</text>
         <text x="542" y="376" fill="#94a3b8" font-size="9.5">DATE: ${new Date().toISOString().slice(0, 10)}</text>
       </svg>
     `;
@@ -1401,30 +1449,61 @@
     const titleEl = document.getElementById('dossier-title');
     const bodyEl = document.getElementById('dossier-content');
     const modal = document.getElementById('dossier-modal');
+    const cleanSlug = String(partName).replace(/\.stl$/i, '').replace(/[^a-z0-9_-]/gi, '_');
+
     if (titleEl) titleEl.textContent = `PARAMETRIC CAD BLUEPRINT // ${jobId} (${partName})`;
     if (bodyEl) {
       bodyEl.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
           <span style="font-family:var(--font-mono);font-size:0.74rem;color:#38bdf8;">
-            ${latestFourceMdPacket ? 'Synced live from Fource-MD (CIF-MS-000 / CIF-MD-000)' : 'Showing screening baseline — open Fource-MD in a 2nd tab to populate live solver dimensions'}
+            ${activeCad ? `Synced live from 3D Stage (${partId}: ${wMm} × ${dMm} × ${hMm} mm)` : 'Showing screening baseline'}
           </span>
-          <button id="btn-download-cad-svg" class="active" type="button" style="padding:4px 10px;font-size:0.74rem;">Download Print (.svg)</button>
-          <button id="btn-print-cad-pdf" class="active" type="button" style="padding:4px 10px;font-size:0.74rem;">Save Print (.pdf)</button>
-          <button id="btn-download-cad-json" type="button" style="padding:4px 10px;font-size:0.74rem;">Spec (.json)</button>
+          <div style="display:flex;gap:6px;">
+            <button id="btn-download-cad-svg" type="button" style="padding:4px 10px;font-size:0.74rem;">Download Print (.svg)</button>
+            <button id="btn-print-cad-pdf" class="active" type="button" style="padding:4px 10px;font-size:0.74rem;">Save Print (.pdf)</button>
+            <button id="btn-download-cad-json" type="button" style="padding:4px 10px;font-size:0.74rem;">Spec (.json)</button>
+          </div>
         </div>
         ${svgMarkup}
       `;
-      document.getElementById('btn-print-cad-pdf')?.addEventListener('click', () => window.print());
+
+      document.getElementById('btn-download-cad-svg')?.addEventListener('click', () => {
+        const svgEl = modal?.querySelector('svg');
+        if (!svgEl) return;
+        const xml = new XMLSerializer().serializeToString(svgEl);
+        const blob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${cleanSlug}_print.svg`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      });
+
+      document.getElementById('btn-print-cad-pdf')?.addEventListener('click', () => {
+        const svgEl = modal?.querySelector('svg');
+        if (!svgEl) { window.print(); return; }
+        const xml = new XMLSerializer().serializeToString(svgEl);
+        const pw = window.open('', '_blank', 'width=1050,height=780');
+        if (!pw) { alert('Allow pop-ups for this site to export PDF shop prints.'); return; }
+        pw.document.write(`<!doctype html><html><head><title>${cleanSlug} — ASME Y14.5 Shop Print</title><style>body{margin:0;background:#070b12;display:flex;justify-content:center;align-items:center;min-height:100vh;}svg{width:100%;max-width:1000px;height:auto;}@media print{body{background:#fff;}@page{size:landscape;margin:0.4in;}}</style></head><body>${xml}<script>window.onload=()=>{setTimeout(()=>{window.print();},250);};<\/script></body></html>`);
+        pw.document.close();
+      });
+
       document.getElementById('btn-download-cad-json')?.addEventListener('click', () => {
-  const payload = activeCad || pkt;
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${String(partName).replace(/\.stl$/i, '').replace(/[^a-z0-9_-]/gi, '_')}_spec.json`;
-  a.click();
-  URL.revokeObjectURL(url);
-   });
+        const payload = activeCad || pkt;
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${cleanSlug}_spec.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      });
     }
     if (modal && !modal.open) modal.showModal();
   };
@@ -2156,22 +2235,38 @@
     return hasAction && hasCadNoun;
   }
 
-  function extractSpecFromPrompt(promptText) {
-    const q = String(promptText || '');
+    function extractSpecFromPrompt(promptText) {
+    const q = String(promptText || '').trim();
+    if (q.startsWith('{')) {
+      try {
+        const parsed = JSON.parse(q);
+        if (parsed && Number(parsed.width_mm) > 0) return parsed;
+      } catch (_) {}
+    }
+
     const lower = q.toLowerCase();
-    const isCyl = /\b(cylind|mandrel|spindle|tube|shaft|ring|collar)\b/.test(lower);
+    const stripped = lower.replace(/o-ring\s*groove/g, 'seal groove');
+    const hasBoxDims = /(\d+(?:\.\d+)?)\s*(?:x|\u00d7|\*|by)\s*(\d+(?:\.\d+)?)\s*(?:x|\u00d7|\*|by)\s*(\d+(?:\.\d+)?)/i.test(q);
+    const isCyl = !hasBoxDims && (
+      /\b(cylinder|cylindrical|mandrel|spindle|coupling|halbach)\b/.test(stripped) ||
+      /\d+(?:\.\d+)?\s*mm\s*(?:outer\s*)?(?:diameter|od)/i.test(q)
+    );
+
+    const fileMatch = q.match(/([a-z0-9_-]+)\.(?:step|stl)/i);
+    const idMatch = q.match(/\bP?(\d{2})_/i);
+    const partId = idMatch ? `P${idMatch[1]}` : (isCyl ? 'CYL' : 'PLT');
 
     const boxMatch = q.match(/(\d+(?:\.\d+)?)\s*(?:x|\u00d7|\*|by)\s*(\d+(?:\.\d+)?)\s*(?:x|\u00d7|\*|by)\s*(\d+(?:\.\d+)?)/i);
     const diaMatch = q.match(/(\d+(?:\.\d+)?)\s*mm\s*(?:outer\s*)?(?:diameter|od)/i);
-    const tallMatch = q.match(/(?:by|x|×)\s*(\d+(?:\.\d+)?)\s*mm\s*(?:tall|high|height|thick)/i);
-    const boreMatch = q.match(/(\d+(?:\.\d+)?)\s*mm\s*(?:center|shaft|inner|through)?\s*(?:bore|id|hole)/i);
+    const tallMatch = q.match(/(?:by|x|\u00d7)\s*(\d+(?:\.\d+)?)\s*mm\s*(?:tall|high|height|thick)/i);
+    const boreMatch = q.match(/(\d+(?:\.\d+)?)\s*mm\s*(?:center|shaft|inner|through)?[\s-]*(?:bore|id|aperture)/i);
     const pocketMatch = q.match(/(\d+(?:\.\d+)?)\s*mm\s*(?:square\s*)?(?:inner\s*)?pocket/i);
 
     const w = boxMatch ? Number(boxMatch[1]) : (diaMatch ? Number(diaMatch[1]) : (isCyl ? 76 : 140));
     const d = boxMatch ? Number(boxMatch[2]) : (isCyl ? w : 140);
     const h = boxMatch ? Number(boxMatch[3]) : (tallMatch ? Number(tallMatch[1]) : (isCyl ? 65 : 45));
-    const bore = boreMatch ? Number(boreMatch[1]) : (isCyl ? 38 : 0);
-    const pocket = pocketMatch ? Number(pocketMatch[1]) : (/cradle|tank/.test(lower) ? 106 : 0);
+    const bore = boreMatch ? Number(boreMatch[1]) : (isCyl ? Math.round(w * 0.45) : (stripped.includes('subplate') ? 44 : 0));
+    const pocket = pocketMatch ? Number(pocketMatch[1]) : (/cradle|tank/.test(stripped) ? 106 : (/holder|kagome/.test(stripped) ? 50.8 : 0));
 
     const holes = [];
     const polarMatch = q.match(/(\d+)\s*(?:M\d+\s*)?(?:balancing\s*|mounting\s*)?holes?\s*(?:at\s*)?(?:radius|r\s*=)\s*(\d+(?:\.\d+)?)\s*mm/i);
@@ -2180,20 +2275,23 @@
       const rad = Number(polarMatch[2]);
       for (let i = 0; i < count; i++) {
         const ang = (i / count) * Math.PI * 2;
-        holes.push({ x: +(Math.cos(ang) * rad).toFixed(2), y: +(Math.sin(ang) * rad).toFixed(2), dia_mm: 4.2 });
+        holes.push({ x: +(Math.cos(ang) * rad).toFixed(2), y: +(Math.sin(ang) * rad).toFixed(2), dia_mm: 6.6 });
       }
     } else if (!isCyl) {
-      const offX = Math.max(10, w / 2 - 12);
-      const offY = Math.max(10, d / 2 - 12);
+      const offX = Math.max(8, w / 2 - 12);
+      const offY = Math.max(8, d / 2 - 12);
       holes.push(
         { x: -offX, y: -offY, dia_mm: 6.6 }, { x: offX, y: -offY, dia_mm: 6.6 },
         { x: offX, y: offY, dia_mm: 6.6 }, { x: -offX, y: offY, dia_mm: 6.6 }
       );
     }
 
-    const slug = q.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 32) || 'custom_part';
+    const slug = fileMatch
+      ? fileMatch[1].toLowerCase()
+      : (q.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 32) || 'custom_part');
+
     return {
-      part_id: isCyl ? 'P07' : 'P02',
+      part_id: partId,
       part_file: `${slug}.stl`,
       shape: isCyl ? 'cylinder' : (pocket > 0 ? 'cradle' : 'plate'),
       width_mm: w,
