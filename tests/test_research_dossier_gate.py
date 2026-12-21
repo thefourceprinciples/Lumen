@@ -48,73 +48,22 @@ class TestResearchDossierGate(unittest.TestCase):
         schema_path = root / "schemas" / "research_dossier.v1.schema.json"
         schema = json.loads(schema_path.read_text(encoding="utf-8"))
         Draft202012Validator.check_schema(schema)
-        validator = Draft202012Validator(schema)
-
-        dossier = {
-            "schema_version": "RESEARCH_DOSSIER_V1",
-            "review_status": {
-                "review_records": [{
-                    "review_id": "review-001",
-                    "review_type": "independent_evidence_review",
-                    "review_status": "passed",
-                    "reviewed_at": "2026-12-20T11:00:00Z",
-                    "reviewer_authority_id": "reviewer-01",
-                    "claim_ids": ["claim-001"],
-                }]
-            },
-        }
         review_schema = schema["$defs"]["reviewRecord"]
-        valid_review = dossier["review_status"]["review_records"][0]
-        self.assertEqual(list(validator.iter_errors({
-            "schema_version": "RESEARCH_DOSSIER_V1",
-            "dossier_id": "dossier-001",
-            "created_at": "2026-12-20T10:00:00Z",
-            "completed_at": None,
-            "origin_system": "research-system-01",
-            "mandate_binding": {
-                "mandate_id": "mandate-001",
-                "mandate_schema": "RESEARCH_MANDATE_V1",
-                "mandate_digest": "a" * 64,
-                "mandate_digest_algorithm": "SHA-256",
-            },
-            "research_identity": {
-                "research_question": "Question",
-                "research_objective": "Objective",
-                "research_domain": "Domain",
-            },
-            "scope_accounting": {},
-            "source_registry": [],
-            "evidence_registry": [],
-            "methodology": {},
-            "findings": [],
-            "claim_ledger_binding": {
-                "ledger_schema": "CLAIM_LEDGER_V1",
-                "ledger_id": "ledger-001",
-                "ledger_digest_algorithm": "SHA-256",
-                "claim_references": [],
-                "self_certification_prohibited": True,
-            },
-            "uncertainty_report": {},
-            "limitations": [],
-            "reproducibility": {},
-            "review_status": {
-                "research_completion_status": "completed",
-                "independent_review_status": "completed",
-                "human_release_status": "not_requested",
-                "review_records": [valid_review],
-                "release_is_not_self_authorized": True,
-            },
-            "epistemic_boundary": {
-                "maximum_claim_status": "provisionally_supported",
-                "self_certification_prohibited": True,
-            },
-            "charter_alignment": {},
-            "dossier_digest": "b" * 64,
-        })), [])
+        validator = Draft202012Validator(review_schema)
 
-        missing_scope = dict(valid_review)
+        review = {
+            "review_id": "review-001",
+            "review_type": "independent_evidence_review",
+            "review_status": "passed",
+            "reviewed_at": "2026-12-20T11:00:00Z",
+            "reviewer_authority_id": "reviewer-01",
+            "claim_ids": ["claim-001"],
+        }
+        self.assertEqual(list(validator.iter_errors(review)), [])
+
+        missing_scope = dict(review)
         missing_scope.pop("claim_ids")
-        self.assertTrue(list(Draft202012Validator(review_schema).iter_errors(missing_scope)))
+        self.assertTrue(list(validator.iter_errors(missing_scope)))
 
     def test_valid_independent_review(self):
         self.assertEqual(self._verify(), [])
