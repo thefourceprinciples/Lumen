@@ -1,0 +1,904 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://thefourceprinciples.org/schemas/research_dossier.v1.schema.json",
+  "title": "RESEARCH_DOSSIER_V1",
+  "description": "A provenance-preserving research dossier produced under a valid RESEARCH_MANDATE_V1. It organizes sources, evidence, methods, findings, claims, uncertainty, and review records. It grants no authority and cannot independently certify claims or authorize release.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "dossier_id",
+    "created_at",
+    "completed_at",
+    "origin_system",
+    "mandate_binding",
+    "research_identity",
+    "scope_accounting",
+    "source_registry",
+    "evidence_registry",
+    "methodology",
+    "findings",
+    "claim_ledger_binding",
+    "uncertainty_report",
+    "limitations",
+    "reproducibility",
+    "review_status",
+    "epistemic_boundary",
+    "charter_alignment"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "RESEARCH_DOSSIER_V1"
+    },
+    "dossier_id": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "completed_at": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "origin_system": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "mandate_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mandate_id",
+        "mandate_schema",
+        "mandate_digest",
+        "mandate_digest_algorithm"
+      ],
+      "properties": {
+        "mandate_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "mandate_schema": {
+          "const": "RESEARCH_MANDATE_V1"
+        },
+        "mandate_digest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "mandate_digest_algorithm": {
+          "const": "SHA-256"
+        },
+        "mandate_repository_uri": {
+          "type": ["string", "null"],
+          "format": "uri"
+        }
+      }
+    },
+    "research_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "research_question",
+        "research_objective",
+        "research_domain"
+      ],
+      "properties": {
+        "research_question": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "research_objective": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "research_domain": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "subquestions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "scope_accounting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "in_scope_items_addressed",
+        "out_of_scope_items_excluded",
+        "uncompleted_scope_items"
+      ],
+      "properties": {
+        "in_scope_items_addressed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "uniqueItems": true
+        },
+        "out_of_scope_items_excluded": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "uniqueItems": true
+        },
+        "uncompleted_scope_items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "uniqueItems": true
+        },
+        "scope_deviations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/scopeDeviation"
+          }
+        }
+      }
+    },
+    "source_registry": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/sourceRecord"
+      }
+    },
+    "evidence_registry": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/evidenceRecord"
+      }
+    },
+    "methodology": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "research_methods",
+        "collection_methods",
+        "analysis_methods",
+        "selection_criteria"
+      ],
+      "properties": {
+        "research_methods": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "minItems": 1
+        },
+        "collection_methods": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        },
+        "analysis_methods": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        },
+        "selection_criteria": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        },
+        "exclusion_criteria": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        },
+        "methodological_deviations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/finding"
+      }
+    },
+    "claim_ledger_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ledger_schema",
+        "ledger_id",
+        "ledger_digest_algorithm",
+        "claim_references",
+        "self_certification_prohibited"
+      ],
+      "properties": {
+        "ledger_schema": {
+          "const": "CLAIM_LEDGER_V1"
+        },
+        "ledger_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "ledger_digest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "ledger_digest_algorithm": {
+          "const": "SHA-256"
+        },
+        "ledger_uri": {
+          "type": ["string", "null"],
+          "format": "uri"
+        },
+        "claim_references": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/claimReference"
+          }
+        },
+        "self_certification_prohibited": {
+          "const": true
+        }
+      }
+    },
+    "uncertainty_report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "overall_uncertainty",
+        "known_unknowns",
+        "evidence_gaps",
+        "conflicting_evidence",
+        "unresolved_questions"
+      ],
+      "properties": {
+        "overall_uncertainty": {
+          "type": "string",
+          "enum": [
+            "not_assessed",
+            "low",
+            "moderate",
+            "high",
+            "undetermined"
+          ]
+        },
+        "uncertainty_summary": {
+          "type": "string"
+        },
+        "known_unknowns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        },
+        "evidence_gaps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        },
+        "conflicting_evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/conflictRecord"
+          }
+        },
+        "unresolved_questions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/nonEmptyString"
+      }
+    },
+    "reproducibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reproducibility_status",
+        "environment",
+        "tool_records",
+        "reproduction_instructions",
+        "known_reproduction_limitations"
+      ],
+      "properties": {
+        "reproducibility_status": {
+          "type": "string",
+          "enum": [
+            "reproducible",
+            "partially_reproducible",
+            "not_reproducible",
+            "not_assessed"
+          ]
+        },
+        "environment": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        },
+        "tool_records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/toolRecord"
+          }
+        },
+        "reproduction_instructions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        },
+        "known_reproduction_limitations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          }
+        }
+      }
+    },
+    "review_status": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "research_completion_status",
+        "independent_review_status",
+        "human_release_status",
+        "release_is_not_self_authorized"
+      ],
+      "properties": {
+        "research_completion_status": {
+          "type": "string",
+          "enum": [
+            "in_progress",
+            "completed",
+            "incomplete",
+            "halted",
+            "quarantined"
+          ]
+        },
+        "independent_review_status": {
+          "type": "string",
+          "enum": [
+            "not_requested",
+            "pending",
+            "completed",
+            "rejected",
+            "inconclusive"
+          ]
+        },
+        "human_release_status": {
+          "type": "string",
+          "enum": [
+            "not_requested",
+            "pending",
+            "approved",
+            "rejected",
+            "revoked"
+          ]
+        },
+        "review_records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/reviewRecord"
+          }
+        },
+        "release_record_reference": {
+          "type": ["string", "null"]
+        },
+        "release_is_not_self_authorized": {
+          "const": true
+        }
+      }
+    },
+    "epistemic_boundary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observation_inference_and_judgment_separated",
+        "synthetic_evidence_must_be_labeled",
+        "hash_is_not_empirical_proof",
+        "independent_verification_required",
+        "technical_verification_does_not_establish_legitimacy",
+        "maximum_claim_status"
+      ],
+      "properties": {
+        "observation_inference_and_judgment_separated": {
+          "const": true
+        },
+        "synthetic_evidence_must_be_labeled": {
+          "const": true
+        },
+        "hash_is_not_empirical_proof": {
+          "const": true
+        },
+        "independent_verification_required": {
+          "const": true
+        },
+        "technical_verification_does_not_establish_legitimacy": {
+          "const": true
+        },
+        "maximum_claim_status": {
+          "const": "provisionally_supported"
+        },
+        "self_certification_prohibited": {
+          "const": true
+        }
+      }
+    },
+    "charter_alignment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "charter_title",
+        "charter_reference",
+        "non_sovereignty",
+        "bounded_delegation",
+        "contestable_and_revocable"
+      ],
+      "properties": {
+        "charter_title": {
+          "const": "The Charter of Autonomous Stewardship"
+        },
+        "charter_reference": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "Article IX",
+              "Article IX Section 9.5",
+              "Article IX Section 9.8"
+            ]
+          },
+          "minItems": 3,
+          "maxItems": 3,
+          "uniqueItems": true
+        },
+        "non_sovereignty": {
+          "const": true
+        },
+        "bounded_delegation": {
+          "const": true
+        },
+        "contestable_and_revocable": {
+          "const": true
+        }
+      }
+    },
+    "dossier_digest": {
+      "$ref": "#/$defs/sha256"
+    },
+    "extensions": {
+      "type": "object",
+      "description": "Versioned metadata extensions. Extensions must not weaken the dossier's epistemic, provenance, mandate, or human-oversight boundaries.",
+      "additionalProperties": true
+    }
+  },
+  "$defs": {
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "sourceRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "source_type",
+        "uri",
+        "accessed_at",
+        "access_mode",
+        "permitted_purpose"
+      ],
+      "properties": {
+        "source_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "source_type": {
+          "type": "string",
+          "enum": [
+            "primary_document",
+            "official_dataset",
+            "scientific_publication",
+            "public_repository",
+            "public_api",
+            "archived_record",
+            "independent_report",
+            "other_public_source"
+          ]
+        },
+        "uri": {
+          "type": "string",
+          "format": "uri"
+        },
+        "accessed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "access_mode": {
+          "const": "read_only"
+        },
+        "permitted_purpose": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "content_digest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "publisher_or_origin": {
+          "type": ["string", "null"]
+        },
+        "publication_date": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "source_limitations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "evidenceRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "evidence_id",
+        "source_id",
+        "evidence_kind",
+        "empirical_status",
+        "description",
+        "acquired_at",
+        "acquisition_method"
+      ],
+      "properties": {
+        "evidence_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "source_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "evidence_kind": {
+          "type": "string",
+          "enum": [
+            "raw_observation",
+            "measurement",
+            "primary_document",
+            "independent_report",
+            "derived_data",
+            "model_output",
+            "simulation",
+            "synthetic_record",
+            "cryptographic_digest",
+            "other"
+          ]
+        },
+        "empirical_status": {
+          "type": "string",
+          "enum": [
+            "empirical",
+            "derived",
+            "simulated",
+            "synthetic",
+            "cryptographic_only",
+            "unknown"
+          ]
+        },
+        "description": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "acquired_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "acquisition_method": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "content_digest": {
+          "$ref": "#/$defs/sha256"
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "custody_records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/custodyRecord"
+          }
+        }
+      }
+    },
+    "custodyRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "actor",
+        "timestamp",
+        "action"
+      ],
+      "properties": {
+        "actor": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "action": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "record_digest": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "finding_id",
+        "finding_type",
+        "statement",
+        "evidence_ids",
+        "uncertainty_level"
+      ],
+      "properties": {
+        "finding_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "finding_type": {
+          "type": "string",
+          "enum": [
+            "observation",
+            "measurement",
+            "inference",
+            "model_result",
+            "simulation_result",
+            "recommendation",
+            "judgment",
+            "unresolved"
+          ]
+        },
+        "statement": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "uniqueItems": true
+        },
+        "uncertainty_level": {
+          "type": "string",
+          "enum": [
+            "not_assessed",
+            "low",
+            "moderate",
+            "high",
+            "undetermined"
+          ]
+        },
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "counterevidence_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "uniqueItems": true
+        },
+        "interpretation": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "claimReference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claim_id",
+        "claim_type",
+        "evidence_status",
+        "claim_hash"
+      ],
+      "properties": {
+        "claim_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "claim_type": {
+          "type": "string",
+          "enum": [
+            "observed",
+            "measured",
+            "inferred",
+            "modeled",
+            "simulated",
+            "recommended",
+            "judgment",
+            "authorization"
+          ]
+        },
+        "evidence_status": {
+          "type": "string",
+          "enum": [
+            "unverified",
+            "provisionally_supported",
+            "independently_validated",
+            "contradicted",
+            "inconclusive",
+            "quarantined"
+          ]
+        },
+        "claim_hash": {
+          "$ref": "#/$defs/sha256"
+        },
+        "finding_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "scopeDeviation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "description",
+        "reason",
+        "impact"
+      ],
+      "properties": {
+        "description": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "reason": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "impact": {
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      }
+    },
+    "conflictRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "description",
+        "evidence_ids",
+        "resolution_status"
+      ],
+      "properties": {
+        "description": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "minItems": 2,
+          "uniqueItems": true
+        },
+        "resolution_status": {
+          "type": "string",
+          "enum": [
+            "unresolved",
+            "partially_resolved",
+            "resolved",
+            "inconclusive"
+          ]
+        },
+        "resolution_explanation": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "toolRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tool_id",
+        "tool_name",
+        "version",
+        "permitted_operation"
+      ],
+      "properties": {
+        "tool_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "tool_name": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "version": {
+          "type": ["string", "null"]
+        },
+        "permitted_operation": {
+          "type": "string",
+          "enum": [
+            "search",
+            "fetch_read",
+            "parse",
+            "extract",
+            "analyze",
+            "calculate",
+            "simulate_in_isolation"
+          ]
+        },
+        "configuration_digest": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "reviewRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "review_id",
+        "review_type",
+        "review_status",
+        "reviewed_at",
+        "reviewer_authority_id"
+      ],
+      "properties": {
+        "review_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "review_type": {
+          "type": "string",
+          "enum": [
+            "independent_evidence_review",
+            "methodology_review",
+            "provenance_review",
+            "epistemic_review",
+            "human_release_review"
+          ]
+        },
+        "review_status": {
+          "type": "string",
+          "enum": [
+            "passed",
+            "failed",
+            "inconclusive",
+            "pending"
+          ]
+        },
+        "reviewed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "reviewer_authority_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "review_notes": {
+          "type": "string"
+        },
+        "review_record_digest": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    }
+  }
+}
