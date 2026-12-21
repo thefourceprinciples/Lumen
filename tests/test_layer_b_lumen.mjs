@@ -54,7 +54,56 @@ function normalizeForHash(obj) {
 
 function canonicalSha256(payload) {
   const normalized = normalizeForHash(payload);
-  const raw = JSON.stringify(normalized);
+
+  const pythonFloatPaths = new Set([
+    "coherence_inputs.C_K",
+    "coherence_inputs.C_T",
+    "coherence_inputs.ctr_density",
+    "coherence_inputs.tau_threshold",
+    "derived_verification.group_lock_r",
+    "derived_verification.C_ctr",
+    "derived_verification.C_total",
+    "derived_verification.E_total",
+  ]);
+
+  function comparePythonKeys(a, b) {
+    const aa = Array.from(a, (ch) => ch.codePointAt(0));
+    const bb = Array.from(b, (ch) => ch.codePointAt(0));
+    for (let i = 0; i < Math.min(aa.length, bb.length); i++) {
+      if (aa[i] !== bb[i]) return aa[i] - bb[i];
+    }
+    return aa.length - bb.length;
+  }
+
+  function stringifyPython(value, currentPath = "") {
+    if (
+      typeof value === "number" &&
+      Number.isInteger(value) &&
+      pythonFloatPaths.has(currentPath)
+    ) {
+      return Object.is(value, -0) ? "-0.0" : `${value}.0`;
+    }
+    if (Array.isArray(value)) {
+      return `[${value
+        .map((item, index) => stringifyPython(item, `${currentPath}[${index}]`))
+        .join(",")}]`;
+    }
+    if (value !== null && typeof value === "object") {
+      return `{${Object.keys(value)
+        .sort(comparePythonKeys)
+        .map(
+          (key) =>
+            `${JSON.stringify(key)}:${stringifyPython(
+              value[key],
+              currentPath ? `${currentPath}.${key}` : key
+            )}`
+        )
+        .join(",")}}`;
+    }
+    return JSON.stringify(value);
+  }
+
+  const raw = stringifyPython(normalized);
   return crypto.createHash("sha256").update(raw, "utf8").digest("hex");
 }
 
