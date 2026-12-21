@@ -99,3 +99,12 @@ Copyright © 2025–2026 Gage Michael Fry (`The Fource Principles`).
 
 Anyone is free to inspect, run, fork, and host this software without permission or gatekeeping, provided all original copyright notices and `AGPL-3.0` copyleft terms remain intact so any modified or network-hosted derivatives stay open to the public.
 
+
+
+## Bounded File Ingestion (2 GiB)
+
+The backend exposes `POST /files/parse` for raw-body uploads. Supply the original filename in the `X-Filename` header and send the file bytes as the request body (not a multipart form). The endpoint streams the body to temporary disk, enforces a 2 GiB upload ceiling, computes SHA-256, and parses ZIP, PDF, DOCX, TXT, Markdown, CSV, JSON, and XML.
+
+ZIP extraction rejects traversal paths, symbolic links, encrypted entries, excessive entry counts, oversized members, and excessive expansion. Expanded archive data is capped at 4 GiB. PDF and DOCX parsing is capped at 512 MiB per document. The returned text preview is capped at 100,000 characters.
+
+This is an untrusted-input parsing facility, not an evidence verifier or archive publisher. Results are temporary; `persisted` is always false and `trust_status` remains `UNTRUSTED_INPUT_PENDING_REVIEW`. A 2 GiB application limit does not override hosting-provider, proxy, browser, or available-disk limits.
