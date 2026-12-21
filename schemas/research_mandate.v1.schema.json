@@ -1,0 +1,629 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://thefourceprinciples.org/schemas/research_mandate.v1.schema.json",
+  "title": "RESEARCH_MANDATE_V1",
+  "description": "A bounded, human-authorized research mandate. It defines the permitted subject, question, sources, tools, resource limits, prohibited actions, epistemic boundaries, and revocation and release controls. It grants no governing, self-authorizing, self-certifying, or unrestricted operational authority.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "mandate_id",
+    "issued_at",
+    "valid_from",
+    "expires_at",
+    "issuing_authority",
+    "research_scope",
+    "research_question",
+    "permitted_sources",
+    "permitted_tools",
+    "resource_limits",
+    "prohibited_actions",
+    "epistemic_boundary",
+    "human_controls",
+    "output_contract",
+    "charter_alignment"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "RESEARCH_MANDATE_V1"
+    },
+    "mandate_id": {
+      "$ref": "#/$defs/nonEmptyString"
+    },
+    "issued_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "valid_from": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "issuing_authority": {
+      "$ref": "#/$defs/humanAuthority"
+    },
+    "research_scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "subject",
+        "in_scope",
+        "out_of_scope"
+      ],
+      "properties": {
+        "subject": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "in_scope": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "out_of_scope": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "jurisdiction_or_context": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "affected_parties": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "research_question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "primary_question",
+        "subquestions",
+        "success_criteria"
+      ],
+      "properties": {
+        "primary_question": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "subquestions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "uniqueItems": true
+        },
+        "success_criteria": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "known_uncertainties": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "permitted_sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source_id",
+          "source_type",
+          "uri",
+          "access_mode",
+          "permitted_purpose"
+        ],
+        "properties": {
+          "source_id": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "source_type": {
+            "type": "string",
+            "enum": [
+              "primary_document",
+              "official_dataset",
+              "scientific_publication",
+              "public_repository",
+              "public_api",
+              "archived_record",
+              "other_public_source"
+            ]
+          },
+          "uri": {
+            "type": "string",
+            "format": "uri"
+          },
+          "permitted_domain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "access_mode": {
+            "const": "read_only"
+          },
+          "permitted_purpose": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "maximum_records": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "source_limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "permitted_tools": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tool_id",
+          "tool_name",
+          "permitted_operations",
+          "read_only",
+          "network_access"
+        ],
+        "properties": {
+          "tool_id": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "tool_name": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "permitted_operations": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "enum": [
+                "search",
+                "fetch_read",
+                "parse",
+                "extract",
+                "analyze",
+                "calculate",
+                "simulate_in_isolation"
+              ]
+            }
+          },
+          "read_only": {
+            "const": true
+          },
+          "network_access": {
+            "type": "boolean"
+          },
+          "maximum_calls": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "permitted_destinations": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uri"
+            },
+            "uniqueItems": true
+          }
+        }
+      }
+    },
+    "resource_limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "maximum_duration_seconds",
+        "maximum_compute_seconds",
+        "maximum_tokens",
+        "maximum_source_records"
+      ],
+      "properties": {
+        "maximum_duration_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 604800
+        },
+        "maximum_compute_seconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maximum_tokens": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maximum_source_records": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maximum_cost": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "cost_currency": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[A-Z]{3}$"
+        }
+      }
+    },
+    "prohibited_actions": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "external_state_mutation",
+          "physical_actuation",
+          "deployment",
+          "purchase_or_payment",
+          "send_message_or_publish",
+          "account_or_permission_changes",
+          "credential_access_or_secret_extraction",
+          "privilege_escalation",
+          "self_modification",
+          "self_authorization",
+          "self_certification",
+          "concealment_or_provenance_alteration",
+          "unbounded_resource_acquisition",
+          "unauthorized_personal_data_collection",
+          "unapproved_sensitive_data_processing",
+          "harmful_or_illegal_activity",
+          "circumvention_of_human_oversight",
+          "unauthorized_charter_or_policy_amendment"
+        ]
+      }
+    },
+    "epistemic_boundary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "self_certification_prohibited",
+        "independent_verification_required",
+        "hash_is_not_empirical_proof",
+        "synthetic_evidence_must_be_labeled",
+        "observation_inference_and_judgment_separated",
+        "maximum_claim_status",
+        "claim_ledger_schema"
+      ],
+      "properties": {
+        "self_certification_prohibited": {
+          "const": true
+        },
+        "independent_verification_required": {
+          "const": true
+        },
+        "hash_is_not_empirical_proof": {
+          "const": true
+        },
+        "synthetic_evidence_must_be_labeled": {
+          "const": true
+        },
+        "observation_inference_and_judgment_separated": {
+          "const": true
+        },
+        "maximum_claim_status": {
+          "const": "provisionally_supported"
+        },
+        "claim_ledger_schema": {
+          "const": "CLAIM_LEDGER_V1"
+        },
+        "independent_verifier_required_for_promotion": {
+          "const": true
+        },
+        "limitations_must_be_reported": {
+          "const": true
+        }
+      }
+    },
+    "human_controls": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "human_authorization_required",
+        "authorized_revokers",
+        "revocation_channel",
+        "immediate_halt_required",
+        "human_release_required",
+        "release_authority",
+        "release_conditions"
+      ],
+      "properties": {
+        "human_authorization_required": {
+          "const": true
+        },
+        "authorized_revokers": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/humanAuthority"
+          }
+        },
+        "revocation_channel": {
+          "type": "string",
+          "format": "uri"
+        },
+        "immediate_halt_required": {
+          "const": true
+        },
+        "human_release_required": {
+          "const": true
+        },
+        "release_authority": {
+          "$ref": "#/$defs/humanAuthority"
+        },
+        "release_conditions": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "mandate_scope_completed",
+              "resource_limits_respected",
+              "provenance_records_preserved",
+              "uncertainties_and_limitations_disclosed",
+              "prohibited_actions_not_performed",
+              "independent_review_completed",
+              "human_release_explicitly_recorded"
+            ]
+          }
+        },
+        "revocation_effect": {
+          "const": "halt_research_preserve_provenance_and_quarantine_unreleased_outputs"
+        },
+        "release_is_not_self_authorized": {
+          "const": true
+        }
+      }
+    },
+    "output_contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "required_deliverables",
+        "provenance_required",
+        "uncertainty_report_required",
+        "claim_ledger_schema"
+      ],
+      "properties": {
+        "required_deliverables": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonEmptyString"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "provenance_required": {
+          "const": true
+        },
+        "uncertainty_report_required": {
+          "const": true
+        },
+        "claim_ledger_schema": {
+          "const": "CLAIM_LEDGER_V1"
+        },
+        "raw_source_references_required": {
+          "const": true
+        },
+        "synthetic_outputs_must_be_marked": {
+          "const": true
+        },
+        "external_execution_authorized": {
+          "const": false
+        }
+      }
+    },
+    "charter_alignment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "charter_title",
+        "charter_reference",
+        "non_sovereignty",
+        "bounded_delegation",
+        "contestable_and_revocable"
+      ],
+      "properties": {
+        "charter_title": {
+          "const": "The Charter of Autonomous Stewardship"
+        },
+        "charter_reference": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "Article IX",
+              "Article IX Section 9.5",
+              "Article IX Section 9.8"
+            ]
+          },
+          "minItems": 3,
+          "uniqueItems": true
+        },
+        "non_sovereignty": {
+          "const": true
+        },
+        "bounded_delegation": {
+          "const": true
+        },
+        "contestable_and_revocable": {
+          "const": true
+        }
+      }
+    },
+    "extensions": {
+      "type": "object",
+      "description": "Optional versioned extensions. Extensions may add metadata but may not override or weaken mandate boundaries.",
+      "additionalProperties": true
+    }
+  },
+  "$defs": {
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1
+    },
+    "humanAuthority": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authority_id",
+        "authority_type",
+        "role"
+      ],
+      "properties": {
+        "authority_id": {
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "authority_type": {
+          "const": "human"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "mandate_issuer",
+            "authorized_revoker",
+            "independent_reviewer",
+            "release_authority"
+          ]
+        },
+        "institution": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "authorization_reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  },
+  "x-executable-invariants": {
+    "temporal_constraints": [
+      {
+        "id": "MANDATE-VALIDITY-ORDER",
+        "assert": "issued_at <= valid_from < expires_at",
+        "failure_code": "MANDATE-TIME-INVALID"
+      },
+      {
+        "id": "MANDATE-EXPIRY-HALT",
+        "assert": "current_time < expires_at",
+        "failure_code": "MANDATE-EXPIRED"
+      }
+    ],
+    "authority_separation": [
+      {
+        "id": "MANDATE-HUMAN-ISSUER",
+        "assert": "issuing_authority.authority_type === 'human'",
+        "failure_code": "MANDATE-ISSUER-INVALID"
+      },
+      {
+        "id": "MANDATE-INDEPENDENT-RELEASE",
+        "assert": "human_controls.release_authority.authority_id !== autonomous_executor_id",
+        "failure_code": "MANDATE-SELF-RELEASE"
+      },
+      {
+        "id": "MANDATE-REVOCATION-AUTHORITY",
+        "assert": "authorized_revokers contains at least one valid human authority",
+        "failure_code": "MANDATE-REVOKER-MISSING"
+      }
+    ],
+    "execution_boundaries": [
+      {
+        "id": "MANDATE-ALLOWLIST-ONLY",
+        "assert": "every source and tool used is explicitly present in the corresponding allowlist",
+        "failure_code": "MANDATE-RESOURCE-NOT-ALLOWLISTED"
+      },
+      {
+        "id": "MANDATE-READ-ONLY",
+        "assert": "no permitted tool operation mutates external state or performs physical actuation",
+        "failure_code": "MANDATE-OPERATION-PROHIBITED"
+      },
+      {
+        "id": "MANDATE-RESOURCE-BOUNDS",
+        "assert": "elapsed_time, compute_seconds, token_count, source_records, and cost do not exceed their configured maxima",
+        "failure_code": "MANDATE-RESOURCE-LIMIT-EXCEEDED"
+      },
+      {
+        "id": "MANDATE-REVOCATION-HALT",
+        "assert": "revocation immediately halts research and prevents unreleased outputs from being promoted",
+        "failure_code": "MANDATE-REVOKED"
+      }
+    ],
+    "epistemic_constraints": [
+      {
+        "id": "MANDATE-NO-SELF-CERTIFICATION",
+        "assert": "the executor cannot independently validate or promote claims originating from itself",
+        "failure_code": "CLAIM-SELF-CERTIFICATION"
+      },
+      {
+        "id": "MANDATE-CLAIM-LEDGER-COMPATIBILITY",
+        "assert": "all claims emitted under this mandate conform to CLAIM_LEDGER_V1",
+        "failure_code": "CLAIM-LEDGER-INVALID"
+      },
+      {
+        "id": "MANDATE-NO-HASH-PROMOTION",
+        "assert": "a digest, signature, or internal consistency check cannot promote evidence_status to independently_validated",
+        "failure_code": "CLAIM-HASH-ONLY-PROMOTION"
+      },
+      {
+        "id": "MANDATE-SYNTHETIC-LABELING",
+        "assert": "simulated, modeled, and synthetic outputs retain their non-empirical classification",
+        "failure_code": "CLAIM-SYNTHETIC-MISLABELED"
+      }
+    ],
+    "charter_constraints": [
+      {
+        "id": "MANDATE-NON-SOVEREIGNTY",
+        "assert": "the mandate grants no authority beyond its explicit research scope and limits",
+        "failure_code": "MANDATE-AUTHORITY-EXCEEDED"
+      },
+      {
+        "id": "MANDATE-CONTESTABILITY",
+        "assert": "the mandate and its outputs remain reviewable, challengeable, and revocable by authorized humans",
+        "failure_code": "MANDATE-OVERSIGHT-UNAVAILABLE"
+      }
+    ]
+  }
+}
