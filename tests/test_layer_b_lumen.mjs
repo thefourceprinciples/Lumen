@@ -411,31 +411,136 @@ function verifyConformanceVector(vector) {
   };
 }
 
-test("Layer B schemas parse cleanly without non-standard $data", () => {
+
+test("Layer B and Layer C governance contracts are registered and parse cleanly", () => {
   const claimSchema = JSON.parse(
-    fs.readFileSync(path.join(REPO_ROOT, "schemas", "claim_ledger.v1.schema.json"), "utf8")
+    fs.readFileSync(
+      path.join(REPO_ROOT, "schemas", "claim_ledger.v1.schema.json"),
+      "utf8"
+    )
   );
+
   const deltaSchema = JSON.parse(
-    fs.readFileSync(path.join(REPO_ROOT, "schemas", "fource_delta_state.v2.schema.json"), "utf8")
+    fs.readFileSync(
+      path.join(REPO_ROOT, "schemas", "fource_delta_state.v2.schema.json"),
+      "utf8"
+    )
   );
+
+  const mandateSchema = JSON.parse(
+    fs.readFileSync(
+      path.join(REPO_ROOT, "schemas", "research_mandate.v1.schema.json"),
+      "utf8"
+    )
+  );
+
+  const gov = JSON.parse(
+    fs.readFileSync(
+      path.join(REPO_ROOT, ".well-known", "governance.json"),
+      "utf8"
+    )
+  );
+
+  const card = JSON.parse(
+    fs.readFileSync(
+      path.join(REPO_ROOT, ".well-known", "agent-card.json"),
+      "utf8"
+    )
+  );
+
+  // Layer B schema identity and parsing.
   assert.equal(claimSchema.title, "CLAIM_LEDGER_V1");
   assert.equal(deltaSchema.title, "FOURCE_DELTA_STATE_V2");
-  assert.equal(JSON.stringify(deltaSchema).includes("$data"), false);
-  const gov = JSON.parse(
-    fs.readFileSync(path.join(REPO_ROOT, ".well-known", "governance.json"), "utf8")
+  assert.equal(
+    JSON.stringify(deltaSchema).includes("$data"),
+    false,
+    "Delta schema must not rely on non-standard $data validation."
   );
-  const card = JSON.parse(
-    fs.readFileSync(path.join(REPO_ROOT, ".well-known", "agent-card.json"), "utf8")
-  );
-  assert.equal(gov.schema_version, "1.3.0");
-  assert.equal(card.schema_version, "1.0.0");
-  const mandateSchema = JSON.parse(
-    fs.readFileSync(path.join(REPO_ROOT, "schemas", "research_mandate.v1.schema.json"), "utf8")
-  );
+
+  // Layer C Research Mandate schema identity and dialect.
   assert.equal(mandateSchema.title, "RESEARCH_MANDATE_V1");
+  assert.equal(
+    mandateSchema.$schema,
+    "https://json-schema.org/draft/2020-12/schema",
+    "Research Mandate schema must declare Draft 2020-12."
+  );
+
+  // Public governance and agent-card versions.
   assert.equal(gov.schema_version, "1.3.0");
   assert.equal(card.schema_version, "1.0.0");
 
+  // Explicit Layer C registration.
+  assert.ok(
+    gov.layer_c_contracts &&
+      typeof gov.layer_c_contracts === "object",
+    "Governance document must expose layer_c_contracts."
+  );
+
+  assert.equal(
+    gov.layer_c_contracts.research_mandate,
+    "schemas/research_mandate.v1.schema.json",
+    "Research Mandate schema must be registered in Layer C governance."
+  );
+
+  assert.equal(
+    gov.layer_c_contracts.self_certification_prohibited,
+    true,
+    "Layer C governance must prohibit self-certification."
+  );
+
+  // Confirm the mandate schema retains the required C1 invariants.
+  assert.equal(
+    mandateSchema.properties.schema_version.const,
+    "RESEARCH_MANDATE_V1"
+  );
+
+  assert.equal(
+    mandateSchema.properties.epistemic_boundary.properties
+      .self_certification_prohibited.const,
+    true
+  );
+
+  assert.equal(
+    mandateSchema.properties.epistemic_boundary.properties
+      .maximum_claim_status.const,
+    "provisionally_supported"
+  );
+
+  assert.equal(
+    mandateSchema.properties.epistemic_boundary.properties
+      .claim_ledger_schema.const,
+    "CLAIM_LEDGER_V1"
+  );
+
+  assert.equal(
+    mandateSchema.properties.human_controls.properties
+      .human_authorization_required.const,
+    true
+  );
+
+  assert.equal(
+    mandateSchema.properties.human_controls.properties
+      .immediate_halt_required.const,
+    true
+  );
+
+  assert.equal(
+    mandateSchema.properties.human_controls.properties
+      .human_release_required.const,
+    true
+  );
+
+  // Required Charter Article IX references must remain represented.
+  const charterReferences =
+    mandateSchema.properties.charter_alignment.properties
+      .charter_reference.items.enum;
+
+  for (const requiredReference of REQUIRED_CHARTER_REFS) {
+    assert.ok(
+      charterReferences.includes(requiredReference),
+      `Research Mandate schema is missing ${requiredReference}.`
+    );
+  }
 });
 
 test("Layer B cross-repository conformance suite (LB-001..LB-010)", () => {
