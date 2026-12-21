@@ -427,7 +427,13 @@ test("Layer B schemas parse cleanly without non-standard $data", () => {
   const card = JSON.parse(
     fs.readFileSync(path.join(REPO_ROOT, ".well-known", "agent-card.json"), "utf8")
   );
-  assert.equal(gov.schema_version, "1.2.0");
+  assert.equal(gov.schema_version, "1.3.0");
+  assert.equal(card.schema_version, "1.0.0");
+  const mandateSchema = JSON.parse(
+    fs.readFileSync(path.join(REPO_ROOT, "schemas", "research_mandate.v1.schema.json"), "utf8")
+  );
+  assert.equal(mandateSchema.title, "RESEARCH_MANDATE_V1");
+  assert.equal(gov.schema_version, "1.3.0");
   assert.equal(card.schema_version, "1.0.0");
 
 });
