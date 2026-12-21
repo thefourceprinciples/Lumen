@@ -411,6 +411,15 @@ test("Layer B schemas parse cleanly without non-standard $data", () => {
   assert.equal(claimSchema.title, "CLAIM_LEDGER_V1");
   assert.equal(deltaSchema.title, "FOURCE_DELTA_STATE_V2");
   assert.equal(JSON.stringify(deltaSchema).includes("$data"), false);
+  const gov = JSON.parse(
+    fs.readFileSync(path.join(REPO_ROOT, ".well-known", "governance.json"), "utf8")
+  );
+  const card = JSON.parse(
+    fs.readFileSync(path.join(REPO_ROOT, ".well-known", "agent-card.json"), "utf8")
+  );
+  assert.equal(gov.schema_version, "1.2.0");
+  assert.equal(card.schema_version, "1.0.0");
+
 });
 
 test("Layer B cross-repository conformance suite (LB-001..LB-010)", () => {
