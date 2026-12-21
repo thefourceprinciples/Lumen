@@ -95,16 +95,18 @@ async def parse_uploaded_file(request: Request) -> Dict[str, Any]:
             raise HTTPException(status_code=400, detail="Invalid Content-Length header.")
     total = 0
     try:
-        with tempfile.TemporaryFile(mode="w+b") as staged:
-            async for chunk in request.stream():
-                total += len(chunk)
-                if total > MAX_UPLOAD_BYTES:
-                    raise HTTPException(status_code=413, detail="Upload exceeds the 2 GiB file-size limit.")
-                staged.write(chunk)
-            staged.seek(0)
-            return process_file(staged, filename)
+        with tempfile.TemporaryDirectory(prefix="lumen-upload-") as temporary:
+            staged = Path(temporary) / "upload"
+            with staged.open("xb") as destination:
+                async for chunk in request.stream():
+                    total += len(chunk)
+                    if total > MAX_UPLOAD_BYTES:
+                        raise HTTPException(status_code=413, detail="Upload exceeds the 2 GiB file-size limit.")
+                    destination.write(chunk)
+            return process_file_path(staged, filename)
     except IngestError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        status = 413 if "2 GiB file-size limit" in str(exc) else 422
+        raise HTTPException(status_code=status, detail=str(exc)) from exc
 
 
 @app.get("/health")
