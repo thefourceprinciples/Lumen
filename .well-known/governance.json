@@ -1,6 +1,6 @@
 
 {
-  "schema_version": "1.2.0",
+  "schema_version": "1.3.0",
   "system": "Lumen-Hoshi-CUC-32",
   "motto": "Mirror. Lantern. Scaffold. Brake. Not throne.",
   "constitutional_charter": {
@@ -60,5 +60,10 @@
     "claim_ledger": "schemas/claim_ledger.v1.schema.json",
     "delta_state": "schemas/fource_delta_state.v2.schema.json",
     "conformance_suite": "tests/fixtures/layer_b_conformance_fixtures.json"
+  },
+    "layer_c_contracts": {
+    "research_mandate": "schemas/research_mandate.v1.schema.json",
+    "self_certification_prohibited": true
   }
 }
+
