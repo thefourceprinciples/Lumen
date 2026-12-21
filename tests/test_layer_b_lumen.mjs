@@ -336,6 +336,16 @@ function verifyDeltaStateV2(payload, canonicalPreimage = null) {
       if (recomputed !== payload.state_hash) {
         codes.push("DELTA-HASH-MISMATCH");
       }
+   
+      if (
+        JSON.stringify(payload.inputs) !== JSON.stringify(canonicalPreimage.inputs) ||
+        JSON.stringify(payload.outputs) !== JSON.stringify(canonicalPreimage.outputs) ||
+        payload.delta_id !== canonicalPreimage.delta_id ||
+        payload.doc_id !== canonicalPreimage.doc_id
+      ) {
+        codes.push("DELTA-HASH-MISMATCH");
+      }
+
     } catch {
       codes.push("-ᛉ", "OBS-NUMERIC");
     }
