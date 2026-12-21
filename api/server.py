@@ -1,8 +1,9 @@
 from __future__ import annotations
 import math
 import os
+import tempfile
 from typing import Any, Dict, List, Literal
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -12,6 +13,7 @@ from core.kernel import LumenKernel
 from core.cognizer import build_gemini_cognizer
 from core.vitals_evaluator import compute_vitals
 from hardware.actuator_dispatch import HardwareActuatorDispatch
+from core.file_ingest import IngestError, MAX_UPLOAD_BYTES, process_file
 
 app = FastAPI(
     title="Lumen Homeostatic Runtime API",
@@ -75,6 +77,33 @@ def _kramers_estimate(stability_margin: float, noise_sigma: float) -> tuple[floa
     kramers_k = max(0.0, float(stability_margin)) / (2.0 * sigma * sigma)
     estimated_mtbf_s = math.exp(min(kramers_k, math.log(1e12)))
     return kramers_k, estimated_mtbf_s
+
+
+@app.post("/files/parse")
+async def parse_uploaded_file(request: Request) -> Dict[str, Any]:
+    """Stream a raw file body to temporary disk, then parse it in quarantine."""
+    filename = request.headers.get("X-Filename", "")
+    if not filename.strip():
+        raise HTTPException(status_code=400, detail="X-Filename header is required.")
+    declared_length = request.headers.get("content-length")
+    if declared_length:
+        try:
+            if int(declared_length) > MAX_UPLOAD_BYTES:
+                raise HTTPException(status_code=413, detail="Upload exceeds the 2 GiB file-size limit.")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid Content-Length header.")
+    total = 0
+    try:
+        with tempfile.TemporaryFile(mode="w+b") as staged:
+            async for chunk in request.stream():
+                total += len(chunk)
+                if total > MAX_UPLOAD_BYTES:
+                    raise HTTPException(status_code=413, detail="Upload exceeds the 2 GiB file-size limit.")
+                staged.write(chunk)
+            staged.seek(0)
+            return process_file(staged, filename)
+    except IngestError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/health")
