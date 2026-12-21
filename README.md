@@ -108,3 +108,5 @@ The backend exposes `POST /files/parse` for raw-body uploads. Supply the origina
 ZIP extraction rejects traversal paths, symbolic links, encrypted entries, excessive entry counts, oversized members, and excessive expansion. Expanded archive data is capped at 4 GiB. PDF and DOCX parsing is capped at 512 MiB per document. The returned text preview is capped at 100,000 characters.
 
 This is an untrusted-input parsing facility, not an evidence verifier or archive publisher. Results are temporary; `persisted` is always false and `trust_status` remains `UNTRUSTED_INPUT_PENDING_REVIEW`. A 2 GiB application limit does not override hosting-provider, proxy, browser, or available-disk limits.
+
+The endpoint is local-only by default. For non-loopback deployments, set `LUMEN_INGEST_TOKEN` and send `Authorization: Bearer <token>`; do not expose an unauthenticated 2 GiB upload route. Cross-origin clients must send the `X-Filename` and `Authorization` headers.
