@@ -1,5 +1,6 @@
 from __future__ import annotations
 import math
+import hmac
 import os
 import tempfile
 from pathlib import Path
@@ -26,7 +27,7 @@ app.add_middleware(
     allow_origins=["null", "https://thefourceprinciples.github.io"],
     allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "X-Filename"],
+    allow_headers=["Content-Type", "X-Filename", "Authorization"],
 )
 
 DB_PATH = os.environ.get("LUMEN_DB_PATH", "lumen_ledger.sqlite")
@@ -83,6 +84,14 @@ def _kramers_estimate(stability_margin: float, noise_sigma: float) -> tuple[floa
 @app.post("/files/parse")
 async def parse_uploaded_file(request: Request) -> Dict[str, Any]:
     """Stream a raw file body to temporary disk, then parse it in quarantine."""
+    configured_token = os.environ.get("LUMEN_INGEST_TOKEN")
+    client_host = request.client.host if request.client else ""
+    if configured_token:
+        supplied_token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+        if not hmac.compare_digest(supplied_token, configured_token):
+            raise HTTPException(status_code=401, detail="Valid Lumen ingest bearer token required.")
+    elif client_host not in {"127.0.0.1", "::1"}:
+        raise HTTPException(status_code=403, detail="File ingestion is local-only until LUMEN_INGEST_TOKEN is configured.")
     filename = request.headers.get("X-Filename", "")
     if not filename.strip():
         raise HTTPException(status_code=400, detail="X-Filename header is required.")
