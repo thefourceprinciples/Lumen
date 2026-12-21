@@ -26,7 +26,7 @@ app.add_middleware(
     allow_origins=["null", "https://thefourceprinciples.github.io"],
     allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "X-Filename"],
 )
 
 DB_PATH = os.environ.get("LUMEN_DB_PATH", "lumen_ledger.sqlite")
