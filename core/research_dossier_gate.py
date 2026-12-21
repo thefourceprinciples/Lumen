@@ -25,8 +25,9 @@ def verify_research_dossier(
     """Verify independent-validation references and authority separation.
 
     The caller supplies a trusted reviewer registry and the authorities
-    prohibited from reviewing this dossier. This checks membership and
-    separation; it does not independently establish registry legitimacy.
+    prohibited from reviewing this dossier. A globally trusted authority may
+    still be prohibited for this particular dossier due to a conflict. This
+    checks membership and separation; it does not establish registry legitimacy.
     """
     if not isinstance(dossier, Mapping):
         return ["DOSSIER-INVALID"]
@@ -35,8 +36,6 @@ def verify_research_dossier(
     prohibited = _normalized_ids(prohibited_authority_ids)
     if trusted is None or prohibited is None or not trusted or not prohibited:
         return ["DOSSIER-TRUST-CONTEXT-MISSING"]
-    if trusted.intersection(prohibited):
-        return ["DOSSIER-TRUST-CONTEXT-CONFLICT"]
 
     binding = dossier.get("claim_ledger_binding")
     if not isinstance(binding, Mapping) or not isinstance(binding.get("claim_references"), list):
@@ -58,11 +57,9 @@ def verify_research_dossier(
     if any(not isinstance(c, Mapping) for c in claims):
         codes.append("DOSSIER-CLAIM-REFERENCE-INVALID")
 
-    valid_claim_ids = [v for v in claim_ids if isinstance(v, str)]
-    valid_review_ids = [v for v in review_ids if isinstance(v, str)]
-    if any(n > 1 for n in Counter(valid_claim_ids).values()):
+    if any(n > 1 for n in Counter(v for v in claim_ids if isinstance(v, str)).values()):
         codes.append("DOSSIER-CLAIM-ID-DUPLICATE")
-    if any(n > 1 for n in Counter(valid_review_ids).values()):
+    if any(n > 1 for n in Counter(v for v in review_ids if isinstance(v, str)).values()):
         codes.append("DOSSIER-REVIEW-ID-DUPLICATE")
 
     review_index: dict[str, list[Mapping[str, Any]]] = {}
