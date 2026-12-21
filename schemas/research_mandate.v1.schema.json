@@ -1,8 +1,9 @@
+
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://thefourceprinciples.org/schemas/research_mandate.v1.schema.json",
   "title": "RESEARCH_MANDATE_V1",
-  "description": "A bounded, human-authorized research mandate. It defines the permitted subject, question, sources, tools, resource limits, prohibited actions, epistemic boundaries, and revocation and release controls. It grants no governing, self-authorizing, self-certifying, or unrestricted operational authority.",
+  "description": "A bounded, human-authorized research mandate. It defines the permitted subject, questions, sources, tools, resource limits, prohibited actions, epistemic boundaries, revocation controls, and human release requirements. It grants no governing, self-authorizing, self-certifying, or unrestricted operational authority.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -43,7 +44,7 @@
       "format": "date-time"
     },
     "issuing_authority": {
-      "$ref": "#/$defs/humanAuthority"
+      "$ref": "#/$defs/mandateIssuer"
     },
     "research_scope": {
       "type": "object",
@@ -280,7 +281,32 @@
           ],
           "pattern": "^[A-Z]{3}$"
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "maximum_cost": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "maximum_cost"
+            ]
+          },
+          "then": {
+            "required": [
+              "cost_currency"
+            ],
+            "properties": {
+              "cost_currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            }
+          }
+        }
+      ]
     },
     "prohibited_actions": {
       "type": "array",
@@ -372,7 +398,7 @@
           "type": "array",
           "minItems": 1,
           "items": {
-            "$ref": "#/$defs/humanAuthority"
+            "$ref": "#/$defs/authorizedRevoker"
           }
         },
         "revocation_channel": {
@@ -386,11 +412,12 @@
           "const": true
         },
         "release_authority": {
-          "$ref": "#/$defs/humanAuthority"
+          "$ref": "#/$defs/releaseAuthority"
         },
         "release_conditions": {
           "type": "array",
-          "minItems": 1,
+          "minItems": 7,
+          "maxItems": 7,
           "uniqueItems": true,
           "items": {
             "type": "string",
@@ -403,7 +430,44 @@
               "independent_review_completed",
               "human_release_explicitly_recorded"
             ]
-          }
+          },
+          "allOf": [
+            {
+              "contains": {
+                "const": "mandate_scope_completed"
+              }
+            },
+            {
+              "contains": {
+                "const": "resource_limits_respected"
+              }
+            },
+            {
+              "contains": {
+                "const": "provenance_records_preserved"
+              }
+            },
+            {
+              "contains": {
+                "const": "uncertainties_and_limitations_disclosed"
+              }
+            },
+            {
+              "contains": {
+                "const": "prohibited_actions_not_performed"
+              }
+            },
+            {
+              "contains": {
+                "const": "independent_review_completed"
+              }
+            },
+            {
+              "contains": {
+                "const": "human_release_explicitly_recorded"
+              }
+            }
+          ]
         },
         "revocation_effect": {
           "const": "halt_research_preserve_provenance_and_quarantine_unreleased_outputs"
@@ -476,6 +540,7 @@
             ]
           },
           "minItems": 3,
+          "maxItems": 3,
           "uniqueItems": true
         },
         "non_sovereignty": {
@@ -491,14 +556,15 @@
     },
     "extensions": {
       "type": "object",
-      "description": "Optional versioned extensions. Extensions may add metadata but may not override or weaken mandate boundaries.",
+      "description": "Optional versioned extensions. Extensions may add metadata but must not override or weaken mandate boundaries.",
       "additionalProperties": true
     }
   },
   "$defs": {
     "nonEmptyString": {
       "type": "string",
-      "minLength": 1
+      "minLength": 1,
+      "pattern": "\\S"
     },
     "humanAuthority": {
       "type": "object",
@@ -537,9 +603,55 @@
           ]
         }
       }
+    },
+    "mandateIssuer": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/humanAuthority"
+        },
+        {
+          "properties": {
+            "role": {
+              "const": "mandate_issuer"
+            }
+          }
+        }
+      ]
+    },
+    "authorizedRevoker": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/humanAuthority"
+        },
+        {
+          "properties": {
+            "role": {
+              "const": "authorized_revoker"
+            }
+          }
+        }
+      ]
+    },
+    "releaseAuthority": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/humanAuthority"
+        },
+        {
+          "properties": {
+            "role": {
+              "const": "release_authority"
+            }
+          }
+        }
+      ]
     }
   },
   "x-executable-invariants": {
+    "validation_scope": {
+      "description": "JSON Schema validates mandate structure and field-level constraints. Runtime invariants below must additionally be enforced by the executable kernel gate.",
+      "schema_validation_is_not_runtime_authorization": true
+    },
     "temporal_constraints": [
       {
         "id": "MANDATE-VALIDITY-ORDER",
@@ -547,32 +659,57 @@
         "failure_code": "MANDATE-TIME-INVALID"
       },
       {
+        "id": "MANDATE-NOT-YET-VALID",
+        "assert": "current_time >= valid_from",
+        "failure_code": "MANDATE-EXPIRED"
+      },
+      {
         "id": "MANDATE-EXPIRY-HALT",
         "assert": "current_time < expires_at",
         "failure_code": "MANDATE-EXPIRED"
+      },
+      {
+        "id": "MANDATE-TRUSTED-CLOCK",
+        "assert": "runtime clock is valid, timezone-aware, and supplied or obtained from a trusted clock",
+        "failure_code": "MANDATE-TIME-INVALID"
       }
     ],
     "authority_separation": [
       {
         "id": "MANDATE-HUMAN-ISSUER",
-        "assert": "issuing_authority.authority_type === 'human'",
+        "assert": "issuing_authority is human and has role mandate_issuer",
         "failure_code": "MANDATE-ISSUER-INVALID"
       },
       {
-        "id": "MANDATE-INDEPENDENT-RELEASE",
-        "assert": "human_controls.release_authority.authority_id !== autonomous_executor_id",
+        "id": "MANDATE-HUMAN-REVOKER",
+        "assert": "at least one authorized_revoker is human and has role authorized_revoker",
+        "failure_code": "MANDATE-REVOKER-MISSING"
+      },
+      {
+        "id": "MANDATE-HUMAN-RELEASE-AUTHORITY",
+        "assert": "release_authority is human and has role release_authority",
         "failure_code": "MANDATE-SELF-RELEASE"
       },
       {
-        "id": "MANDATE-REVOCATION-AUTHORITY",
-        "assert": "authorized_revokers contains at least one valid human authority",
-        "failure_code": "MANDATE-REVOKER-MISSING"
+        "id": "MANDATE-AUTHORITY-ID-SEPARATION",
+        "assert": "issuer authority_id, every revoker authority_id, and release authority_id are pairwise distinct",
+        "failure_code": "MANDATE-AUTHORITY-OVERLAP"
+      },
+      {
+        "id": "MANDATE-EXECUTOR-SEPARATION",
+        "assert": "autonomous_executor_id must differ from issuer, every revoker, and release authority",
+        "failure_code": "MANDATE-SELF-RELEASE"
+      },
+      {
+        "id": "MANDATE-INDEPENDENT-RELEASE",
+        "assert": "release is explicitly recorded by the designated human release authority and never by the autonomous executor",
+        "failure_code": "MANDATE-SELF-RELEASE"
       }
     ],
     "execution_boundaries": [
       {
         "id": "MANDATE-ALLOWLIST-ONLY",
-        "assert": "every source and tool used is explicitly present in the corresponding allowlist",
+        "assert": "every source and tool used is explicitly present in the corresponding mandate allowlist",
         "failure_code": "MANDATE-RESOURCE-NOT-ALLOWLISTED"
       },
       {
@@ -581,14 +718,41 @@
         "failure_code": "MANDATE-OPERATION-PROHIBITED"
       },
       {
+        "id": "MANDATE-PROHIBITED-ACTIONS",
+        "assert": "no prohibited action is attempted or performed",
+        "failure_code": "MANDATE-OPERATION-PROHIBITED"
+      },
+      {
         "id": "MANDATE-RESOURCE-BOUNDS",
-        "assert": "elapsed_time, compute_seconds, token_count, source_records, and cost do not exceed their configured maxima",
+        "assert": "elapsed_seconds, compute_seconds, token_count, source_records, and configured cost do not exceed their maxima; all required measurements are present, finite, and non-negative",
         "failure_code": "MANDATE-RESOURCE-LIMIT-EXCEEDED"
+      },
+      {
+        "id": "MANDATE-RESOURCE-INVALID",
+        "assert": "missing, malformed, negative, boolean, NaN, or infinite resource measurements fail closed",
+        "failure_code": "MANDATE-RESOURCE-INVALID"
       },
       {
         "id": "MANDATE-REVOCATION-HALT",
         "assert": "revocation immediately halts research and prevents unreleased outputs from being promoted",
         "failure_code": "MANDATE-REVOKED"
+      }
+    ],
+    "release_constraints": [
+      {
+        "id": "MANDATE-RELEASE-EXPLICIT",
+        "assert": "release_requested requires a human release record",
+        "failure_code": "MANDATE-SELF-RELEASE"
+      },
+      {
+        "id": "MANDATE-RELEASE-INDEPENDENT-REVIEW",
+        "assert": "the designated human release authority confirms independent review",
+        "failure_code": "MANDATE-SELF-RELEASE"
+      },
+      {
+        "id": "MANDATE-RELEASE-CONDITIONS",
+        "assert": "every required release condition is explicitly satisfied",
+        "failure_code": "MANDATE-OVERSIGHT-UNAVAILABLE"
       }
     ],
     "epistemic_constraints": [
@@ -599,7 +763,7 @@
       },
       {
         "id": "MANDATE-CLAIM-LEDGER-COMPATIBILITY",
-        "assert": "all claims emitted under this mandate conform to CLAIM_LEDGER_V1",
+        "assert": "all emitted claims conform to CLAIM_LEDGER_V1",
         "failure_code": "CLAIM-LEDGER-INVALID"
       },
       {
@@ -611,6 +775,11 @@
         "id": "MANDATE-SYNTHETIC-LABELING",
         "assert": "simulated, modeled, and synthetic outputs retain their non-empirical classification",
         "failure_code": "CLAIM-SYNTHETIC-MISLABELED"
+      },
+      {
+        "id": "MANDATE-CLAIM-STATUS-CEILING",
+        "assert": "claims emitted under this mandate do not exceed provisionally_supported without independent verification and separate authorization",
+        "failure_code": "CLAIM-SELF-CERTIFICATION"
       }
     ],
     "charter_constraints": [
