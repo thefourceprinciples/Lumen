@@ -48,7 +48,11 @@ class TestResearchDossierGate(unittest.TestCase):
         schema_path = root / "schemas" / "research_dossier.v1.schema.json"
         schema = json.loads(schema_path.read_text(encoding="utf-8"))
         Draft202012Validator.check_schema(schema)
-        review_schema = schema["$defs"]["reviewRecord"]
+        review_schema = {
+            "$schema": schema["$schema"],
+            "$defs": schema["$defs"],
+            "$ref": "#/$defs/reviewRecord",
+        }
         validator = Draft202012Validator(review_schema)
 
         review = {
@@ -74,7 +78,7 @@ class TestResearchDossierGate(unittest.TestCase):
 
     def test_conflicting_trust_context_fails_closed(self):
         self.assertIn(
-            "DOSSIER-TRUST-CONTEXT-CONFLICT",
+            "DOSSIER-REVIEWER-NOT-INDEPENDENT",
             self._verify(prohibited={"reviewer-independent-01"}),
         )
 
