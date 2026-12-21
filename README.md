@@ -110,3 +110,5 @@ ZIP extraction rejects traversal paths, symbolic links, encrypted entries, exces
 This is an untrusted-input parsing facility, not an evidence verifier or archive publisher. Results are temporary; `persisted` is always false and `trust_status` remains `UNTRUSTED_INPUT_PENDING_REVIEW`. A 2 GiB application limit does not override hosting-provider, proxy, browser, or available-disk limits.
 
 The endpoint is local-only by default. For non-loopback deployments, set `LUMEN_INGEST_TOKEN` and send `Authorization: Bearer <token>`; do not expose an unauthenticated 2 GiB upload route. Cross-origin clients must send the `X-Filename` and `Authorization` headers.
+
+Peak temporary disk use can approach the 2 GiB source plus the 4 GiB ZIP expansion allowance. Ensure the service has sufficient temporary storage. Nested ZIP archives are reported but are not recursively extracted; PDF text extraction does not perform OCR.
