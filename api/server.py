@@ -2,6 +2,7 @@ from __future__ import annotations
 import math
 import os
 import tempfile
+from pathlib import Path
 from typing import Any, Dict, List, Literal
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,7 +14,7 @@ from core.kernel import LumenKernel
 from core.cognizer import build_gemini_cognizer
 from core.vitals_evaluator import compute_vitals
 from hardware.actuator_dispatch import HardwareActuatorDispatch
-from core.file_ingest import IngestError, MAX_UPLOAD_BYTES, process_file
+from core.file_ingest import IngestError, MAX_UPLOAD_BYTES, process_file_path
 
 app = FastAPI(
     title="Lumen Homeostatic Runtime API",
