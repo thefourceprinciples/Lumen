@@ -38,7 +38,10 @@
       "format": "date-time"
     },
     "completed_at": {
-      "type": ["string", "null"],
+      "type": [
+        "string",
+        "null"
+      ],
       "format": "date-time"
     },
     "origin_system": {
@@ -67,7 +70,10 @@
           "const": "SHA-256"
         },
         "mandate_repository_uri": {
-          "type": ["string", "null"],
+          "type": [
+            "string",
+            "null"
+          ],
           "format": "uri"
         }
       }
@@ -229,7 +235,10 @@
           "const": "SHA-256"
         },
         "ledger_uri": {
-          "type": ["string", "null"],
+          "type": [
+            "string",
+            "null"
+          ],
           "format": "uri"
         },
         "claim_references": {
@@ -388,11 +397,15 @@
         "review_records": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/reviewRecord"
+            "$ref": "#/$defs/reviewRecord",
+            "description": "Review records may substantiate claim-level independent validation. A claim reference's independent_validation_review_id must resolve to a passed independent_evidence_review record whose scope includes that claim; JSON Schema cannot verify this cross-record relationship, so runtime verification is required."
           }
         },
         "release_record_reference": {
-          "type": ["string", "null"]
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "release_is_not_self_authorized": {
           "const": true
@@ -427,7 +440,8 @@
           "const": true
         },
         "maximum_claim_status": {
-          "const": "provisionally_supported"
+          "const": "provisionally_supported",
+          "description": "Maximum endorsement attributable to this dossier itself. This dossier does not certify claims as true; independently validated is a claim-level record of an external independent review and does not elevate the dossier's own endorsement authority."
         },
         "self_certification_prohibited": {
           "const": true
@@ -538,10 +552,16 @@
           "$ref": "#/$defs/sha256"
         },
         "publisher_or_origin": {
-          "type": ["string", "null"]
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "publication_date": {
-          "type": ["string", "null"],
+          "type": [
+            "string",
+            "null"
+          ],
           "format": "date-time"
         },
         "source_limitations": {
@@ -709,7 +729,10 @@
           "uniqueItems": true
         },
         "interpretation": {
-          "type": ["string", "null"]
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     },
@@ -748,7 +771,8 @@
             "contradicted",
             "inconclusive",
             "quarantined"
-          ]
+          ],
+          "description": "Records the evidence and validation state of this individual claim. independently_validated describes a completed independent review recorded by reference; it does not mean that this dossier certifies the claim as true."
         },
         "claim_hash": {
           "$ref": "#/$defs/sha256"
@@ -759,8 +783,31 @@
             "$ref": "#/$defs/nonEmptyString"
           },
           "uniqueItems": true
+        },
+        "independent_validation_review_id": {
+          "$ref": "#/$defs/nonEmptyString",
+          "description": "When evidence_status is independently_validated, identifies the corresponding passed independent_evidence_review in review_status.review_records. Runtime verification must confirm that the referenced record exists, has review_type independent_evidence_review, has review_status passed, and covers this claim."
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "evidence_status": {
+                "const": "independently_validated"
+              }
+            },
+            "required": [
+              "evidence_status"
+            ]
+          },
+          "then": {
+            "required": [
+              "independent_validation_review_id"
+            ]
+          }
+        }
+      ]
     },
     "scopeDeviation": {
       "type": "object",
@@ -812,7 +859,10 @@
           ]
         },
         "resolution_explanation": {
-          "type": ["string", "null"]
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     },
@@ -833,7 +883,10 @@
           "$ref": "#/$defs/nonEmptyString"
         },
         "version": {
-          "type": ["string", "null"]
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "permitted_operation": {
           "type": "string",
