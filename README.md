@@ -99,3 +99,16 @@ Copyright © 2025–2026 Gage Michael Fry (`The Fource Principles`).
 
 Anyone is free to inspect, run, fork, and host this software without permission or gatekeeping, provided all original copyright notices and `AGPL-3.0` copyleft terms remain intact so any modified or network-hosted derivatives stay open to the public.
 
+
+
+## Bounded File Ingestion (2 GiB)
+
+The backend exposes `POST /files/parse` for raw-body uploads. Supply the original filename in the `X-Filename` header and send the file bytes as the request body (not a multipart form). The endpoint streams the body to temporary disk, enforces a 2 GiB upload ceiling, computes SHA-256, and parses ZIP, PDF, DOCX, TXT, Markdown, CSV, JSON, and XML.
+
+ZIP extraction rejects traversal paths, symbolic links, encrypted entries, excessive entry counts, oversized members, and excessive expansion. Expanded archive data is capped at 4 GiB. PDF, DOCX, JSON, and XML parsing is capped at 512 MiB per document; individual ZIP members are capped at 1 GiB. The returned text preview is capped at 100,000 characters.
+
+This is an untrusted-input parsing facility, not an evidence verifier or archive publisher. Results are temporary; `persisted` is always false and `trust_status` remains `UNTRUSTED_INPUT_PENDING_REVIEW`. A 2 GiB application limit does not override hosting-provider, proxy, browser, or available-disk limits.
+
+The endpoint is local-only by default. For non-loopback deployments, set `LUMEN_INGEST_TOKEN` and send `Authorization: Bearer <token>`; do not expose an unauthenticated 2 GiB upload route. Cross-origin clients must send the `X-Filename` and `Authorization` headers.
+
+Peak temporary disk use can approach the 2 GiB source plus the 4 GiB ZIP expansion allowance. Ensure the service has sufficient temporary storage. Nested ZIP archives are reported but are not recursively extracted; PDF text extraction does not perform OCR.

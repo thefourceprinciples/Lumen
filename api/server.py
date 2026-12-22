@@ -1,8 +1,11 @@
 from __future__ import annotations
 import math
+import hmac
 import os
+import tempfile
+from pathlib import Path
 from typing import Any, Dict, List, Literal
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -12,6 +15,7 @@ from core.kernel import LumenKernel
 from core.cognizer import build_gemini_cognizer
 from core.vitals_evaluator import compute_vitals
 from hardware.actuator_dispatch import HardwareActuatorDispatch
+from core.file_ingest import IngestError, MAX_UPLOAD_BYTES, process_file_path
 
 app = FastAPI(
     title="Lumen Homeostatic Runtime API",
@@ -23,7 +27,7 @@ app.add_middleware(
     allow_origins=["null", "https://thefourceprinciples.github.io"],
     allow_origin_regex=r"https?://(localhost|127\.0\.0\.1)(:\d+)?",
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "X-Filename", "Authorization"],
 )
 
 DB_PATH = os.environ.get("LUMEN_DB_PATH", "lumen_ledger.sqlite")
@@ -75,6 +79,43 @@ def _kramers_estimate(stability_margin: float, noise_sigma: float) -> tuple[floa
     kramers_k = max(0.0, float(stability_margin)) / (2.0 * sigma * sigma)
     estimated_mtbf_s = math.exp(min(kramers_k, math.log(1e12)))
     return kramers_k, estimated_mtbf_s
+
+
+@app.post("/files/parse")
+async def parse_uploaded_file(request: Request) -> Dict[str, Any]:
+    """Stream a raw file body to temporary disk, then parse it in quarantine."""
+    configured_token = os.environ.get("LUMEN_INGEST_TOKEN")
+    client_host = request.client.host if request.client else ""
+    if configured_token:
+        supplied_token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+        if not hmac.compare_digest(supplied_token, configured_token):
+            raise HTTPException(status_code=401, detail="Valid Lumen ingest bearer token required.")
+    elif client_host not in {"127.0.0.1", "::1"}:
+        raise HTTPException(status_code=403, detail="File ingestion is local-only until LUMEN_INGEST_TOKEN is configured.")
+    filename = request.headers.get("X-Filename", "")
+    if not filename.strip():
+        raise HTTPException(status_code=400, detail="X-Filename header is required.")
+    declared_length = request.headers.get("content-length")
+    if declared_length:
+        try:
+            if int(declared_length) > MAX_UPLOAD_BYTES:
+                raise HTTPException(status_code=413, detail="Upload exceeds the 2 GiB file-size limit.")
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid Content-Length header.")
+    total = 0
+    try:
+        with tempfile.TemporaryDirectory(prefix="lumen-upload-") as temporary:
+            staged = Path(temporary) / "upload"
+            with staged.open("xb") as destination:
+                async for chunk in request.stream():
+                    total += len(chunk)
+                    if total > MAX_UPLOAD_BYTES:
+                        raise HTTPException(status_code=413, detail="Upload exceeds the 2 GiB file-size limit.")
+                    destination.write(chunk)
+            return process_file_path(staged, filename)
+    except IngestError as exc:
+        status = 413 if "2 GiB file-size limit" in str(exc) else 422
+        raise HTTPException(status_code=status, detail=str(exc)) from exc
 
 
 @app.get("/health")
