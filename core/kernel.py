@@ -126,11 +126,11 @@ class LumenKernel:
             tokens_used_ratio=tokens_used_ratio,
         )
         safe_vitals = CUCVitals(
-            origin_integrity=_safe_bounded_float(vitals.origin_integrity, 0.0, 1.0, 0.0),
-            expression_fidelity=_safe_bounded_float(vitals.expression_fidelity, 0.0, 1.0, 0.0),
-            historical_continuity=_safe_bounded_float(vitals.historical_continuity, 0.0, 1.0, 0.0),
-            resonance_stability=_safe_bounded_float(vitals.resonance_stability, 0.0, 1.0, 0.0),
-            phase_cost=_safe_bounded_float(vitals.phase_cost, 0.0, 1.0e12, 0.0),
+            origin_integrity=_safe_bounded_float(getattr(vitals, "origin_integrity", None), 0.0, 1.0, 0.0),
+            expression_fidelity=_safe_bounded_float(getattr(vitals, "expression_fidelity", None), 0.0, 1.0, 0.0),
+            historical_continuity=_safe_bounded_float(getattr(vitals, "historical_continuity", None), 0.0, 1.0, 0.0),
+            resonance_stability=_safe_bounded_float(getattr(vitals, "resonance_stability", None), 0.0, 1.0, 0.0),
+            phase_cost=_safe_bounded_float(getattr(vitals, "phase_cost", None), 0.0, 1.0e12, 0.0),
         )
         combined_obstructions = list(audit_obstructions or []) + preflight_errors
 
@@ -141,7 +141,7 @@ class LumenKernel:
             "foundational_canon": self._select_relevant_canon(sensory_input),
             "input": sensory_input,
             "recent_deltas": [d.to_dict() for d in history],
-            "active_invariants": self.constraints.active_invariants,
+            "active_invariants": (self.constraints.active_invariants if isinstance(self.constraints.active_invariants, list) else []),
             "audit_obstructions": combined_obstructions,
         }
 
