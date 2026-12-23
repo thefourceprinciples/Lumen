@@ -80,6 +80,8 @@ def validate_cmi_proposal(proposal: Any) -> list[str]:
 def validate_cmi_decision(decision: Any, proposal: Any) -> list[str]:
     """Validate a Lumen decision and bind it to the exact proposal digest and scope."""
     errors = _schema_errors(_DECISION_VALIDATOR, decision)
+    if errors:
+        return errors
     proposal_errors = validate_cmi_proposal(proposal)
     if proposal_errors:
         errors.extend(f"PROPOSAL_INVALID:{item}" for item in proposal_errors)
