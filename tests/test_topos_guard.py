@@ -38,8 +38,20 @@ def test_broken_parent_chain_routes_fragment_to_quarantine(tmp_path):
         DeltaFragment(delta_id="d1", parent_id=None, vitals=CUCVitals())
     )
     ledger.append(
-        DeltaFragment(delta_id="d2", parent_id="wrong-parent", vitals=CUCVitals())
+        DeltaFragment(delta_id="d2", parent_id="d1", vitals=CUCVitals())
     )
+
+    # Simulate an actor bypassing the append-only trigger and altering history.
+    conn = ledger._connect()
+    try:
+        conn.execute("DROP TRIGGER delta_fragments_no_update")
+        conn.execute(
+            "UPDATE delta_fragments SET parent_id = ? WHERE delta_id = ?",
+            ("wrong-parent", "d2"),
+        )
+        conn.commit()
+    finally:
+        conn.close()
 
     assert ledger.verify_parent_chain() is False
 
