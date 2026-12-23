@@ -141,7 +141,7 @@ class LumenKernel:
             "foundational_canon": self._select_relevant_canon(sensory_input),
             "input": sensory_input,
             "recent_deltas": [d.to_dict() for d in history],
-            "active_invariants": (self.constraints.active_invariants if isinstance(self.constraints.active_invariants, list) else []),
+            "active_invariants": (getattr(self.constraints, "active_invariants", []) if isinstance(getattr(self.constraints, "active_invariants", []), list) else []),
             "audit_obstructions": combined_obstructions,
         }
 
