@@ -1,5 +1,3 @@
-import copy
-
 from core.cmi import (
     canonical_proposal_sha256,
     validate_cmi_decision,
