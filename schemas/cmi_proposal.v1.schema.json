@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/thefourceprinciples/Lumen/blob/main/schemas/cmi_proposal.v1.schema.json",
+  "$id": "https://raw.githubusercontent.com/thefourceprinciples/Lumen/main/schemas/cmi_proposal.v1.schema.json",
   "title": "Cognitive Mechanism Interface Proposal v1",
   "description": "Untrusted proposal envelope for bounded cognitive mechanisms. A valid proposal is not an authorization or execution instruction.",
   "type": "object",
