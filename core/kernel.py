@@ -1,11 +1,13 @@
 from __future__ import annotations
 from dataclasses import dataclass
+import math
+from numbers import Real
 from pathlib import Path
 import json
 import re
 from typing import Callable, Dict, Any, List
 from core.schema import CUCVitals, ConstraintSet, DeltaFragment
-from core.regulator import evaluate_fource, RegulatorDirective
+from core.regulator import evaluate_fource, validate_fource_inputs, RegulatorDirective
 from core.ledger import LumenLedger
 from core.topos_guard import ToposAudit, ToposGuard
 from core.vitals_evaluator import compute_vitals
@@ -14,6 +16,19 @@ from hardware.sensor_ingest import HardwareSensorIngest
 
 
 CognitiveFn = Callable[[Dict[str, Any], RegulatorDirective], Dict[str, Any]]
+
+
+def _safe_bounded_float(value: Any, low: float, high: float, fallback: float) -> float:
+    """Produce finite audit-safe values after preflight has rejected invalid inputs."""
+    if not isinstance(value, Real) or isinstance(value, bool):
+        return fallback
+    try:
+        numeric = float(value)
+    except (OverflowError, TypeError, ValueError):
+        return fallback
+    if not math.isfinite(numeric):
+        return fallback
+    return min(high, max(low, numeric))
 
 CORE_SPINE_FILES = (
     "CANON_CORE.md",
@@ -106,6 +121,22 @@ class LumenKernel:
         tokens_used_ratio: float = 0.0,
         audit_obstructions: List[Dict[str, Any]] | None = None,
     ) -> CycleReport:
+        # 0. PREFLIGHT: validate every numeric control input before composition,
+        # directive evaluation, clamping, or any call into the cognitive backend.
+        preflight_errors = validate_fource_inputs(
+            vitals=vitals,
+            constraints=self.constraints,
+            tokens_used_ratio=tokens_used_ratio,
+        )
+        safe_vitals = CUCVitals(
+            origin_integrity=_safe_bounded_float(getattr(vitals, "origin_integrity", None), 0.0, 1.0, 0.0),
+            expression_fidelity=_safe_bounded_float(getattr(vitals, "expression_fidelity", None), 0.0, 1.0, 0.0),
+            historical_continuity=_safe_bounded_float(getattr(vitals, "historical_continuity", None), 0.0, 1.0, 0.0),
+            resonance_stability=_safe_bounded_float(getattr(vitals, "resonance_stability", None), 0.0, 1.0, 0.0),
+            phase_cost=_safe_bounded_float(getattr(vitals, "phase_cost", None), 0.0, 1.0e12, 0.0),
+        )
+        combined_obstructions = list(audit_obstructions or []) + preflight_errors
+
         # 1. COMPOSE (x (x) y): Anchor with Core Spine + Relevant Canon + Ledger
         history = self.ledger.recent(limit=5)
         parent_id = history[-1].delta_id if history else None
@@ -113,30 +144,35 @@ class LumenKernel:
             "foundational_canon": self._select_relevant_canon(sensory_input),
             "input": sensory_input,
             "recent_deltas": [d.to_dict() for d in history],
-            "active_invariants": self.constraints.active_invariants,
-            "audit_obstructions": audit_obstructions or [],
+            "active_invariants": (getattr(self.constraints, "active_invariants", []) if isinstance(getattr(self.constraints, "active_invariants", []), list) else []),
+            "audit_obstructions": combined_obstructions,
         }
 
-        # 2. CONSTRAIN (Pi_K): Evaluate Fource vitals & enforce circuit breakers
-        vent_count = len(self.guard.skorokhod.vents)
-        vitals.origin_integrity = self.guard.skorokhod.clamp_vital(vitals.origin_integrity)
-        vitals.expression_fidelity = self.guard.skorokhod.clamp_vital(vitals.expression_fidelity)
-        vitals.historical_continuity = self.guard.skorokhod.clamp_vital(vitals.historical_continuity)
-        vitals.resonance_stability = self.guard.skorokhod.clamp_vital(vitals.resonance_stability)
-        skorokhod_vented_before = len(self.guard.skorokhod.vents) > vent_count
-        directive = evaluate_fource(
-            vitals=vitals,
-            constraints=self.constraints,
-            tokens_used_ratio=tokens_used_ratio,
-        )
-        if audit_obstructions:
+        # 2. CONSTRAIN (Pi_K): Evaluate only validated values.
+        vitals = safe_vitals
+        skorokhod_vented_before = False
+        if preflight_errors:
+            directive = RegulatorDirective(
+                mode="HALT",
+                temperature=0.0,
+                max_output_tokens=256,
+                persistence_score=0.0,
+                reason="Invalid pre-execution input: " + "; ".join(preflight_errors),
+            )
+        else:
+            directive = evaluate_fource(
+                vitals=vitals,
+                constraints=self.constraints,
+                tokens_used_ratio=tokens_used_ratio,
+            )
+        if combined_obstructions:
             directive = RegulatorDirective(
                 mode="HALT",
                 temperature=0.0,
                 max_output_tokens=256,
                 persistence_score=directive.persistence_score,
                 reason="Input audit obstruction: " + "; ".join(
-                    str(obstruction) for obstruction in audit_obstructions
+                    str(obstruction) for obstruction in combined_obstructions
                 ),
             )
 
@@ -164,7 +200,7 @@ class LumenKernel:
             raw_output=raw_output,
             parent_chain_ok=self.ledger.verify_parent_chain(),
             darkness=darkness,
-            obstructions=audit_obstructions or (),
+            obstructions=combined_obstructions,
         )
 
         if audit.directive_override == "HALT":

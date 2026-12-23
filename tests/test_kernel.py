@@ -27,3 +27,71 @@ def test_kernel_compose_constrain_stabilize_chain(tmp_path):
         assert conn.execute("SELECT COUNT(*) FROM quarantine_fragments").fetchone()[0] == 1
     finally:
         conn.close()
+
+
+def test_nonfinite_phase_cost_halts_before_cognitive_execution(tmp_path):
+    calls = []
+    ledger = LumenLedger(db_path=tmp_path / "nan-phase-cost.sqlite")
+    kernel = LumenKernel(
+        ledger=ledger,
+        cognitive_fn=lambda context, directive: calls.append((context, directive)) or {
+            "status": "OK",
+            "summary": "must not run",
+            "invariants_added": [],
+            "corrections": [],
+            "artifacts_modified": [],
+            "return_path": "IDLE",
+        },
+    )
+
+    report = kernel.step("adversarial NaN", CUCVitals(phase_cost=float("nan")))
+
+    assert report.directive.mode == "HALT"
+    assert "phase_cost" in report.directive.reason
+    assert calls == []
+    assert report.audit is not None and report.audit.passed is False
+    assert report.output["status"] == "QUARANTINED"
+
+
+def test_nonfinite_vitals_tokens_and_constraints_fail_closed(tmp_path):
+    from core.schema import CUCVitals, ConstraintSet
+
+    invalid_cases = [
+        (CUCVitals(origin_integrity=float("inf")), 0.0, ConstraintSet()),
+        (CUCVitals(expression_fidelity=float("nan")), 0.0, ConstraintSet()),
+        (CUCVitals(phase_cost=0.1), float("nan"), ConstraintSet()),
+        (CUCVitals(phase_cost=0.1), 0.0, ConstraintSet(max_phase_cost=float("inf"))),
+        (CUCVitals(origin_integrity=1.01), 0.0, ConstraintSet()),
+        (CUCVitals(phase_cost=-0.1), 0.0, ConstraintSet()),
+    ]
+
+    for index, (vitals, token_ratio, constraints) in enumerate(invalid_cases):
+        calls = []
+        ledger = LumenLedger(db_path=tmp_path / f"invalid-{index}.sqlite")
+        kernel = LumenKernel(
+            ledger=ledger,
+            constraints=constraints,
+            cognitive_fn=lambda context, directive: calls.append(True) or {
+                "status": "OK",
+                "summary": "must not run",
+                "invariants_added": [],
+                "corrections": [],
+                "artifacts_modified": [],
+                "return_path": "IDLE",
+            },
+        )
+        report = kernel.step("invalid numeric input", vitals, tokens_used_ratio=token_ratio)
+        assert report.directive.mode == "HALT"
+        assert calls == []
+        assert report.audit is not None and report.audit.passed is False
+
+
+def test_regulator_direct_call_rejects_nonfinite_values():
+    from core.regulator import evaluate_fource
+
+    directive = evaluate_fource(
+        CUCVitals(phase_cost=float("nan")),
+        ConstraintSet(),
+    )
+    assert directive.mode == "HALT"
+    assert "phase_cost" in directive.reason
