@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/thefourceprinciples/Lumen/blob/main/schemas/cmi_decision.v1.schema.json",
+  "$id": "https://raw.githubusercontent.com/thefourceprinciples/Lumen/main/schemas/cmi_decision.v1.schema.json",
   "title": "Cognitive Mechanism Interface Decision v1",
   "description": "Lumen-issued bounded gate decision bound to the exact canonical proposal digest.",
   "type": "object",
