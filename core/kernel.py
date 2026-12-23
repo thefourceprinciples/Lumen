@@ -22,7 +22,10 @@ def _safe_bounded_float(value: Any, low: float, high: float, fallback: float) ->
     """Produce finite audit-safe values after preflight has rejected invalid inputs."""
     if not isinstance(value, Real) or isinstance(value, bool):
         return fallback
-    numeric = float(value)
+    try:
+        numeric = float(value)
+    except (OverflowError, TypeError, ValueError):
+        return fallback
     if not math.isfinite(numeric):
         return fallback
     return min(high, max(low, numeric))
