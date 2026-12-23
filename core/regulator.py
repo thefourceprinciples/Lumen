@@ -1,4 +1,7 @@
 from __future__ import annotations
+
+import math
+from numbers import Real
 from dataclasses import dataclass
 from core.schema import CUCVitals, ConstraintSet
 
@@ -6,11 +9,76 @@ from core.schema import CUCVitals, ConstraintSet
 @dataclass
 class RegulatorDirective:
     """Deterministic control outputs modulating the LLM cognitive layer."""
-    mode: str                 # "EXPLORE", "STABILIZE", "COMPRESS", or "HALT"
-    temperature: float        # Modulated LLM sampling temperature
-    max_output_tokens: int    # Modulated token allowance
-    persistence_score: float  # (C * compatibility) - lambda
+    mode: str
+    temperature: float
+    max_output_tokens: int
+    persistence_score: float
     reason: str
+
+
+def _finite_real(value: object) -> bool:
+    return isinstance(value, Real) and not isinstance(value, bool) and math.isfinite(float(value))
+
+
+def validate_fource_inputs(
+    vitals: CUCVitals,
+    constraints: ConstraintSet,
+    constraint_compatibility: float = 1.0,
+    tokens_used_ratio: float = 0.0,
+) -> list[str]:
+    """Validate all regulator inputs before arithmetic or cognitive execution."""
+    errors: list[str] = []
+    if not isinstance(vitals, CUCVitals):
+        return ["INVALID_VITALS_OBJECT"]
+    if not isinstance(constraints, ConstraintSet):
+        return ["INVALID_CONSTRAINT_SET"]
+
+    for name in (
+        "origin_integrity",
+        "expression_fidelity",
+        "historical_continuity",
+        "resonance_stability",
+    ):
+        value = getattr(vitals, name, None)
+        if not _finite_real(value):
+            errors.append(f"NONFINITE_OR_NONNUMERIC_VITAL:{name}")
+        elif not 0.0 <= float(value) <= 1.0:
+            errors.append(f"VITAL_OUT_OF_RANGE:{name}")
+
+    phase_cost = getattr(vitals, "phase_cost", None)
+    if not _finite_real(phase_cost):
+        errors.append("NONFINITE_OR_NONNUMERIC_VITAL:phase_cost")
+    elif float(phase_cost) < 0.0:
+        errors.append("NEGATIVE_PHASE_COST")
+
+    if not _finite_real(tokens_used_ratio):
+        errors.append("NONFINITE_OR_NONNUMERIC_TOKENS_USED_RATIO")
+    elif not 0.0 <= float(tokens_used_ratio) <= 1.0:
+        errors.append("TOKENS_USED_RATIO_OUT_OF_RANGE")
+
+    if not _finite_real(constraint_compatibility):
+        errors.append("NONFINITE_OR_NONNUMERIC_CONSTRAINT_COMPATIBILITY")
+    elif not 0.0 <= float(constraint_compatibility) <= 1.0:
+        errors.append("CONSTRAINT_COMPATIBILITY_OUT_OF_RANGE")
+
+    for name in ("max_tokens_per_cycle", "max_steps_per_cycle"):
+        value = getattr(constraints, name, None)
+        if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+            errors.append(f"INVALID_CONSTRAINT:{name}")
+
+    min_coherence = getattr(constraints, "min_coherence_threshold", None)
+    if not _finite_real(min_coherence) or not 0.0 <= float(min_coherence) <= 1.0:
+        errors.append("INVALID_CONSTRAINT:min_coherence_threshold")
+
+    max_phase_cost = getattr(constraints, "max_phase_cost", None)
+    if not _finite_real(max_phase_cost) or float(max_phase_cost) < 0.0:
+        errors.append("INVALID_CONSTRAINT:max_phase_cost")
+
+    invariants = getattr(constraints, "active_invariants", None)
+    if not isinstance(invariants, list) or any(not isinstance(item, str) for item in invariants):
+        errors.append("INVALID_CONSTRAINT:active_invariants")
+
+    return errors
 
 
 def compute_coupling_efficiency(
@@ -26,16 +94,24 @@ def evaluate_fource(
     constraint_compatibility: float = 1.0,
     tokens_used_ratio: float = 0.0,
 ) -> RegulatorDirective:
-    """
-    Deterministic homeostatic regulator running before and after LLM calls.
-    Enforces hard circuit breakers outside model control.
-    """
-    c_score = vitals.coherence_score
-    lam = vitals.phase_cost
-    persistence = (c_score * constraint_compatibility) - lam
+    """Fail-closed regulator: malformed numeric state can never authorize execution."""
+    errors = validate_fource_inputs(
+        vitals, constraints, constraint_compatibility, tokens_used_ratio
+    )
+    if errors:
+        return RegulatorDirective(
+            mode="HALT",
+            temperature=0.0,
+            max_output_tokens=256,
+            persistence_score=0.0,
+            reason="Invalid pre-execution input: " + "; ".join(errors),
+        )
 
-    # 1. Hard Circuit Breaker: Critical coherence collapse or excessive phase cost
-    if c_score < 0.30 or lam > constraints.max_phase_cost:
+    c_score = float(vitals.coherence_score)
+    lam = float(vitals.phase_cost)
+    persistence = (c_score * float(constraint_compatibility)) - lam
+
+    if c_score < 0.30 or lam > float(constraints.max_phase_cost):
         return RegulatorDirective(
             mode="HALT",
             temperature=0.0,
@@ -44,7 +120,6 @@ def evaluate_fource(
             reason=f"Circuit breaker triggered (C={c_score:.2f}, lambda={lam:.2f}).",
         )
 
-    # 2. Context Saturation Guard: Force memory compression into Delta Fragments
     if tokens_used_ratio >= 0.80:
         return RegulatorDirective(
             mode="COMPRESS",
@@ -54,7 +129,6 @@ def evaluate_fource(
             reason="Context saturation >= 80%; compressing state into Delta Fragment.",
         )
 
-    # 3. Homeostatic Stabilization: Coherence below target threshold
     if c_score < constraints.min_coherence_threshold:
         return RegulatorDirective(
             mode="STABILIZE",
@@ -64,7 +138,6 @@ def evaluate_fource(
             reason=f"Coherence below target ({c_score:.2f} < {constraints.min_coherence_threshold}).",
         )
 
-    # 4. Nominal Equilibrium: Allow full reasoning & exploration
     return RegulatorDirective(
         mode="EXPLORE",
         temperature=0.6,
