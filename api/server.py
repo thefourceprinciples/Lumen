@@ -149,9 +149,11 @@ async def parse_uploaded_file(request: Request) -> Dict[str, Any]:
 @app.get("/health")
 def health_check() -> Dict[str, Any]:
     ledger = LumenLedger(DB_PATH)
-    latest = ledger.latest()
+    ledger_valid = ledger.verify_parent_chain()
+    latest = ledger.latest() if ledger_valid else None
     return {
-        "status": "OK",
+        "status": "OK" if ledger_valid else "DEGRADED",
+        "ledger_integrity": "VERIFIED" if ledger_valid else "FAILED",
         "latest_delta_id": latest.delta_id if latest else None,
         "latest_coherence": round(latest.vitals.coherence_score, 4) if latest else None,
     }
@@ -172,7 +174,7 @@ def execute_cycle(req: CycleRequest) -> Dict[str, Any]:
     recent_deltas = ledger.recent(limit=5) if ledger_valid else []
     vitals = compute_vitals(
         recent_deltas=recent_deltas,
-        has_verified_input=True,
+        has_verified_input=ledger_valid,
         tokens_used_ratio=req.tokens_used_ratio,
         consecutive_errors=req.consecutive_errors,
     )
