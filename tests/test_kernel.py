@@ -1,4 +1,4 @@
-from core.schema import CUCVitals, ConstraintSet
+from core.schema import CUCVitals, ConstraintSet, DeltaFragment
 from core.ledger import LumenLedger
 from core.kernel import LumenKernel
 
@@ -105,7 +105,7 @@ def test_corrupt_ledger_halts_before_cognitive_execution(tmp_path, monkeypatch):
     db_path = tmp_path / "corrupt-before-cognition.sqlite"
     ledger = LumenLedger(db_path=db_path)
     first = ledger.append(
-        __import__("core.schema", fromlist=["DeltaFragment"]).DeltaFragment(
+        DeltaFragment(
             vitals=CUCVitals(phase_cost=0.1),
             return_path="CONTINUE",
             payload_json={"seed": True},

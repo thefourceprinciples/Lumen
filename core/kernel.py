@@ -266,21 +266,27 @@ class LumenKernel:
             raw_sensors,
             noise_sigma=noise_sigma,
         )
-        recent_deltas = self.ledger.recent(limit=5)
+        ledger_valid = self.ledger.verify_parent_chain()
+        recent_deltas = self.ledger.recent(limit=5) if ledger_valid else []
+        hardware_obstructions = list(ingest_report.obstructions)
+        if not ledger_valid:
+            hardware_obstructions.append(
+                "LEDGER_CHAIN_INVALID: refusing hardware-cycle cognition on unverified history."
+            )
         vitals = compute_vitals(
             recent_deltas=recent_deltas,
-            has_verified_input=not ingest_report.obstructions,
-            consecutive_errors=1 if ingest_report.obstructions else 0,
+            has_verified_input=not hardware_obstructions,
+            consecutive_errors=1 if hardware_obstructions else 0,
         )
         sensor_context = (
             f"Hardware sensor consensus: {ingest_report.consensus_val:.8g}\n"
             f"Normalized sensors: {json.dumps(ingest_report.normalized_sensors, sort_keys=True)}\n"
-            f"Sensor obstructions: {json.dumps(ingest_report.obstructions, sort_keys=True)}"
+            f"Sensor obstructions: {json.dumps(hardware_obstructions, sort_keys=True)}"
         )
         cycle_report = self.step(
             sensory_input=sensor_context,
             vitals=vitals,
-            audit_obstructions=ingest_report.obstructions,
+            audit_obstructions=hardware_obstructions,
         )
         audit = cycle_report.audit
         stability_margin = audit.stability_margin if audit is not None else 0.0

@@ -160,14 +160,18 @@ def health_check() -> Dict[str, Any]:
 @app.get("/ledger")
 def get_recent_ledger(limit: int = 10) -> List[Dict[str, Any]]:
     ledger = LumenLedger(DB_PATH)
+    if not ledger.verify_parent_chain():
+        raise HTTPException(status_code=409, detail="Ledger integrity verification failed.")
     return [d.to_dict() for d in ledger.recent(limit=limit)]
 
 
 @app.post("/cycle")
 def execute_cycle(req: CycleRequest) -> Dict[str, Any]:
     ledger, kernel = _get_kernel()
+    ledger_valid = ledger.verify_parent_chain()
+    recent_deltas = ledger.recent(limit=5) if ledger_valid else []
     vitals = compute_vitals(
-        recent_deltas=ledger.recent(limit=5),
+        recent_deltas=recent_deltas,
         has_verified_input=True,
         tokens_used_ratio=req.tokens_used_ratio,
         consecutive_errors=req.consecutive_errors,
