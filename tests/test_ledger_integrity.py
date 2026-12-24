@@ -143,3 +143,51 @@ def test_legacy_ledger_rows_receive_migration_hashes(tmp_path):
     assert all(row[0] for row in hashes)
     assert hashes[0][1] is None
     assert hashes[1][1] == hashes[0][0]
+
+
+
+def test_verifier_rejects_non_null_root_parent_even_with_recomputed_hash(tmp_path):
+    db_path = tmp_path / "invalid-root.sqlite"
+    ledger = LumenLedger(db_path=db_path)
+    ledger.append(make_fragment("root"))
+
+    conn = sqlite3.connect(db_path)
+    try:
+        conn.execute("DROP TRIGGER delta_fragments_no_update")
+        row = conn.execute(
+            """SELECT seq, delta_id, parent_id, timestamp, coherence_score,
+                      phase_cost, return_path, payload_json, parent_hash
+               FROM delta_fragments WHERE seq = 1"""
+        ).fetchone()
+        seq, delta_id, _, timestamp, coherence, phase, return_path, payload, _ = row
+        forged_parent = "forged-parent"
+        forged_hash = LumenLedger._record_hash(
+            seq, delta_id, forged_parent, timestamp, coherence, phase,
+            return_path, payload, None,
+        )
+        conn.execute(
+            "UPDATE delta_fragments SET parent_id = ?, record_hash = ?, parent_hash = NULL WHERE seq = 1",
+            (forged_parent, forged_hash),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    assert ledger.verify_parent_chain() is False
+
+
+def test_verifier_rejects_sequence_gaps(tmp_path):
+    db_path = tmp_path / "sequence-gap.sqlite"
+    ledger = LumenLedger(db_path=db_path)
+    first = ledger.append(make_fragment("first"))
+    ledger.append(make_fragment("second", parent_id=first.delta_id))
+
+    conn = sqlite3.connect(db_path)
+    try:
+        conn.execute("DROP TRIGGER delta_fragments_no_update")
+        conn.execute("UPDATE delta_fragments SET seq = 3 WHERE delta_id = 'second'")
+        conn.commit()
+    finally:
+        conn.close()
+
+    assert ledger.verify_parent_chain() is False

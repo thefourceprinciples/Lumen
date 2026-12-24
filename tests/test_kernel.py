@@ -95,3 +95,41 @@ def test_regulator_direct_call_rejects_nonfinite_values():
     )
     assert directive.mode == "HALT"
     assert "phase_cost" in directive.reason
+
+
+
+def test_corrupt_ledger_halts_before_cognitive_execution(tmp_path, monkeypatch):
+    import sqlite3
+
+    calls = []
+    db_path = tmp_path / "corrupt-before-cognition.sqlite"
+    ledger = LumenLedger(db_path=db_path)
+    first = ledger.append(
+        __import__("core.schema", fromlist=["DeltaFragment"]).DeltaFragment(
+            vitals=CUCVitals(phase_cost=0.1),
+            return_path="CONTINUE",
+            payload_json={"seed": True},
+        )
+    )
+    conn = sqlite3.connect(db_path)
+    try:
+        conn.execute("DROP TRIGGER delta_fragments_no_update")
+        conn.execute(
+            "UPDATE delta_fragments SET payload_json = ? WHERE delta_id = ?",
+            ('{"tampered":true}', first.delta_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    def forbidden_cognizer(context, directive):
+        calls.append(context)
+        return {"status": "OK", "summary": "must not execute"}
+
+    kernel = LumenKernel(ledger=ledger, cognitive_fn=forbidden_cognizer)
+    report = kernel.step("must fail closed", CUCVitals(phase_cost=0.1))
+
+    assert report.directive.mode == "HALT"
+    assert report.output["status"] == "QUARANTINED"
+    assert calls == []
+    assert any("LEDGER_CHAIN_INVALID" in str(item) for item in report.audit.obstructions)

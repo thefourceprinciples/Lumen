@@ -135,10 +135,18 @@ class LumenKernel:
             resonance_stability=_safe_bounded_float(getattr(vitals, "resonance_stability", None), 0.0, 1.0, 0.0),
             phase_cost=_safe_bounded_float(getattr(vitals, "phase_cost", None), 0.0, 1.0e12, 0.0),
         )
-        combined_obstructions = list(audit_obstructions or []) + preflight_errors
+        # Verify provenance before reading historical records into trusted context
+        # or invoking the probabilistic cognitive backend.
+        parent_chain_ok = self.ledger.verify_parent_chain()
+        ledger_errors = [] if parent_chain_ok else [
+            "LEDGER_CHAIN_INVALID: refusing cognitive execution on an unverified history."
+        ]
+        combined_obstructions = (
+            list(audit_obstructions or []) + preflight_errors + ledger_errors
+        )
 
-        # 1. COMPOSE (x (x) y): Anchor with Core Spine + Relevant Canon + Ledger
-        history = self.ledger.recent(limit=5)
+        # 1. COMPOSE (x (x) y): only verified history may enter the context packet.
+        history = self.ledger.recent(limit=5) if parent_chain_ok else []
         parent_id = history[-1].delta_id if history else None
         context_packet = {
             "foundational_canon": self._select_relevant_canon(sensory_input),
@@ -198,7 +206,7 @@ class LumenKernel:
         audit = self.guard.verify_cycle(
             vitals=vitals,
             raw_output=raw_output,
-            parent_chain_ok=self.ledger.verify_parent_chain(),
+            parent_chain_ok=parent_chain_ok,
             darkness=darkness,
             obstructions=combined_obstructions,
         )

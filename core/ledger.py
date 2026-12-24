@@ -78,14 +78,19 @@ class LumenLedger:
     def _verify_rows(rows: list[tuple[Any, ...]]) -> bool:
         previous_id: str | None = None
         previous_hash: str | None = None
+        previous_seq = 0
         for row in rows:
             (
                 seq, delta_id, parent_id, timestamp, coherence_score,
                 phase_cost, return_path, payload_json, record_hash, parent_hash,
             ) = row
-            if not record_hash or parent_hash != previous_hash:
+            # The chain must start at sequence 1 with an explicit null parent.
+            # Every subsequent row must be contiguous and linked to its predecessor.
+            if int(seq) != previous_seq + 1:
                 return False
-            if previous_id is not None and parent_id != previous_id:
+            if parent_id != previous_id or parent_hash != previous_hash:
+                return False
+            if not record_hash:
                 return False
             try:
                 expected = LumenLedger._record_hash(
@@ -97,6 +102,7 @@ class LumenLedger:
             if expected != record_hash:
                 return False
             previous_id, previous_hash = delta_id, record_hash
+            previous_seq = int(seq)
         return True
 
     def _init_db(self) -> None:
