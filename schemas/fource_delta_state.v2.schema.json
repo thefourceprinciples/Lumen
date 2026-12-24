@@ -1,0 +1,406 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://thefourceprinciples.org/schemas/fource_delta_state.v2.schema.json",
+  "title": "FOURCE_DELTA_STATE_V2",
+  "description": "Strict schema for the existing fource-md-kernel DeltaFragment.to_audit_dict() output. This describes the audit serialization, not the complete canonical hash preimage.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "delta_id",
+    "doc_id",
+    "inputs",
+    "outputs",
+    "coherence",
+    "physical_constraints",
+    "violations",
+    "passed",
+    "upstream_hashes",
+    "state_hash"
+  ],
+  "properties": {
+    "delta_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "doc_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "inputs": {
+      "type": "object",
+      "description": "Normalized JSON-compatible DeltaFragment inputs.",
+      "additionalProperties": true
+    },
+    "outputs": {
+      "type": "object",
+      "description": "Normalized JSON-compatible DeltaFragment outputs.",
+      "additionalProperties": true
+    },
+    "coherence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "C_K",
+        "C_T",
+        "C_phi",
+        "C_ctr",
+        "C_total",
+        "E_distortion"
+      ],
+      "properties": {
+        "C_K": {
+          "type": "number"
+        },
+        "C_T": {
+          "type": "number"
+        },
+        "C_phi": {
+          "type": "number"
+        },
+        "C_ctr": {
+          "type": "number"
+        },
+        "C_total": {
+          "type": "number"
+        },
+        "E_distortion": {
+          "type": "number"
+        }
+      }
+    },
+    "physical_constraints": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/physicalConstraint"
+      }
+    },
+    "violations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "passed": {
+      "type": "boolean"
+    },
+    "upstream_hashes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/sha256"
+      }
+    },
+    "state_hash": {
+      "$ref": "#/$defs/sha256"
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "Lowercase hexadecimal SHA-256 digest."
+    },
+    "physicalConstraint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "constraint_id",
+        "revision",
+        "value",
+        "unit",
+        "minimum",
+        "maximum",
+        "uncertainty",
+        "source",
+        "timestamp",
+        "calibration_id",
+        "verification_evidence",
+        "within_bounds"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "PHYSICAL_CONSTRAINT_V1"
+        },
+        "constraint_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "value": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "minimum": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "maximum": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "uncertainty": {
+          "type": "number",
+          "minimum": 0
+        },
+        "source": {
+          "type": "string"
+        },
+        "timestamp": {
+          "type": "string"
+        },
+        "calibration_id": {
+          "type": "string"
+        },
+        "verification_evidence": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "within_bounds": {
+          "type": "boolean"
+        }
+      },
+      "x-executable-invariants": [
+        {
+          "id": "PHYSICAL-CONSTRAINT-BOUNDS-ORDER",
+          "assert": "minimum === null || maximum === null || minimum <= maximum",
+          "failure_code": "OBS-NUMERIC"
+        },
+        {
+          "id": "PHYSICAL-CONSTRAINT-FINITE-NUMBERS",
+          "assert": "value, uncertainty, minimum (when non-null), and maximum (when non-null) are finite IEEE-754 numbers",
+          "failure_code": "OBS-NUMERIC"
+        },
+        {
+          "id": "PHYSICAL-CONSTRAINT-UNCERTAINTY-NONNEGATIVE",
+          "assert": "uncertainty >= 0",
+          "failure_code": "OBS-NUMERIC"
+        },
+        {
+          "id": "PHYSICAL-CONSTRAINT-WITHIN-BOUNDS",
+          "assert": "within_bounds === ((minimum === null || value >= minimum) && (maximum === null || value <= maximum))",
+          "failure_code": "OBS-NUMERIC"
+        }
+      ]
+    }
+  },
+  "x-hash-preimage-contract": {
+    "hash_schema_version": "FOURCE_DELTA_STATE_V2",
+    "digest_algorithm": "SHA-256",
+    "digest_encoding": "lowercase hexadecimal",
+    "canonicalization": {
+      "function": "fource_md.ledger.canonical_sha256",
+      "json_encoding": {
+        "sort_keys": true,
+        "separators": [
+          ",",
+          ":"
+        ],
+        "ensure_ascii": false,
+        "allow_nan": false,
+        "encoding": "UTF-8"
+      },
+      "normalization": {
+        "float_precision_decimal_places": 6,
+        "reject_non_finite_numbers": true,
+        "complex_number_representation": {
+          "__type__": "complex",
+          "real": "rounded finite real component",
+          "imag": "rounded finite imaginary component"
+        },
+        "mapping_keys_must_be_strings": true,
+        "sets": "Normalize each item and sort by compact canonical JSON representation."
+      }
+    },
+    "preimage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "delta_id",
+        "doc_id",
+        "inputs",
+        "outputs",
+        "coherence_inputs",
+        "carriers",
+        "derived_verification",
+        "violations",
+        "upstream_hashes",
+        "physical_constraints"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "FOURCE_DELTA_STATE_V2"
+        },
+        "delta_id": {
+          "type": "string"
+        },
+        "doc_id": {
+          "type": "string"
+        },
+        "inputs": {
+          "type": "object"
+        },
+        "outputs": {
+          "type": "object"
+        },
+        "coherence_inputs": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "C_K",
+            "C_T",
+            "ctr_density",
+            "tau_threshold"
+          ],
+          "properties": {
+            "C_K": {
+              "type": "number"
+            },
+            "C_T": {
+              "type": "number"
+            },
+            "ctr_density": {
+              "type": "number"
+            },
+            "tau_threshold": {
+              "type": "number"
+            }
+          }
+        },
+        "carriers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "amplitude",
+              "phase_rad",
+              "sample_count",
+              "mean_vector"
+            ],
+            "properties": {
+              "amplitude": {
+                "type": "number"
+              },
+              "phase_rad": {
+                "type": "number"
+              },
+              "sample_count": {
+                "type": "integer"
+              },
+              "mean_vector": {
+                "type": [
+                  "object",
+                  "array",
+                  "number"
+                ]
+              }
+            }
+          }
+        },
+        "derived_verification": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "group_lock_r",
+            "C_ctr",
+            "C_total",
+            "E_total",
+            "passed"
+          ],
+          "properties": {
+            "group_lock_r": {
+              "type": "number"
+            },
+            "C_ctr": {
+              "type": "number"
+            },
+            "C_total": {
+              "type": "number"
+            },
+            "E_total": {
+              "type": "number"
+            },
+            "passed": {
+              "type": "boolean"
+            }
+          }
+        },
+        "violations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "upstream_hashes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/sha256"
+          }
+        },
+        "physical_constraints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/physicalConstraint"
+          }
+        }
+      }
+    },
+    "preimage_only_fields": [
+      "schema_version",
+      "coherence_inputs.ctr_density",
+      "coherence_inputs.tau_threshold",
+      "carriers",
+      "derived_verification.group_lock_r",
+      "derived_verification.C_ctr",
+      "derived_verification.C_total",
+      "derived_verification.E_total",
+      "derived_verification.passed"
+    ],
+    "audit_serialization_mapping": {
+      "coherence.C_K": "preimage.coherence_inputs.C_K",
+      "coherence.C_T": "preimage.coherence_inputs.C_T",
+      "coherence.C_phi": "preimage.derived_verification.group_lock_r",
+      "coherence.C_ctr": "preimage.derived_verification.C_ctr",
+      "coherence.C_total": "preimage.derived_verification.C_total",
+      "coherence.E_distortion": "preimage.derived_verification.E_total",
+      "physical_constraints": "preimage.physical_constraints",
+      "violations": "preimage.violations",
+      "upstream_hashes": "preimage.upstream_hashes",
+      "state_hash": "SHA-256(canonicalize(preimage))"
+    },
+    "verification_requirements": [
+      "A verifier MUST reconstruct the complete preimage from the originating DeltaFragment state or an independently preserved canonical preimage record.",
+      "A verifier MUST NOT attempt to reconstruct tau_threshold, ctr_density, carriers, or other preimage-only values from the audit dictionary when those values are absent.",
+      "A verifier MUST recompute derived_verification from the kernel's documented algebra and compare it with the supplied preimage values.",
+      "A verifier MUST recompute state_hash with the kernel canonicalization contract and compare the result with the audit dictionary state_hash.",
+      "A matching digest establishes integrity relative to the supplied preimage; it does not establish empirical truth, independent validation, physical calibration, or authorization."
+    ]
+  },
+  "x-validation-policy": {
+    "finite_numeric_fail_closed": true,
+    "non_finite_fault_marker": "-ᛉ",
+    "non_finite_obstruction_code": "OBS-NUMERIC",
+    "physical_constraint_violation_obstruction_code": "OBS-NUMERIC",
+    "halt_dependent_propagation": true,
+    "preserve_fault_provenance": true,
+    "quarantine_sequence": "-ᛉ → ᚾ → ᛉ",
+    "quarantine_release_requires": [
+      "originating_fault_corrected",
+      "finite_value_revalidation",
+      "physical_constraint_revalidation",
+      "explicit_authorized_release"
+    ],
+    "faulty_state_may_self_authorize_release": false
+  }
+}

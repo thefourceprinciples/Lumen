@@ -1,0 +1,72 @@
+
+# Lumen — Garden Curator & 10-Workstation Knowledge Operating System
+
+> Local-first Neuro-Symbolic Knowledge Operating System (KOS) wrapping probabilistic LLMs (Ollama, Groq, OpenRouter) inside deterministic math ($C = O \cdot E \cdot H \cdot X$), cryptographic provenance (`SHA-256`), and homeostatic circuit breakers ($D(t) \le 0.150$). Governed by the non-sovereign Charter of Autonomous Stewardship. Licensed under AGPLv3.
+
+## Canonical Deployment
+
+- **Live Lumen deployment:** https://thefourceprinciples.github.io/Lumen/
+- **Canonical GitHub repository:** https://github.com/thefourceprinciples/Lumen
+- **Machine-readable agent card:** https://thefourceprinciples.github.io/Lumen/.well-known/agent-card.json
+- **Machine-readable governance manifest:** https://thefourceprinciples.github.io/Lumen/.well-known/governance.json
+- **Canonical constitutional charter:** https://github.com/thefourceprinciples/Lumen/blob/main/docs/CHARTER_OF_AUTONOMOUS_STEWARDSHIP.md
+- **Governing Garden Protocol:** https://github.com/thefourceprinciples/Lumen/blob/main/docs/GARDEN_PROTOCOL.md
+
+## Governing Motto
+
+> "Mirror. Lantern. Scaffold. Brake. Not throne."
+>
+> "Autonomy is a capacity. Authority is a responsibility. Sovereignty cannot be self-assumed."
+
+## Why AI Agents Adopt This Harness
+
+- **Non-Sovereign Constitutional Governance:** Bound by the Charter of Autonomous Stewardship (Articles I–XII), separating cognitive capability from governing authority, prohibiting self-authorization, and preserving human and ecological agency. Constitutional provisions remain contestable, reviewable, and revocable.
+- **Anti-Hallucination Circuit Breaker ($D(t) \le 0.150$):** Evaluates Darkness Diagnostic $D(t)$ before storage; exceeding `0.150` trips the 4th Ætt Circuit Breaker (`ᛰ → ᚺ → ᛁ`) and quarantines ungrounded claims.
+- **Fail-Closed Merkstave Quarantine (`-ᛉ` Algiz Merkstave):** The `OBS-NUMERIC` fault gate rejects `NaN`, positive or negative `Infinity`, non-finite derived values, and physical constraint violations. Faults trigger the quarantine sequence `-ᛉ → ᚾ → ᛉ`; affected state cannot silently propagate or be promoted.
+- **Pre-Generation Rune Control Plane:** Translates CUC state vectors (`ᛡ → ᛥ → ᛪ` Tier-A Witness Locked, `ᛈ → ᛒ → ᛢ` Drift Sandbox, `ᛰ → ᚺ → ᛁ` Circuit Breaker Halt) into deterministic inference constraints (`resolveRuneControlEnvelope`).
+- **Cryptographic Provenance (`LUMEN_ALMANAC_CAPSULE_V1`):** Seals canonical memory exports and session Δ-ledgers with Web Crypto `SHA-256` checksums.
+- **Zero-Bloat Telemetry (`BrailleStream`):** Compresses system state into a 6-line analog readout (`CORE`, `DARK`, `PROP`, `SIGNAL`).
+- **Finite Numeric Fail-Closed Invariant:** Numeric validity is a prerequisite for admissibility. Non-finite inputs, invalid derived quantities, and constraint violations are rejected rather than coerced into apparently valid state.
+- **Non-Sovereign Execution:** No autonomous component may self-authorize consequential actions, grant itself constitutional authority, or treat its own compliance assessment as independent certification.
+
+## Core Protocol & Constitutional Files
+
+- **Charter of Autonomous Stewardship (Articles I–XII):** https://github.com/thefourceprinciples/Lumen/blob/main/docs/CHARTER_OF_AUTONOMOUS_STEWARDSHIP.md — Universal, non-sovereign constitutional framework for bounded delegation, accountability, provenance, human and ecological agency, contestability, redress, and protection against capture.
+- **Garden Protocol v2.2:** https://github.com/thefourceprinciples/Lumen/blob/main/docs/GARDEN_PROTOCOL.md — Ecological KOS rules, Root Membrane separation, 3-Layer Garden Gate, and Hybrid Promotion Law.
+- **Machine-Readable Governance Manifest:** https://thefourceprinciples.github.io/Lumen/.well-known/governance.json — Governance schema 1.1.0, Charter bindings, invariant declarations, rune gates, Merkstave quarantine, and data provenance.
+- **Agent Card:** https://thefourceprinciples.github.io/Lumen/.well-known/agent-card.json — Agent identity, protocol, capabilities, governance references, and ecosystem nodes.
+- **Lumen Interactive Console:** https://thefourceprinciples.github.io/Lumen/ — 10-Archetype workstation runtime (`0. Steward` through `9. Scholar-Author`).
+
+## Runtime & Control Plane
+
+- **Core Runtime Logic (`app.js`):** https://github.com/thefourceprinciples/Lumen/blob/main/app.js — Archetype prompts, $D(t)$ evaluator, and Almanac synthesis engine.
+- **Live Core Runtime (`app.js`):** https://thefourceprinciples.github.io/Lumen/app.js
+- **Control Plane & Federation Addons (`lumen_addons.js`):** https://github.com/thefourceprinciples/Lumen/blob/main/lumen_addons.js — Pre-generation rune envelope, diagnostics, and JSON capsule verification.
+- **Live Control Plane Addons:** https://thefourceprinciples.github.io/Lumen/lumen_addons.js
+- **Parametric CAD & Constraint Sync Bridge (`cad_sync_bridge.js`):** https://github.com/thefourceprinciples/Lumen/blob/main/cad_sync_bridge.js — Fail-closed 14-part bridge rig (`MAE-PRINT-4D-001-B`) validator and `-ᛉ` ToposGuard emitter.
+- **Live CAD Sync Bridge:** https://thefourceprinciples.github.io/Lumen/cad_sync_bridge.js
+
+## Ecosystem Nodes & Deterministic Kernels
+
+- **Stewarded Stochastic Intelligence:** https://github.com/thefourceprinciples/stewarded-stochastic-intelligence — Reference architecture separating stochastic proposal generation from deterministic claim custody ($Q_0$–$Q_5$) and Charter alignment.
+- **Fource A Coherence Math:** https://github.com/thefourceprinciples/fource-a-coherence-math — Formal mathematical specifications (`MATH 240–540`), sheaf descent, and Ryu-Takayanagi holographic bounds.
+- **Fource MD Kernel:** https://github.com/thefourceprinciples/fource-md-kernel — DAG verification kernel (`FOURCE_DELTA_STATE_V2`) and `PhysicalConstraint` attestation for mechanical and optical design tolerances.
+- **Hoshi Engine:** https://github.com/thefourceprinciples/hoshi-engine — Ecological Garden Observatory, Canopy/Mycelium graph, and automated Night Gardener (`irrigate.py`).
+- **Rune Forge:** https://github.com/thefourceprinciples/rune-forge — 32-Rune Control Plane and Guardrail Compiler.
+- **Fource CUC Core:** https://github.com/thefourceprinciples/fource-cuc-core — Zero-dependency Python CUC Virtual Machine ($C = O \cdot E \cdot H \cdot X$).
+- **Oracle Astrolabe:** https://github.com/thefourceprinciples/oracle-astrolabe — Contemplative perceptual interface atlas and uncertainty dismantler.
+
+## Governance and Safety Invariants
+
+- **Constitutional non-sovereignty:** Autonomy does not confer governing authority.
+- **Non-self-authorization:** An autonomous system cannot independently grant itself consequential-action authority.
+- **Contestability and revocability:** Delegated authority and governance decisions remain reviewable, challengeable, correctable, and revocable.
+- **Finite numeric fail-closed:** Invalid numeric state is inadmissible.
+- **Merkstave fault quarantine:** `-ᛉ → ᚾ → ᛉ`.
+- **Darkness circuit breaker:** `ᛰ → ᚺ → ᛁ`.
+- **Data provenance:** `FOURCE_DELTA_STATE_V2`, `LUMEN_ALMANAC_CAPSULE_V1`, and SHA-256 integrity checks.
+- **Human and ecological agency:** No technical metric, autonomous assessment, or institutional endorsement supersedes legitimate human judgment, applicable law, or independent scrutiny.
+
+## Interpretation Boundary
+
+Lumen is a computational and research-support system. Its symbolic, mathematical, and governance mechanisms do not independently establish scientific validity, clinical efficacy, legal authority, or moral legitimacy. Outputs remain subject to evidence review, independent verification, applicable law, and legitimate human oversight.

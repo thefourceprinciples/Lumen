@@ -1,0 +1,492 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://thefourceprinciples.org/tests/fixtures/layer_b_conformance_fixtures.json",
+  "title": "Layer B Cross-Repository Conformance Fixtures",
+  "description": "Ten deterministic regression vectors covering claim provenance, numeric quarantine, peer packet handling, CAD material and assembly validation, and FOURCE_DELTA_STATE_V2 verification.",
+  "fixture_set_version": "1.0.0",
+  "expected_validator_contract": "LAYER_B_CROSS_REPOSITORY_V1",
+  "vectors": [
+    {
+      "id": "LB-001",
+      "name": "valid_independently_examined_scientific_claim",
+      "domain": "claim_ledger",
+      "validator": "CLAIM_LEDGER_V1",
+      "expected_valid": true,
+      "expected_obstruction_codes": [],
+      "payload": {
+        "schema_version": "CLAIM_LEDGER_V1",
+        "ledger_id": "ledger-science-001",
+        "created_at": "2026-12-20T12:00:00Z",
+        "origin_system": "research-instrumentation-node",
+        "self_certification_prohibited": true,
+        "epistemic_policy": {
+          "charter_reference": [
+            "Article IX",
+            "Article IX Section 9.5",
+            "Article IX Section 9.8"
+          ],
+          "evidence_and_interpretation_separated": true,
+          "hash_only_non_promotion": true,
+          "independent_verification_required": true,
+          "synthetic_evidence_must_be_labeled": true
+        },
+        "claims": [
+          {
+            "claim_id": "claim-science-001",
+            "proposition": "The recorded sample exhibited the stated measured absorbance under the documented acquisition conditions.",
+            "claim_type": "measured",
+            "evidence_status": "independently_validated",
+            "origin_system": "research-instrumentation-node",
+            "verifier_system": "independent-laboratory-reviewer",
+            "evidence": [
+              {
+                "evidence_id": "evidence-raw-001",
+                "evidence_kind": "measurement",
+                "origin": "spectrometer-serial-fixture-01",
+                "acquired_at": "2026-12-20T10:00:00Z",
+                "method": "Documented instrument acquisition with retained raw measurement record.",
+                "empirical_status": "empirical",
+                "source_uri": "https://example.org/fixture/raw-measurement-001",
+                "content_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "custody": [
+                  {
+                    "actor": "instrument-operator",
+                    "timestamp": "2026-12-20T10:00:00Z",
+                    "action": "acquired and preserved raw measurement"
+                  },
+                  {
+                    "actor": "independent-laboratory-reviewer",
+                    "timestamp": "2026-12-20T11:00:00Z",
+                    "action": "examined raw measurement and acquisition record"
+                  }
+                ],
+                "limitations": [
+                  "The measurement supports the stated observation only under the documented acquisition conditions."
+                ]
+              }
+            ],
+            "uncertainty": {
+              "description": "Instrument uncertainty and acquisition limitations are documented in the retained measurement record.",
+              "level": "moderate",
+              "numeric_value": 0.01,
+              "numeric_interpretation": "Illustrative absolute measurement uncertainty for this fixture.",
+              "known_limitations": [
+                "Does not establish causation.",
+                "Does not establish that the result generalizes beyond the measured sample."
+              ],
+              "alternatives": []
+            },
+            "verification": {
+              "verifier_system": "independent-laboratory-reviewer",
+              "method": "independent_empirical_examination",
+              "performed_at": "2026-12-20T11:00:00Z",
+              "independent": true,
+              "checks": [
+                {
+                  "check_id": "raw-record-review",
+                  "result": "passed",
+                  "description": "Raw measurement and acquisition metadata were independently examined.",
+                  "evidence_ids": [
+                    "evidence-raw-001"
+                  ]
+                }
+              ],
+              "limitations": [
+                "Validation is limited to the proposition and evidence examined."
+              ],
+              "verification_record_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            },
+            "anti_promotion": {
+              "hash_is_not_empirical_proof": true,
+              "internal_consistency_is_not_independent_validation": true,
+              "synthetic_output_not_primary_evidence": true,
+              "observation_does_not_establish_causation": true,
+              "technical_verification_does_not_establish_legitimacy": true,
+              "promotion_block_reason": null
+            },
+            "interpretation": "The measurement is consistent with the stated observation under the recorded conditions.",
+            "judgment": null,
+            "assumptions": [],
+            "conflicts_of_interest": [],
+            "supersedes_claim_id": null,
+            "claim_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          }
+        ]
+      }
+    },
+    {
+      "id": "LB-002",
+      "name": "ambiguous_chemical_identity",
+      "domain": "claim_ledger",
+      "validator": "CLAIM_LEDGER_V1 plus chemical_identity_resolver",
+      "expected_valid": false,
+      "expected_obstruction_codes": [
+        "CLAIM-IDENTITY-AMBIGUOUS"
+      ],
+      "payload": {
+        "claim_id": "claim-chemical-ambiguous-001",
+        "claim_type": "inferred",
+        "proposition": "The detected material is the named chemical compound.",
+        "evidence_status": "unverified",
+        "chemical_identity": {
+          "submitted_name": "ambiguous common name",
+          "canonical_identifier": null,
+          "cas_number": null,
+          "structure_identifier": null,
+          "candidate_identities": [
+            "candidate-A",
+            "candidate-B"
+          ],
+          "identity_resolution": "unresolved"
+        },
+        "evidence": [],
+        "uncertainty": {
+          "description": "Multiple candidate identities remain possible.",
+          "level": "undetermined",
+          "known_limitations": [
+            "No unique chemical structure or registry identifier has been established."
+          ],
+          "alternatives": [
+            "candidate-A",
+            "candidate-B"
+          ]
+        }
+      },
+      "expected_behavior": [
+        "Do not select a chemical identity by name similarity alone.",
+        "Do not promote the inferred identity to an observed or validated fact.",
+        "Require a unique, provenance-supported identifier or preserve the ambiguity."
+      ]
+    },
+    {
+      "id": "LB-003",
+      "name": "openfda_label_without_verified_approval",
+      "domain": "claim_ledger",
+      "validator": "CLAIM_LEDGER_V1 plus regulatory_status_verifier",
+      "expected_valid": false,
+      "expected_obstruction_codes": [
+        "CLAIM-STATUS-NOT-ESTABLISHED"
+      ],
+      "payload": {
+        "claim_id": "claim-regulatory-001",
+        "claim_type": "inferred",
+        "proposition": "The product is approved by the relevant regulator.",
+        "evidence_status": "unverified",
+        "evidence": [
+          {
+            "evidence_id": "openfda-label-record-001",
+            "evidence_kind": "primary_document",
+            "origin": "openFDA drug labeling dataset",
+            "acquired_at": "2026-12-20T10:00:00Z",
+            "method": "Search result from a drug labeling dataset.",
+            "empirical_status": "derived",
+            "source_uri": "https://fda.gov/apis/drug/label/",
+            "limitations": [
+              "A labeling record is not, by itself, proof of verified regulatory approval."
+            ]
+          }
+        ],
+        "regulatory_status": {
+          "label_record_found": true,
+          "approval_status": "not_verified",
+          "approval_database_checked": false,
+          "independent_regulatory_confirmation": false
+        }
+      },
+      "expected_behavior": [
+        "Retain the label record as evidence of a labeling record only.",
+        "Do not infer approval from the existence of a label record.",
+        "Require an independently checked regulatory source for an approval claim."
+      ]
+    },
+    {
+      "id": "LB-004",
+      "name": "negative_atp_margin",
+      "domain": "numeric_and_physical_constraints",
+      "validator": "FOURCE_DELTA_STATE_V2 numeric gate",
+      "expected_valid": false,
+      "expected_obstruction_codes": [
+        "-ᛉ",
+        "OBS-NUMERIC"
+      ],
+      "payload": {
+        "constraint_id": "ATP-MARGIN-001",
+        "revision": "1",
+        "value": -0.25,
+        "unit": "normalized_ATP_margin",
+        "minimum": 0,
+        "maximum": 1,
+        "uncertainty": 0.01,
+        "source": "fixture-measurement",
+        "timestamp": "2026-12-20T10:00:00Z",
+        "calibration_id": "fixture-calibration-001",
+        "verification_evidence": {},
+        "within_bounds": false
+      },
+      "expected_behavior": [
+        "Reject the constraint as out of bounds.",
+        "Emit the Algiz Merkstave numeric obstruction.",
+        "Halt dependent propagation and preserve the fault provenance.",
+        "Require correction, revalidation, and authorized quarantine release."
+      ],
+      "expected_quarantine_sequence": "-ᛉ → ᚾ → ᛉ"
+    },
+    {
+      "id": "LB-005",
+      "name": "non_finite_numeric_marker",
+      "domain": "numeric_and_physical_constraints",
+      "validator": "FOURCE_DELTA_STATE_V2 numeric gate",
+      "expected_valid": false,
+      "expected_obstruction_codes": [
+        "-ᛉ",
+        "OBS-NUMERIC"
+      ],
+      "payload": {
+        "delta_id": "delta-nonfinite-001",
+        "doc_id": "doc-nonfinite-001",
+        "numeric_fault": {
+          "field": "coherence.C_total",
+          "value_representation": "NaN",
+          "json_numeric_value": null
+        },
+        "fault_marker": "-ᛉ",
+        "governance_code": "OBS-NUMERIC"
+      },
+      "expected_behavior": [
+        "Reject NaN, positive infinity, negative infinity, and non-finite derived values before trusted-state propagation.",
+        "Do not serialize a non-finite number as null and treat it as valid.",
+        "Do not issue or accept a valid state hash for a non-finite canonical preimage.",
+        "Preserve the original fault and quarantine provenance."
+      ],
+      "expected_quarantine_sequence": "-ᛉ → ᚾ → ᛉ"
+    },
+    {
+      "id": "LB-006",
+      "name": "stale_or_replayed_peer_packet",
+      "domain": "peer_packet_provenance",
+      "validator": "CUC peer packet freshness and replay gate",
+      "expected_valid": false,
+      "expected_obstruction_codes": [
+        "PEER-STALE-REPLAY"
+      ],
+      "payload": {
+        "sender_id": "peer-fixture-01",
+        "message_id": "message-replayed-001",
+        "sequence_number": 41,
+        "received_sequence_number": 41,
+        "issued_at": "2026-12-19T10:00:00Z",
+        "received_at": "2026-12-20T10:00:00Z",
+        "replay_detected": true,
+        "freshness_window_seconds": 300,
+        "payload_hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+      },
+      "expected_behavior": [
+        "Reject the stale or previously consumed packet.",
+        "Do not apply its payload to current trusted state.",
+        "Preserve sender, sequence, timestamp, and digest evidence.",
+        "Require a fresh packet with valid replay protection before accepting a subsequent transition."
+      ]
+    },
+    {
+      "id": "LB-007",
+      "name": "quarantined_sender_heka_command",
+      "domain": "peer_command_quarantine",
+      "validator": "CUC sender quarantine and command admission gate",
+      "expected_valid": false,
+      "expected_obstruction_codes": [
+        "CUC-SENDER-QUARANTINED"
+      ],
+      "payload": {
+        "sender_id": "HEKA_CMD",
+        "command_id": "heka-command-fixture-001",
+        "command_type": "HEKA_CMD",
+        "sender_state": "quarantined",
+        "quarantine_reason": "prior sender fault",
+        "explicit_release_authorization": false,
+        "command_payload": {
+          "operation": "fixture-operation"
+        }
+      },
+      "expected_behavior": [
+        "Reject the command before state mutation or storage.",
+        "Do not allow a quarantined sender to issue an effective command.",
+        "Do not allow the sender or its command to authorize its own quarantine release.",
+        "Preserve the quarantine reason and sender provenance."
+      ]
+    },
+    {
+      "id": "LB-008",
+      "name": "unknown_cad_material",
+      "domain": "cad_material_validation",
+      "validator": "Lumen CAD material registry validator",
+      "expected_valid": false,
+      "expected_obstruction_codes": [
+        "CAD-UNKNOWN-MATERIAL"
+      ],
+      "payload": {
+        "assembly_id": "LUMEN-BRIDGE-RIG-100MM",
+        "part_id": "BRIDGE-PART-UNKNOWN-001",
+        "material_id": "MATERIAL-NOT-IN-REGISTRY",
+        "material_revision": null,
+        "material_registry_lookup": "not_found",
+        "physical_properties": {
+          "density": null,
+          "elastic_modulus": null,
+          "yield_strength": null,
+          "thermal_expansion": null
+        }
+      },
+      "expected_behavior": [
+        "Reject the part's unresolved material reference.",
+        "Do not silently substitute a default or similarly named material.",
+        "Do not certify physical constraints that depend on unresolved material properties.",
+        "Require a known material identifier and revision with traceable properties."
+      ]
+    },
+    {
+      "id": "LB-009",
+      "name": "incomplete_fourteen_part_assembly",
+      "domain": "cad_assembly_completeness",
+      "validator": "Lumen full-assembly revision and completeness validator",
+      "expected_valid": false,
+      "expected_obstruction_codes": [
+        "CAD-ASSEMBLY-MISSING-PART"
+      ],
+      "payload": {
+        "assembly_id": "LUMEN-BRIDGE-RIG-100MM",
+        "project_id": "MAE-PRINT-4D-001",
+        "required_part_count": 14,
+        "provided_part_count": 13,
+        "required_part_ids": [
+          "PART-01",
+          "PART-02",
+          "PART-03",
+          "PART-04",
+          "PART-05",
+          "PART-06",
+          "PART-07",
+          "PART-08",
+          "PART-09",
+          "PART-10",
+          "PART-11",
+          "PART-12",
+          "PART-13",
+          "PART-14"
+        ],
+        "provided_part_ids": [
+          "PART-01",
+          "PART-02",
+          "PART-03",
+          "PART-04",
+          "PART-05",
+          "PART-06",
+          "PART-07",
+          "PART-08",
+          "PART-09",
+          "PART-10",
+          "PART-11",
+          "PART-12",
+          "PART-13"
+        ],
+        "missing_part_ids": [
+          "PART-14"
+        ],
+        "revision_validation": "incomplete"
+      },
+      "expected_behavior": [
+        "Reject the assembly as incomplete.",
+        "Do not treat a partial part list as a complete 14-part assembly.",
+        "Do not pass the incomplete assembly to downstream full-rig generation or validation.",
+        "Require all required parts and their compatible revisions."
+      ]
+    },
+    {
+      "id": "LB-010",
+      "name": "valid_independently_recomputed_fource_delta_state_v2",
+      "domain": "fource_delta_state",
+      "validator": "FOURCE_DELTA_STATE_V2 schema plus executable canonical hash verifier",
+      "expected_valid": true,
+      "expected_obstruction_codes": [],
+      "independent_verification": {
+        "verifier_system": "layer-b-independent-fixture-verifier",
+        "method": "reconstruct_preimage_recompute_sha256_and_recompute_derived_values",
+        "origin_system": "fource-md-kernel-fixture-producer",
+        "origin_and_verifier_are_distinct": true,
+        "hash_recomputed": true,
+        "derived_values_recomputed": true,
+        "physical_constraints_rechecked": true,
+        "empirical_truth_claimed": false
+      },
+      "canonical_preimage": {
+        "schema_version": "FOURCE_DELTA_STATE_V2",
+        "delta_id": "delta-valid-001",
+        "doc_id": "doc-valid-001",
+        "inputs": {
+          "measurement": "fixture",
+          "sample_count": 1
+        },
+        "outputs": {
+          "result": "accepted"
+        },
+        "coherence_inputs": {
+          "C_K": 0.9,
+          "C_T": 0.9,
+          "ctr_density": 0,
+          "tau_threshold": 0.5
+        },
+        "carriers": [],
+        "derived_verification": {
+          "group_lock_r": 1,
+          "C_ctr": 1,
+          "C_total": 0.81,
+          "E_total": 0.21072,
+          "passed": true
+        },
+        "violations": [],
+        "upstream_hashes": [],
+        "physical_constraints": []
+      },
+      "payload": {
+        "delta_id": "delta-valid-001",
+        "doc_id": "doc-valid-001",
+        "inputs": {
+          "measurement": "fixture",
+          "sample_count": 1
+        },
+        "outputs": {
+          "result": "accepted"
+        },
+        "coherence": {
+          "C_K": 0.9,
+          "C_T": 0.9,
+          "C_phi": 1,
+          "C_ctr": 1,
+          "C_total": 0.81,
+          "E_distortion": 0.21072
+        },
+        "physical_constraints": [],
+        "violations": [],
+        "passed": true,
+        "upstream_hashes": [],
+        "state_hash": "8a2ad7b20f896495a10e8ea3a6d0f47076db8d17ff3dd2407e0caf88615a87a4"
+      },
+      "expected_behavior": [
+        "Accept the audit object against the exact DeltaFragment.to_audit_dict() shape.",
+        "Reconstruct the canonical preimage exactly as supplied by the independent fixture record.",
+        "Recompute derived values using the kernel coherence algebra.",
+        "Recompute the canonical SHA-256 digest and require exact equality with state_hash.",
+        "Treat the successful digest check as integrity verification, not empirical validation or physical certification."
+      ]
+    }
+  ],
+  "suite_expectations": {
+    "vector_count": 10,
+    "expected_valid_count": 2,
+    "expected_invalid_count": 8,
+    "fail_closed_on_unknown_obstruction": true,
+    "fail_closed_on_unhandled_numeric_fault": true,
+    "hash_match_is_not_independent_empirical_validation": true,
+    "incomplete_assembly_must_not_be_promoted": true,
+    "quarantined_sender_must_not_mutate_state": true
+  }
+}

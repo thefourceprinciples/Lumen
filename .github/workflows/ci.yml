@@ -1,0 +1,41 @@
+name: Lumen Core CI
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Check JavaScript syntax
+        run: node --check app.js lumen_addons.js avatar3d.js cad_sync_bridge.js
+
+      - name: Run Layer B Node conformance tests
+        run: node --test tests/test_layer_b_lumen.mjs
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies and test runner
+        run: |
+          python -m pip install --upgrade pip
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+          pip install -e . pytest
+
+      # Includes streaming file-ingestion regression coverage.
+      - name: Run homeostatic unit tests
+        run: python -m pytest -v

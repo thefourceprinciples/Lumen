@@ -1,0 +1,46 @@
+{
+  "schema_version": "1.0.0",
+  "kernel": "Lumen-Hoshi-CUC-32",
+  "constants": {
+    "darkness_threshold_max": 0.150,
+    "harmonia_lock_min": 0.850,
+    "coherence_formula": "C = O * E * H * X"
+  },
+  "runes": [
+    { "id": 1,  "glyph": "ᚠ", "unicode": "U+16A0", "name": "Fehu",     "aett": 1, "symmetry": "signed_vector", "role": "state", "cuc_op": "ALLOC_RESOURCE",    "rule": "+1: allocate liquid compute; -1: resource leak/hoard" },
+    { "id": 2,  "glyph": "ᚢ", "unicode": "U+16A2", "name": "Uruz",     "aett": 1, "symmetry": "signed_vector", "role": "state", "cuc_op": "INGEST_RAW",        "rule": "+1: ingest raw capacity; -1: unshaped noise surge" },
+    { "id": 3,  "glyph": "ᚦ", "unicode": "U+16A6", "name": "Thurisaz", "aett": 1, "symmetry": "signed_vector", "role": "state", "cuc_op": "DEFENSIVE_FILTER",  "rule": "+1: reject malformed input; -1: destructive collision" },
+    { "id": 4,  "glyph": "ᚨ", "unicode": "U+16A8", "name": "Ansuz",    "aett": 1, "symmetry": "signed_vector", "role": "state", "cuc_op": "PARSE_SIGNAL",      "rule": "+1: structure signal; -1: semantic distortion" },
+    { "id": 5,  "glyph": "ᚱ", "unicode": "U+16B1", "name": "Raidho",   "aett": 1, "symmetry": "signed_vector", "role": "state", "cuc_op": "ROUTE_VECTOR",      "rule": "+1: deterministic route; -1: stalled loop/drift" },
+    { "id": 6,  "glyph": "ᚲ", "unicode": "U+16B2", "name": "Kenaz",    "aett": 1, "symmetry": "signed_vector", "role": "state", "cuc_op": "FOCUS_COMPUTE",     "rule": "+1: isolate variables; -1: blind spot/tunnel vision" },
+    { "id": 7,  "glyph": "ᚷ", "unicode": "U+16B7", "name": "Gebo",     "aett": 1, "symmetry": "invariant",     "role": "state", "cuc_op": "SCHEMA_SYMMETRY",   "rule": "invariant: enforce 1:1 input-contract symmetry" },
+    { "id": 8,  "glyph": "ᚹ", "unicode": "U+16B9", "name": "Wunjo",    "aett": 1, "symmetry": "signed_vector", "role": "state", "cuc_op": "AETT_EQUILIBRIUM",  "rule": "+1: harmonic state; -1: unresolved dissonance" },
+
+    { "id": 9,  "glyph": "ᚺ", "unicode": "U+16BA", "name": "Hagalaz",  "aett": 2, "symmetry": "invariant",     "role": "state", "cuc_op": "HARD_RESET",        "rule": "invariant: emergency flush of corrupted state" },
+    { "id": 10, "glyph": "ᚾ", "unicode": "U+16BE", "name": "Nauthiz",  "aett": 2, "symmetry": "signed_vector", "role": "state", "cuc_op": "CUC_COMPRESS",      "rule": "+1: prune invalid branches; -1: constraint deadlock" },
+    { "id": 11, "glyph": "ᛁ", "unicode": "U+16C1", "name": "Isa",      "aett": 2, "symmetry": "invariant",     "role": "state", "cuc_op": "FREEZE_STATE",      "rule": "invariant: immutable state checkpoint lock" },
+    { "id": 12, "glyph": "ᛃ", "unicode": "U+16C3", "name": "Jera",     "aett": 2, "symmetry": "invariant",     "role": "state", "cuc_op": "CAUSAL_CYCLE",      "rule": "invariant: verify temporal loop & earned yield" },
+    { "id": 13, "glyph": "ᛇ", "unicode": "U+16C7", "name": "Eihwaz",   "aett": 2, "symmetry": "invariant",     "role": "state", "cuc_op": "AXIS_ANCHOR",       "rule": "invariant: vertical spine linking root CIF to leaf" },
+    { "id": 14, "glyph": "ᛈ", "unicode": "U+16C8", "name": "Perthro",  "aett": 2, "symmetry": "signed_vector", "role": "state", "cuc_op": "STOCHASTIC_SAMPLE", "rule": "+1: bounded exploration; -1: unseeded hallucination" },
+    { "id": 15, "glyph": "ᛉ", "unicode": "U+16C9", "name": "Algiz",    "aett": 2, "symmetry": "signed_vector", "role": "state", "cuc_op": "SILO_GUARD",        "rule": "+1: enforce Tier A/Q isolation; -1: silo breach" },
+    { "id": 16, "glyph": "ᛊ", "unicode": "U+16CA", "name": "Sowilo",   "aett": 2, "symmetry": "invariant",     "role": "state", "cuc_op": "VECTOR_CLARITY",    "rule": "invariant: full path orientation" },
+
+    { "id": 17, "glyph": "ᛏ", "unicode": "U+16CF", "name": "Tiwaz",    "aett": 3, "symmetry": "signed_vector", "role": "state", "cuc_op": "AXIOM_LAW",         "rule": "+1: enforce core invariant priority; -1: axiom drift" },
+    { "id": 18, "glyph": "ᛒ", "unicode": "U+16D2", "name": "Berkano",  "aett": 3, "symmetry": "signed_vector", "role": "state", "cuc_op": "SANDBOX_CONTAINER", "rule": "+1: isolated synthesis container; -1: container leak" },
+    { "id": 19, "glyph": "ᛖ", "unicode": "U+16D6", "name": "Ehwaz",    "aett": 3, "symmetry": "signed_vector", "role": "state", "cuc_op": "KERNEL_UI_SYNC",    "rule": "+1: Kernel-UI state parity; -1: state desync" },
+    { "id": 20, "glyph": "ᛗ", "unicode": "U+16D7", "name": "Mannaz",   "aett": 3, "symmetry": "signed_vector", "role": "state", "cuc_op": "SELF_AUDIT",        "rule": "+1: reflective audit pass; -1: unverified bias" },
+    { "id": 21, "glyph": "ᛚ", "unicode": "U+16DA", "name": "Laguz",    "aett": 3, "symmetry": "signed_vector", "role": "state", "cuc_op": "ARCHIVE_TRAVERSAL", "rule": "+1: adaptive memory query; -1: ungrounded drift" },
+    { "id": 22, "glyph": "ᛜ", "unicode": "U+16DC", "name": "Ingwaz",   "aett": 3, "symmetry": "invariant",     "role": "state", "cuc_op": "SEED_CAPSULE",      "rule": "invariant: compress verified state into capsule" },
+    { "id": 23, "glyph": "ᛞ", "unicode": "U+16DE", "name": "Dagaz",    "aett": 3, "symmetry": "invariant",     "role": "state", "cuc_op": "PHASE_COMMIT",      "rule": "invariant: binary transition from draft to canon" },
+    { "id": 24, "glyph": "ᛟ", "unicode": "U+16DF", "name": "Othala",   "aett": 3, "symmetry": "signed_vector", "role": "state", "cuc_op": "CANON_PERSIST",     "rule": "+1: write to canon/SQLite; -1: orphaned pointer" },
+
+    { "id": 25, "glyph": "ᚪ", "unicode": "U+16AA", "name": "Ordo",     "aett": 4, "symmetry": "signed_vector", "role": "gate",  "cuc_op": "GATE_O",            "rule": "+1: schema order valid (0.0-1.0); -1: structural drift" },
+    { "id": 26, "glyph": "ᚬ", "unicode": "U+16AC", "name": "Energa",   "aett": 4, "symmetry": "signed_vector", "role": "gate",  "cuc_op": "GATE_E",            "rule": "+1: compute load within bounds; -1: runaway recursion" },
+    { "id": 27, "glyph": "ᛯ", "unicode": "U+16EF", "name": "Harmonia", "aett": 4, "symmetry": "invariant",     "role": "gate",  "cuc_op": "GATE_H",            "rule": "invariant: eigenmode resonance lock (H >= 0.85)" },
+    { "id": 28, "glyph": "ᛡ", "unicode": "U+16E1", "name": "Nexus",    "aett": 4, "symmetry": "invariant",     "role": "gate",  "cuc_op": "GATE_X",            "rule": "invariant: Tier A witness coupling (0 if unverified)" },
+    { "id": 29, "glyph": "ᛰ", "unicode": "U+16F0", "name": "Tenebris", "aett": 4, "symmetry": "invariant",     "role": "gate",  "cuc_op": "BREAKER_DT",        "rule": "invariant: hard halt if D(t) > 0.150" },
+    { "id": 30, "glyph": "ᛢ", "unicode": "U+16E2", "name": "Delta",    "aett": 4, "symmetry": "signed_vector", "role": "gate",  "cuc_op": "DELTA_DIFF",        "rule": "+1: atomic state diff isolated; -1: branch conflict" },
+    { "id": 31, "glyph": "ᛪ", "unicode": "U+16EA", "name": "Sigillum", "aett": 4, "symmetry": "invariant",     "role": "gate",  "cuc_op": "SHA256_SEAL",       "rule": "invariant: compute & verify Web Crypto SHA-256 hash" },
+    { "id": 32, "glyph": "ᛥ", "unicode": "U+16E5", "name": "Speculum", "aett": 4, "symmetry": "invariant",     "role": "gate",  "cuc_op": "BIDIRECTIONAL_CHK", "rule": "invariant: verify backward consistency with root CIF" }
+  ]
+}

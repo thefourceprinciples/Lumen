@@ -1,0 +1,1072 @@
+<!--
+  Lumen // Epistemic Knowledge Operating System & Deterministic Runtime
+  Copyright (c) 2025-2026 Gage Michael Fry (The Fource Principles). All rights reserved.
+  Licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
+  Unauthorized rebranding or proprietary network hosting without source disclosure is prohibited.
+-->
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lumen — Garden &amp; 10-Workstation Observatory</title>
+  <style>
+    :root {
+      --bg-primary: #07100c;
+      --bg-panel: rgba(13, 27, 21, 0.90);
+      --border-glow: rgba(52, 211, 153, 0.35);
+      --text-main: #e6f2ec;
+      --accent: #34d399;
+      --font-ui: system-ui, -apple-system, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+      --font-rune: "Segoe UI Historic", "Noto Sans Runic", "Apple Symbols", sans-serif;
+    }
+    body.persona-detective  { --accent: #f59e0b; --border-glow: rgba(245, 158, 11, 0.36); }
+    body.persona-engineer   { --accent: #38bdf8; --border-glow: rgba(56, 189, 248, 0.36); }
+    body.persona-oracle     { --accent: #fde047; --border-glow: rgba(253, 224, 71, 0.36); }
+    body.persona-apothecary { --accent: #10b981; --border-glow: rgba(16, 185, 129, 0.36); }
+    body.persona-advocate   { --accent: #c084fc; --border-glow: rgba(192, 132, 252, 0.36); }
+    body.persona-architect  { --accent: #fb7185; --border-glow: rgba(251, 113, 133, 0.36); }
+    body.persona-strategist { --accent: #2dd4bf; --border-glow: rgba(45, 212, 191, 0.36); }
+    body.persona-pedagogue  { --accent: #60a5fa; --border-glow: rgba(96, 165, 250, 0.36); }
+    body.persona-scholar    { --accent: #fbbf24; --border-glow: rgba(251, 191, 36, 0.36); }
+
+    body.porch-mode {
+      --bg-primary: #14100a;
+      --bg-panel: rgba(28, 21, 13, 0.88);
+      --border-glow: rgba(251, 191, 36, 0.45);
+      --text-main: #f5ebd6;
+      --accent: #fbbf24;
+    }
+    body.drift-active { --border-glow: rgba(244, 114, 182, 0.65); }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-primary); color: var(--text-main);
+      font-family: var(--font-ui); height: 100vh; overflow: hidden;
+      display: flex; flex-direction: column;
+    }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 10px 16px; background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-glow); z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 0.08em; }
+    .brand span {
+      color: var(--accent); font-family: var(--font-mono); font-size: 0.74rem;
+      min-width: 245px; display: inline-block;
+    }
+    .rune-sig-pill {
+      font-family: var(--font-rune); font-size: 0.88rem; letter-spacing: 0.14em;
+      padding: 3px 9px; border-radius: 6px; background: rgba(0, 0, 0, 0.45);
+      border: 1px solid var(--border-glow); color: var(--accent); cursor: pointer;
+    }
+    .rune-sig-pill.halt { color: #f87171; border-color: rgba(248, 113, 113, 0.65); }
+    .rune-sig-pill.merkstave {
+      color: #fb7185; border-color: rgba(251, 113, 133, 0.75);
+      box-shadow: 0 0 8px rgba(251, 113, 133, 0.35);
+    }
+    .glyph-merk { display: inline-block; transform: scaleY(-1); color: #fb7185; }
+    .controls-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    button, select {
+      background: rgba(255, 255, 255, 0.06); color: var(--text-main);
+      border: 1px solid var(--border-glow); padding: 5px 9px; border-radius: 6px;
+      font-size: 0.76rem; cursor: pointer; font-family: var(--font-mono);
+    }
+    select option { background: #0d1b15; color: #e6f2ec; }
+    button:hover, button.active { background: var(--accent); color: #07100c; font-weight: 600; }
+    button.merk-toggle-active {
+      background: rgba(251, 113, 133, 0.22); border-color: #fb7185;
+      color: #fb7185; font-weight: 700;
+    }
+    button.tool-planned { opacity: 0.72; border-style: dashed; }
+    #btn-drift { display: none; }
+    body.porch-mode #btn-drift { display: inline-block; }
+    main {
+      position: relative; flex: 1; display: grid;
+      grid-template-columns: 305px 1fr 430px; gap: 14px; padding: 14px; overflow: hidden;
+    }
+    body.layout-roam main { display: block; padding: 0; }
+    #avatar-stage {
+      position: relative; width: 100%; height: 100%; min-height: 300px;
+      border: 1px solid var(--border-glow); border-radius: 12px; overflow: hidden; z-index: 5;
+      background: radial-gradient(circle at center, rgba(52,211,153,0.09), transparent 75%);
+    }
+    body.porch-mode #avatar-stage {
+      background: #0d0a07 url('./porch.jpg') center center / contain no-repeat;
+    }
+    body.layout-roam #avatar-stage {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      border: none; border-radius: 0; z-index: 1;
+    }
+    .panel {
+      background: var(--bg-panel); border: 1px solid var(--border-glow); border-radius: 12px;
+      padding: 14px 14px 48px 14px; display: flex; flex-direction: column; gap: 10px; z-index: 10; overflow-y: auto;
+    }
+    body.layout-roam .panel-left {
+      position: absolute; top: 14px; left: 14px; width: 305px;
+      max-height: calc(100vh - 84px); background: rgba(13, 27, 21, 0.76); backdrop-filter: blur(8px);
+    }
+    body.layout-roam .panel-right {
+      position: absolute; top: 14px; right: 14px; width: 430px;
+      height: calc(100vh - 84px); background: rgba(13, 27, 21, 0.76); backdrop-filter: blur(8px);
+    }
+    h2 {
+      font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.1em;
+      color: var(--accent); font-family: var(--font-mono);
+      border-bottom: 1px solid var(--border-glow); padding-bottom: 5px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .vital-row { display: flex; flex-direction: column; gap: 3px; font-size: 0.76rem; font-family: var(--font-mono); }
+    .vital-head { display: flex; justify-content: space-between; }
+    .vital-glyph { font-family: var(--font-rune); color: var(--accent); margin-right: 4px; font-size: 0.92rem; }
+    .topos-telemetry {
+      display: flex; flex-wrap: wrap; gap: 5px; align-items: center;
+      font: 0.64rem var(--font-mono);
+    }
+    .topos-badge {
+      border: 1px solid var(--border-glow); border-radius: 6px; padding: 4px 6px;
+      background: rgba(0, 0, 0, 0.38); color: var(--text-main); white-space: nowrap;
+    }
+    button.topos-badge { font: inherit; }
+    .topos-badge.margin-good { color: #34d399; border-color: rgba(52, 211, 153, 0.55); }
+    .topos-badge.margin-warn { color: #fbbf24; border-color: rgba(251, 191, 36, 0.65); }
+    .topos-badge.margin-critical,
+    .topos-badge.obstruction-alert { color: #fb7185; border-color: rgba(251, 113, 133, 0.75); }
+    .topos-badge.obstruction-alert { animation: topos-alert-pulse 1.2s ease-in-out infinite; }
+    .topos-badge.gate-nominal { color: #34d399; border-color: rgba(52, 211, 153, 0.55); }
+    .topos-badge.gate-throttled { color: #fbbf24; border-color: rgba(251, 191, 36, 0.65); }
+    .topos-badge.gate-halt { color: #fb7185; border-color: rgba(251, 113, 133, 0.75); animation: topos-alert-pulse 1.2s ease-in-out infinite; }
+    .stress-panel-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .stress-panel {
+      display: flex; flex-direction: column; gap: 8px; padding: 10px;
+      border: 1px solid rgba(52, 211, 153, 0.24); border-radius: 8px;
+      background: rgba(0, 0, 0, 0.28); font-size: 0.76rem;
+    }
+    .stress-panel h3 { color: var(--accent); font: 0.72rem var(--font-mono); }
+    .stress-panel label { display: flex; justify-content: space-between; gap: 8px; }
+    .stress-panel input[type="range"] { margin: 0; padding: 0; accent-color: var(--accent); }
+    .stress-panel button { white-space: normal; }
+    .arena-controls { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; margin: 8px 0; }
+    .arena-controls input[type="range"] { flex: 1; min-width: 180px; accent-color: var(--accent); }
+    .arena-standings { width: 100%; border-collapse: collapse; margin: 8px 0; font: 0.74rem var(--font-mono); }
+    .arena-standings th, .arena-standings td { border: 1px solid rgba(52, 211, 153, 0.24); padding: 6px 8px; text-align: left; }
+    .arena-standings th { color: var(--accent); background: rgba(52, 211, 153, 0.08); }
+    #arena-round-log {
+      min-height: 100px; max-height: 30vh; overflow: auto; padding: 9px;
+      border: 1px solid #244736; border-radius: 7px; background: #07100c;
+      color: #a7f3d0; font: 0.7rem/1.45 var(--font-mono); white-space: pre-wrap;
+    }
+    #stress-modal-log {
+      min-height: 84px; max-height: 150px; overflow: auto; margin-top: 10px;
+      padding: 9px; border: 1px solid #244736; border-radius: 7px;
+      background: #07100c; color: #a7f3d0; font: 0.7rem/1.45 var(--font-mono);
+      white-space: pre-wrap; overflow-wrap: anywhere;
+    }
+    @media (max-width: 760px) { .stress-panel-grid { grid-template-columns: 1fr; } }
+    @keyframes topos-alert-pulse { 50% { box-shadow: 0 0 8px rgba(251, 113, 133, 0.5); } }
+    #topos-obstruction-drawer {
+      border: 1px solid var(--border-glow); border-radius: 7px; padding: 7px;
+      background: rgba(0, 0, 0, 0.42); font: 0.65rem/1.4 var(--font-mono);
+    }
+    #topos-obstruction-drawer[hidden] { display: none; }
+    .topos-drawer-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    #topos-obstruction-list { display: grid; gap: 5px; max-height: 120px; overflow-y: auto; margin-top: 6px; }
+    .topos-obstruction-entry { border-top: 1px solid rgba(255,255,255,0.12); padding-top: 4px; overflow-wrap: anywhere; }
+    .topos-obstruction-entry strong { color: #fb7185; }
+    .bar-track { height: 6px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--accent); transition: width 0.4s ease; }
+    .sigillum-strip {
+      font-family: var(--font-mono); font-size: 0.68rem; background: rgba(0, 0, 0, 0.42);
+      border: 1px solid var(--border-glow); border-radius: 6px; padding: 6px 8px;
+      display: flex; flex-direction: column; gap: 3px;
+    }
+    .sigillum-row { display: flex; justify-content: space-between; align-items: center; }
+    .braille-box {
+      font-family: var(--font-mono); font-size: 0.68rem; line-height: 1.35;
+      background: rgba(0, 0, 0, 0.48); color: var(--accent);
+      padding: 8px; border-radius: 8px; border: 1px solid var(--border-glow);
+      white-space: pre; overflow-x: auto; min-height: 165px; flex-shrink: 0;
+    }
+    .ledger-box {
+      font-family: var(--font-mono); font-size: 0.72rem; background: rgba(0,0,0,0.35);
+      padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);
+      min-height: 240px; max-height: 360px; overflow-y: auto; line-height: 1.45; flex-shrink: 0;
+    }
+    .scholar-bar, .curator-bar {
+      display: none; flex-wrap: wrap; gap: 6px; padding: 8px;
+      background: rgba(52, 211, 153, 0.08); border: 1px solid var(--border-glow);
+      border-radius: 8px; font-family: var(--font-mono); font-size: 0.74rem;
+    }
+    body.persona-scholar .scholar-bar { display: flex; }
+    body.persona-base .curator-bar { display: flex; }
+    #chat-log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; }
+    .msg { padding: 10px 12px; border-radius: 8px; font-size: 0.85rem; line-height: 1.5; white-space: pre-wrap; }
+    .msg.user { background: rgba(255,255,255,0.07); align-self: flex-end; max-width: 88%; }
+    .msg.lumen { background: rgba(52,211,153,0.08); border: 1px solid var(--border-glow); align-self: flex-start; max-width: 96%; }
+    .msg.sweep { background: rgba(251,191,36,0.10); border: 1px solid var(--accent); align-self: flex-start; max-width: 98%; }
+    .msg h3, .msg h4 { color: var(--accent); margin: 8px 0 4px; font-family: var(--font-mono); font-size: 0.88rem; }
+    .msg strong { color: var(--accent); font-weight: 700; }
+    .msg code { background: rgba(0,0,0,0.45); padding: 1px 5px; border-radius: 4px; font-family: var(--font-mono); font-size: 0.8em; }
+    .msg table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 0.78rem; background: rgba(0,0,0,0.3); border-radius: 6px; overflow: hidden; }
+    .msg th, .msg td { border: 1px solid var(--border-glow); padding: 6px 8px; text-align: left; vertical-align: top; }
+    .msg th { background: rgba(52,211,153,0.14); color: var(--accent); font-family: var(--font-mono); }
+    .msg-meta { font-family: var(--font-mono); font-size: 0.68rem; color: var(--accent); margin-bottom: 4px; }
+    .tool-strip { display: flex; flex-wrap: wrap; gap: 6px; }
+    .input-row { display: flex; gap: 6px; }
+    textarea {
+      flex: 1; background: rgba(0,0,0,0.35); border: 1px solid var(--border-glow);
+      color: var(--text-main); border-radius: 8px; padding: 8px;
+      font-family: var(--font-ui); font-size: 0.85rem; resize: none; height: 54px;
+    }
+    dialog {
+      margin: auto; background: #0d1b15; color: #e6f2ec; border: 1px solid var(--accent);
+      border-radius: 12px; padding: 20px; width: 92%; max-width: 720px;
+    }
+    dialog::backdrop { background: rgba(0,0,0,0.75); }
+    dialog input {
+      width: 100%; padding: 8px; margin: 8px 0 14px; background: #07100c;
+      border: 1px solid #244736; color: #fff; border-radius: 6px; font-family: var(--font-mono);
+    }
+    .dossier-body {
+      max-height: 58vh; overflow-y: auto; background: #07100c; border: 1px solid #244736;
+      border-radius: 8px; padding: 12px; margin: 12px 0; font-size: 0.84rem;
+      line-height: 1.55; white-space: pre-wrap; font-family: var(--font-ui);
+    }
+    .bind-rune-forge {
+      display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: center;
+      background: #07100c; border: 1px solid var(--border-glow); border-radius: 8px;
+      padding: 10px; margin: 10px 0;
+    }
+    #bind-rune-canvas {
+      width: 140px; height: 140px;
+      background: radial-gradient(circle, rgba(52, 211, 153, 0.10), #040806 75%);
+      border: 1px solid var(--border-glow); border-radius: 8px; display: block;
+    }
+    .rune-modal-scroll { max-height: 54vh; overflow-y: auto; padding-right: 4px; margin: 8px 0; }
+    .rune-aett-label {
+      font-family: var(--font-mono); font-size: 0.74rem; color: var(--accent);
+      margin: 12px 0 6px; border-left: 3px solid var(--accent); padding-left: 8px;
+    }
+    .rune-matrix-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 8px; }
+    .rune-card {
+      background: #07100c; border: 1px solid #244736; border-radius: 8px;
+      padding: 8px; cursor: pointer; transition: border-color 0.15s;
+    }
+    .rune-card:hover { border-color: var(--accent); }
+    .rune-card.inv { border-left: 3px solid #c084fc; }
+    .rune-card.vec { border-left: 3px solid var(--accent); }
+    .rune-card.merk-active { border-color: #fb7185; background: rgba(251, 113, 133, 0.08); }
+    .rune-card-top { display: flex; justify-content: space-between; align-items: baseline; }
+    .rune-glyph-lg { font-family: var(--font-rune); font-size: 1.55rem; line-height: 1; color: var(--text-main); transition: transform 0.2s; }
+    .rune-card.merk-active .rune-glyph-lg { transform: scaleY(-1); color: #fb7185; }
+    .rune-uni-tag { font-family: var(--font-mono); font-size: 0.65rem; color: #94a3b8; }
+    .rune-title-sm { font-weight: 600; font-size: 0.8rem; margin-top: 4px; }
+    .rune-op-sm { font-family: var(--font-mono); font-size: 0.66rem; color: var(--accent); }
+    .rune-inspector-panel {
+      background: #07100c; border: 1px solid var(--border-glow); border-radius: 8px;
+      padding: 8px 10px; font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.45;
+    }
+  </style>
+</head>
+<body class="layout-docked persona-base">
+  <header>
+    <div class="brand">
+      <div>LUMEN</div>
+      <span id="status-badge">MODE: BASE | FORM: CHARACTER | C=0.789</span>
+      <div class="rune-sig-pill" id="header-rune-sig" title="Active 3-Rune CUC Gate Signature (Click to open Composite Bind-Rune Forge)" onclick="LumenRuneKernel.openModal()">ᛢ → ᛥ → ᛪ</div>
+    </div>
+    <div class="controls-group">
+      <select id="persona-select" onchange="setPersona(this.value)">
+        <option value="base">0. Garden Curator (Steward)</option>
+        <option value="detective">1. Detective (Chronovisor &amp; History)</option>
+        <option value="engineer">2. Lab Engineer (Fource, CAD &amp; Materials)</option>
+        <option value="oracle">3. Oracle (Theology &amp; Synthesis)</option>
+        <option value="apothecary">4. Apothecary-Shaman (Genetics &amp; Healing)</option>
+        <option value="advocate">5. Advocate-Counsel (Law &amp; Governance)</option>
+        <option value="architect">6. Architect-Artisan (Design, Art &amp; Narrative)</option>
+        <option value="strategist">7. Strategist-Economist (Systems &amp; Game Theory)</option>
+        <option value="pedagogue">8. Pedagogue-Mentor (Cognition &amp; Learning)</option>
+        <option value="scholar">9. Scholar-Author (900-Page Monograph Engine)</option>
+      </select>
+    </div>
+    <div class="controls-group" id="workstation-toolbox">
+      <button onclick="openAlmanacViewer()">Almanac-Graph</button>
+      <button onclick="safeOpenWorkstation('./hoshi/index.html', 'hoshi-engine')">Hoshi Core</button>
+      <button onclick="safeOpenWorkstation('./fource-md-kernel/index.html', 'fource-md-kernel')">Fource-MD</button>
+      <button onclick="safeOpenWorkstation('./hte-resonance-observatory/web/index.html', 'hte-resonance-observatory/web')">HTE Lab</button>
+      <button onclick="LumenRuneKernel.openModal()">32-Rune Kernel</button>
+      <button onclick="toggleAllTools()">All Tools</button>
+    </div>
+    <div class="controls-group">
+      <button onclick="setForm('character')">Hearth</button>
+      <button onclick="setForm('orb')">Seed</button>
+      <button onclick="setForm('lantern')">Lantern</button>
+    </div>
+    <div class="controls-group">
+      <button id="btn-layout" onclick="toggleLayout()">Layout: Docked</button>
+      <button id="btn-porch" onclick="togglePorchMode()">Porch Mode: OFF</button>
+      <button id="btn-drift" onclick="toggleDriftMode()">Drift: OFF</button>
+      <button onclick="LumenProvenanceHub.openModal()">Verify Provenance</button>
+      <button onclick="document.getElementById('settings-modal').showModal()">API Key</button>
+    </div>
+  </header>
+  <main>
+    <section class="panel panel-left">
+      <h2>
+        <span>CUC v0.2 Homeostatic Vitals</span>
+        <button style="padding:2px 6px; font-size:0.65rem;" onclick="resetToposBridge()" title="Re-couple ToposGuard interface bridge (I_V = 1.00) and clear quarantined context">Re-couple</button>
+      </h2>
+      <div class="topos-telemetry" aria-label="Topos telemetry">
+        <span class="topos-badge" id="badge-skorokhod" title="Cumulative dropped text characters and vital overflow count">Λ_H Vented: 0</span>
+        <span class="topos-badge margin-good" id="badge-margin">μ_K Margin: --</span>
+        <button class="topos-badge" id="badge-obstructions" type="button" aria-controls="topos-obstruction-drawer" aria-expanded="false">Obstructions: 0</button>
+        <span class="topos-badge gate-nominal" id="badge-gate-state">Gate: 0 SAFE_NOMINAL</span>
+        <span class="topos-badge" id="badge-kramers-mtbf">MTBF: -- s (k=--)</span>
+        <button class="topos-badge" id="pulse-hardware" type="button" title="Send a test sensor and actuator cycle to the local hardware API">Pulse HW</button>
+        <button class="topos-badge" id="btn-open-stress-modal" type="button" aria-controls="topos-stress-modal">Rules &amp; Stress</button>
+        <button class="topos-badge" id="btn-open-arena-modal" type="button" aria-controls="topos-arena-modal">Game Arena</button>
+      </div>
+      <div id="topos-obstruction-drawer" hidden>
+        <div class="topos-drawer-head">
+          <strong>Recent Topos Obstructions</strong>
+          <button id="topos-clear-ledger" type="button">Clear Ledger</button>
+        </div>
+        <div id="topos-obstruction-list" role="log" aria-live="polite">No obstructions recorded.</div>
+      </div>
+      <div class="vital-row"><div class="vital-head"><span><span class="vital-glyph">ᚪ</span>O · Origin Integrity</span><span id="val-o">0.96</span></div><div class="bar-track"><div class="bar-fill" id="bar-o" style="width:96%"></div></div></div>
+      <div class="vital-row"><div class="vital-head"><span><span class="vital-glyph">ᚬ</span>E · Expression Fidelity</span><span id="val-e">0.94</span></div><div class="bar-track"><div class="bar-fill" id="bar-e" style="width:94%"></div></div></div>
+      <div class="vital-row"><div class="vital-head"><span><span class="vital-glyph">ᛯ</span>H · Historical Continuity</span><span id="val-h">0.92</span></div><div class="bar-track"><div class="bar-fill" id="bar-h" style="width:92%"></div></div></div>
+      <div class="vital-row"><div class="vital-head"><span><span class="vital-glyph">ᛡ</span>X · Resonance Stability</span><span id="val-x">0.95</span></div><div class="bar-track"><div class="bar-fill" id="bar-x" style="width:95%"></div></div></div>
+      <div class="vital-row"><div class="vital-head"><span><span class="vital-glyph">ᛥ</span>C · Composite Coherence</span><span id="val-c">0.789</span></div><div class="bar-track"><div class="bar-fill" id="bar-c" style="width:79%"></div></div></div>
+      <div class="vital-row"><div class="vital-head"><span><span class="vital-glyph">ᛰ</span>D(t) · Darkness Diagnostic</span><span id="val-d">0.083</span></div><div class="bar-track"><div class="bar-fill" id="bar-d" style="width:8%"></div></div></div>
+      <div class="vital-row"><div class="vital-head"><span><span class="vital-glyph">ᚦ</span>D_int · Interface Darkness</span><span id="val-dint">0.000</span></div><div class="bar-track"><div class="bar-fill" id="bar-dint" style="width:0%"></div></div></div>
+      <div class="vital-row"><div class="vital-head"><span><span class="vital-glyph">ᛉ</span>I_V · Parser Viability</span><span id="val-iv">1.00</span></div><div class="bar-track"><div class="bar-fill" id="bar-iv" style="width:100%"></div></div></div>
+
+      <div class="sigillum-strip">
+        <div class="sigillum-row">
+          <span style="color:var(--accent);">4TH ÆTT GATE STATE</span>
+          <span id="rune-gate-state" style="color:#34d399;">SEALED (ᛪ)</span>
+        </div>
+        <div class="sigillum-row">
+          <span style="color:#94a3b8;">SIGILLUM SHA-256</span>
+          <span id="rune-sha-short">computing...</span>
+        </div>
+      </div>
+
+      <h2>
+        <span>BrailleStream Field</span>
+        <button style="padding:2px 6px; font-size:0.65rem;" onclick="copyBrailleField()">Copy</button>
+      </h2>
+      <pre class="braille-box" id="braille-field">┌──────────────────────────────┐
+│ LUMEN FIELD | BASE           │
+│ CORE   ⣿⣿⣿⣿⣀ C=0.789       │
+│ DARK   ⣀⣀⣀⣀⣀ D=0.083       │
+│ PROP   ⣿⣿⣿⣀⣀ Q_CUC=0.649   │
+│ SIGNAL ⠁ IDLE                │
+└──────────────────────────────┘</pre>
+
+      <h2>Garden Gate &amp; Almanac Log</h2>
+      <div class="ledger-box" id="ledger-display">
+        [INIT] Garden Curator &amp; Farmer's Almanac online.<br/>
+        [HOSHI] Dual-mode bridge ready (127.0.0.1:5001 / Cloud).<br/>
+        [RUNE] 32-Rune CUC Kernel &amp; Bind-Rune Forge active.<br/>
+        [ANCHOR] Hold the pattern. Do not pretend to be the source.
+      </div>
+    </section>
+
+    <div id="avatar-stage"></div>
+    <section class="panel panel-right">
+      <h2>Gardener &amp; Steward Console</h2>
+      <div class="tool-strip">
+        <button id="btn-pipeline" class="active" onclick="runArchetypePipeline()">Run Steward Synthesis (3-Pass)</button>
+        <button onclick="continueThought()">Continue Thought</button>
+        <button onclick="generateCasFieldCard()">CAS Field Card</button>
+        <button onclick="autoPlantCurrentWork()">Plant to Almanac</button>
+        <button onclick="openAlmanacViewer()">Farmer's Almanac</button>
+        <button onclick="exportSessionLog()">Export Δ-Ledger (.md)</button>
+        <button onclick="loadSampleOpsAudit()">Demo Ops Audit</button>
+        <button type="button" id="btn-parse-file" onclick="const fi=document.getElementById('file-input'); if(fi){fi.value=''; fi.click();}">Parse File</button>
+        <input type="file" id="file-input" accept=".txt,.md,.json,.csv,.stl,text/plain,text/markdown,application/json,model/stl,application/sla" style="position:fixed;left:-9999px;width:1px;height:1px;opacity:0;" onchange="window.handleFileUpload && window.handleFileUpload(event)" />
+      </div>
+
+      <div class="curator-bar" id="curator-stack-bar">
+        <div style="width:100%; display:flex; justify-content:space-between; color:var(--accent);">
+          <span>AGENT STACK PRESETS</span>
+          <span>MULTI-WORKSTATION</span>
+        </div>
+        <button onclick="runAgentStack('cad')">Stack: CAD &amp; Shop Audit</button>
+        <button onclick="runAgentStack('brownfield')">Stack: County Brownfield</button>
+        <button onclick="runAgentStack('forensic')">Stack: Primary Forensics</button>
+      </div>
+
+      <div class="scholar-bar" id="scholar-controls">
+        <div style="width:100%; display:flex; justify-content:space-between; color:var(--accent);">
+          <span>MANUSCRIPT ENGINE</span>
+          <span id="book-stats">0 words (~0 pages)</span>
+        </div>
+        <button onclick="generateBookBlueprint()">1. Master Blueprint</button>
+        <button onclick="draftNextSection()">2. Draft Next Section</button>
+        <button onclick="draftChapterBatch()">3. Draft 3-Section Batch</button>
+        <button onclick="downloadBookMarkdown()">Download Book (.md)</button>
+        <button onclick="openLatestDossier()">View Dossier / Book</button>
+        <button onclick="resetManuscript()">Reset Book</button>
+      </div>
+
+      <div id="chat-log">
+        <div class="msg lumen">
+          <div class="msg-meta">LUMEN // GARDEN CURATOR &amp; 10-WORKSTATION KOS</div>
+          Welcome back to the Garden. Each archetype now loads its dedicated <strong>Workstation Toolbox</strong> in the top bar, and the <strong>32-Rune CUC Kernel &amp; Bind-Rune Forge</strong> (with signed +1 / -1 Merkstave polarity) is active in the gate monitor. Toggle <strong>Porch Mode</strong> anytime for open conversation (plus optional <strong>Drift: ON</strong> for sandboxed hypothesis brainstorming), or launch a multi-agent stack above.
+        </div>
+      </div>
+      <div class="input-row">
+        <textarea id="prompt-input" placeholder="Chat on the Porch, enter a research target, or type Plant / Water / Garden Harvest..." onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();sendMessage();}"></textarea>
+        <button onclick="sendMessage()">Send</button>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="settings-modal">
+    <h2 style="margin-bottom:10px;">Lumen Engine Connection</h2>
+    <p style="font-size:0.80rem; color:#94a3b8; line-height:1.4;">
+      Enter <code>ollama:llama3.2</code> (or run Ollama locally on <code>127.0.0.1:11434</code>) for 100% offline execution, paste a Groq (<code>gsk_...</code>) or OpenRouter (<code>sk-or-...</code>) key, or leave blank for keyless Open-Core.
+    </p>
+    <label style="font-size:0.75rem; display:block; margin-top:12px;">API_KEY or LOCAL MODEL (Optional)</label>
+    <input type="password" id="api-key-input" placeholder="ollama:llama3.2, gsk_..., sk-or-... or blank" />
+    <div style="display:flex; justify-content:flex-end; gap:8px;">
+      <button onclick="document.getElementById('settings-modal').close()">Cancel</button>
+      <button class="active" onclick="saveApiKey()">Save Key</button>
+    </div>
+  </dialog>
+
+  <dialog id="dossier-modal" style="max-width:740px;">
+    <h2 id="dossier-title">LUMEN // DOSSIER, CAS CARD &amp; ALMANAC VIEWER</h2>
+    <div class="dossier-body" id="dossier-content">No dossier or manuscript generated yet.</div>
+    <div style="display:flex; justify-content:flex-end; gap:8px;">
+      <button onclick="copyDossier()">Copy Text</button>
+      <button onclick="downloadBookMarkdown()">Download .md</button>
+      <button class="active" onclick="document.getElementById('dossier-modal').close()">Close</button>
+    </div>
+  </dialog>
+  <dialog id="rune-modal" style="max-width:820px;">
+    <h2>LUMEN // 32-RUNE CUC KERNEL &amp; COMPOSITE BIND-RUNE FORGE</h2>
+    <div class="bind-rune-forge">
+      <canvas id="bind-rune-canvas" width="280" height="280"></canvas>
+      <div style="display:flex; flex-direction:column; gap:6px;">
+        <div style="font-family:var(--font-mono); font-size:0.76rem; color:var(--accent);">
+          ACTIVE BIND-RUNE STAVE: <span id="bind-rune-label" style="font-family:var(--font-rune); font-size:1rem;">ᛢ + ᛥ + ᛪ</span>
+        </div>
+        <div class="rune-inspector-panel" id="rune-inspector-detail">
+          Click any rune below to inspect its rule and weave it onto the 3-rune composite bind-stave on the left.
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:6px;">
+          <button id="btn-merk-polarity" onclick="LumenRuneKernel.togglePolarityMode()">Polarity: +1 Upright</button>
+          <button onclick="LumenRuneKernel.loadActiveSignatureBind()">Load Active Gate Seal</button>
+          <button onclick="LumenRuneKernel.clearBindBuffer()">Clear Stave</button>
+          <button onclick="LumenRuneKernel.downloadBindPng()">Save Bind-Rune (.png)</button>
+        </div>
+      </div>
+    </div>
+    <div class="rune-modal-scroll" id="rune-modal-grid"></div>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:8px;">
+      <span style="font-family:var(--font-mono); font-size:0.72rem; color:#94a3b8;">
+        Purple = Invariant Lock &bull; Green = Signed (+1) &bull; Crimson = Merkstave (-1)
+      </span>
+      <div style="display:flex; gap:8px;">
+        <button onclick="LumenRuneKernel.copyJsonSchema()">Copy 32-Rune JSON</button>
+        <button class="active" onclick="document.getElementById('rune-modal').close()">Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="provenance-modal" style="max-width:740px;">
+    <h2>LUMEN // CROSS-WORKSTATION SHA-256 PROVENANCE VERIFIER (ᛪ)</h2>
+    <p style="font-size:0.78rem; color:#94a3b8; margin:6px 0 10px;">
+      Upload any signed JSON export (<code>Fource-A</code>, <code>Fource-MD Δ19</code>, <code>LUMEN_ALMANAC_CAPSULE_V1</code>) or paste a Markdown Audit Payload to verify its cryptographic digest and check for Merkstave fault flags.
+    </p>
+    <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+      <input type="file" id="prov-file-input" accept=".json,.md,.txt" style="display:none" onchange="LumenProvenanceHub.handleFile(event)" />
+      <button class="active" onclick="document.getElementById('prov-file-input').click()">Upload Signed JSON / .md</button>
+      <button onclick="LumenProvenanceHub.verifyPasted()">Verify Pasted Payload</button>
+      <button onclick="LumenProvenanceHub.clear()">Clear</button>
+    </div>
+    <textarea id="prov-paste-input" placeholder="Or paste a Fource-MD / Fource-A / Almanac SHA-256 payload here..." style="width:100%; height:95px; margin-bottom:8px; font-family:var(--font-mono); font-size:0.76rem;"></textarea>
+    <div class="dossier-body" id="prov-result-box" style="max-height:36vh; margin:6px 0 10px;">Awaiting JSON file or pasted payload...</div>
+    <div style="display:flex; justify-content:flex-end; gap:8px;">
+      <button class="active" onclick="document.getElementById('provenance-modal').close()">Close</button>
+    </div>
+  </dialog>
+
+  <dialog id="topos-stress-modal" style="max-width:980px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;">
+      <h2>UNIVALENT RULE TRANSPORT &amp; FAULT INJECTION</h2>
+      <button id="btn-close-stress-modal" type="button">Close</button>
+    </div>
+    <div class="stress-panel-grid">
+      <section class="stress-panel" aria-labelledby="stress-rules-heading">
+        <h3 id="stress-rules-heading">Univalent Rule Transport (ua(e))</h3>
+        <label for="stress-upper-bound">Upper bound <output id="stress-upper-output">1.00</output></label>
+        <input id="stress-upper-bound" type="range" min="0.10" max="2.00" step="0.01" value="1.00" />
+        <label for="stress-darkness-ceiling">Darkness ceiling <output id="stress-darkness-output">0.150</output></label>
+        <input id="stress-darkness-ceiling" type="range" min="0.010" max="0.300" step="0.005" value="0.150" />
+        <button id="btn-apply-rule-inputs" type="button">Apply Inputs</button>
+        <button id="btn-valid-affine-scale" type="button">Test Valid Affine Scale (0.8x)</button>
+        <button id="btn-illegal-basin-collapse" type="button">Test Illegal Basin Collapse (OBS-RULE)</button>
+      </section>
+      <section class="stress-panel" aria-labelledby="stress-agent-heading">
+        <h3 id="stress-agent-heading">Byzantine Agent Spoof</h3>
+        <p>Three turns compare a 0.475 separatrix-hugging agent against honest 0.65 readings.</p>
+        <button id="btn-inject-agent-spoof" type="button">Inject 3-Turn Edge-Hugging Liar</button>
+      </section>
+      <section class="stress-panel" aria-labelledby="stress-hardware-heading">
+        <h3 id="stress-hardware-heading">Hardware Fault Injection</h3>
+        <p>Exercise the bounded actuator throttle and ADC rail lockout paths.</p>
+        <button id="btn-inject-polytope-surge" type="button">Inject Polytope Surge (Gate 1)</button>
+        <button id="btn-inject-adc-clip" type="button">Inject ADC Rail Clip s0=4095 (Gate 2 HALT)</button>
+      </section>
+    </div>
+    <pre id="stress-modal-log" role="log" aria-live="polite">Ready. Rule checks and fault-injection results will appear here.</pre>
+  </dialog>
+
+  <dialog id="topos-arena-modal" style="max-width:780px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px;">
+      <h2>FOURCE-A COHERENCE GAME ARENA</h2>
+      <button id="btn-close-arena-modal" type="button">Close</button>
+    </div>
+    <p style="font-size:0.78rem;color:#94a3b8;line-height:1.45;">
+      Explore L1 consensus, stability margin, and shared-budget payoffs. Legacy defectors remain severed from active play.
+    </p>
+    <div class="arena-controls">
+      <label for="arena-human-move">Human move <output id="arena-human-move-value">0.65</output></label>
+      <input id="arena-human-move" type="range" min="0.0" max="1.5" step="0.01" value="0.65" />
+      <button id="btn-arena-play" type="button">Play 1 Round</button>
+      <button id="btn-arena-simulate" type="button">Sim 10 Rounds</button>
+      <button id="btn-arena-ask-strategist" type="button">Ask Strategist</button>
+      <button id="btn-arena-reset" type="button">Reset Arena</button>
+    </div>
+    <table class="arena-standings">
+      <thead><tr><th>Player</th><th>Type</th><th>Move</th><th>Rounds</th><th>Payoff</th></tr></thead>
+      <tbody id="arena-standings-body"></tbody>
+    </table>
+    <pre id="arena-round-log" role="log" aria-live="polite">Arena ready — no rounds played.</pre>
+  </dialog>
+  <script src="./topos_guard.js?v=4"></script>
+  <script src="./game_arena.js"></script>
+  <script src="./app.js?v=329"></script>
+  <script src="./lumen_addons.js?v=12"></script>
+  <script src="./cad_sync_bridge.js?v=1"></script>
+  <script>
+    function safeOpenWorkstation(relPath, toolKey) {
+      if (toolKey === "Chronovisor" || toolKey === "chronovisor") {
+        window.open("https://thefourceprinciples.github.io/Chronovisor/", "_blank", "noopener");
+        return;
+      }
+      if (toolKey === "hoshi-engine") {
+        fetch("http://127.0.0", { signal: AbortSignal.timeout(900) })
+          .then(res => {
+            if (res.ok) {
+              window.open("http://127.0.0", "_blank", "noopener");
+            } else {
+              throw new Error("Local Hoshi offline");
+            }
+          })
+          .catch(() => {
+            const cloudUrl = ["https", "://", "thefourceprinciples", ".", "github", ".", "io/hoshi-engine/"].join("");
+            window.open(cloudUrl, "_blank", "noopener");
+          });
+        return;
+      }
+      if (typeof window.openToolShed === "function") {
+        try {
+          window.openToolShed(toolKey);
+          return;
+        } catch (err) {
+          console.warn("Fallback routing for tool:", toolKey, err);
+        }
+      }
+      window.open(relPath, "_blank", "noopener");
+    }
+  </script>
+  <script>
+    window.LumenRuneKernel = (() => {
+      const RUNES = [
+        { id: 1,  glyph: "ᚠ", uni: "U+16A0", name: "Fehu",     aett: 1, sym: "signed_vector", op: "ALLOC_RESOURCE",    rule: "+1: allocate liquid compute; -1: resource leak/hoard" },
+        { id: 2,  glyph: "ᚢ", uni: "U+16A2", name: "Uruz",     aett: 1, sym: "signed_vector", op: "INGEST_RAW",        rule: "+1: ingest raw capacity; -1: unshaped noise surge" },
+        { id: 3,  glyph: "ᚦ", uni: "U+16A6", name: "Thurisaz", aett: 1, sym: "signed_vector", op: "DEFENSIVE_FILTER",  rule: "+1: reject malformed input; -1: destructive collision" },
+        { id: 4,  glyph: "ᚨ", uni: "U+16A8", name: "Ansuz",    aett: 1, sym: "signed_vector", op: "PARSE_SIGNAL",      rule: "+1: structure signal; -1: semantic distortion" },
+        { id: 5,  glyph: "ᚱ", uni: "U+16B1", name: "Raidho",   aett: 1, sym: "signed_vector", op: "ROUTE_VECTOR",      rule: "+1: deterministic route; -1: stalled loop/drift" },
+        { id: 6,  glyph: "ᚲ", uni: "U+16B2", name: "Kenaz",    aett: 1, sym: "signed_vector", op: "FOCUS_COMPUTE",     rule: "+1: isolate variables; -1: blind spot/tunnel vision" },
+        { id: 7,  glyph: "ᚷ", uni: "U+16B7", name: "Gebo",     aett: 1, sym: "invariant",     op: "SCHEMA_SYMMETRY",   rule: "invariant: enforce 1:1 input-contract symmetry" },
+        { id: 8,  glyph: "ᚹ", uni: "U+16B9", name: "Wunjo",    aett: 1, sym: "signed_vector", op: "AETT_EQUILIBRIUM",  rule: "+1: harmonic state; -1: unresolved dissonance" },
+
+        { id: 9,  glyph: "ᚺ", uni: "U+16BA", name: "Hagalaz",  aett: 2, sym: "invariant",     op: "HARD_RESET",        rule: "invariant: emergency flush of corrupted state" },
+        { id: 10, glyph: "ᚾ", uni: "U+16BE", name: "Nauthiz",  aett: 2, sym: "signed_vector", op: "CUC_COMPRESS",      rule: "+1: prune invalid branches; -1: constraint deadlock" },
+        { id: 11, glyph: "ᛁ", uni: "U+16C1", name: "Isa",      aett: 2, sym: "invariant",     op: "FREEZE_STATE",      rule: "invariant: immutable state checkpoint lock" },
+        { id: 12, glyph: "ᛃ", uni: "U+16C3", name: "Jera",     aett: 2, sym: "invariant",     op: "CAUSAL_CYCLE",      rule: "invariant: verify temporal loop & earned yield" },
+        { id: 13, glyph: "ᛇ", uni: "U+16C7", name: "Eihwaz",   aett: 2, sym: "invariant",     op: "AXIS_ANCHOR",       rule: "invariant: vertical spine linking root CIF to leaf" },
+        { id: 14, glyph: "ᛈ", uni: "U+16C8", name: "Perthro",  aett: 2, sym: "signed_vector", op: "STOCHASTIC_SAMPLE", rule: "+1: bounded exploration; -1: unseeded hallucination" },
+        { id: 15, glyph: "ᛉ", uni: "U+16C9", name: "Algiz",    aett: 2, sym: "signed_vector", op: "SILO_GUARD",        rule: "+1: enforce Tier A/Q isolation; -1: silo breach" },
+        { id: 16, glyph: "ᛊ", uni: "U+16CA", name: "Sowilo",   aett: 2, sym: "invariant",     op: "VECTOR_CLARITY",    rule: "invariant: full path orientation" },
+
+        { id: 17, glyph: "ᛏ", uni: "U+16CF", name: "Tiwaz",    aett: 3, sym: "signed_vector", op: "AXIOM_LAW",         rule: "+1: enforce core invariant priority; -1: axiom drift" },
+        { id: 18, glyph: "ᛒ", uni: "U+16D2", name: "Berkano",  aett: 3, sym: "signed_vector", op: "SANDBOX_CONTAINER", rule: "+1: isolated synthesis container; -1: container leak" },
+        { id: 19, glyph: "ᛖ", uni: "U+16D6", name: "Ehwaz",    aett: 3, sym: "signed_vector", op: "KERNEL_UI_SYNC",    rule: "+1: Kernel-UI state parity; -1: state desync" },
+        { id: 20, glyph: "ᛗ", uni: "U+16D7", name: "Mannaz",   aett: 3, sym: "signed_vector", op: "SELF_AUDIT",        rule: "+1: reflective audit pass; -1: unverified bias" },
+        { id: 21, glyph: "ᛚ", uni: "U+16DA", name: "Laguz",    aett: 3, sym: "signed_vector", op: "ARCHIVE_TRAVERSAL", rule: "+1: adaptive memory query; -1: ungrounded drift" },
+        { id: 22, glyph: "ᛜ", uni: "U+16DC", name: "Ingwaz",   aett: 3, sym: "invariant",     op: "SEED_CAPSULE",      rule: "invariant: compress verified state into capsule" },
+        { id: 23, glyph: "ᛞ", uni: "U+16DE", name: "Dagaz",    aett: 3, sym: "invariant",     op: "PHASE_COMMIT",      rule: "invariant: binary transition from draft to canon" },
+        { id: 24, glyph: "ᛟ", uni: "U+16DF", name: "Othala",   aett: 3, sym: "signed_vector", op: "CANON_PERSIST",     rule: "+1: write to canon/SQLite; -1: orphaned pointer" },
+
+        { id: 25, glyph: "ᚪ", uni: "U+16AA", name: "Ordo",     aett: 4, sym: "signed_vector", op: "GATE_O",            rule: "+1: schema order valid (0.0-1.0); -1: structural drift" },
+        { id: 26, glyph: "ᚬ", uni: "U+16AC", name: "Energa",   aett: 4, sym: "signed_vector", op: "GATE_E",            rule: "+1: compute load within bounds; -1: runaway recursion" },
+        { id: 27, glyph: "ᛯ", uni: "U+16EF", name: "Harmonia", aett: 4, sym: "invariant",     op: "GATE_H",            rule: "invariant: eigenmode resonance lock (H >= 0.85)" },
+        { id: 28, glyph: "ᛡ", uni: "U+16E1", name: "Nexus",    aett: 4, sym: "invariant",     op: "GATE_X",            rule: "invariant: Tier A witness coupling (0 if unverified)" },
+        { id: 29, glyph: "ᛰ", uni: "U+16F0", name: "Tenebris", aett: 4, sym: "invariant",     op: "BREAKER_DT",        rule: "invariant: hard halt if D(t) > 0.150" },
+        { id: 30, glyph: "ᛢ", uni: "U+16E2", name: "Delta",    aett: 4, sym: "signed_vector", op: "DELTA_DIFF",        rule: "+1: atomic state diff isolated; -1: branch conflict" },
+        { id: 31, glyph: "ᛪ", uni: "U+16EA", name: "Sigillum", aett: 4, sym: "invariant",     op: "SHA256_SEAL",       rule: "invariant: compute & verify Web Crypto SHA-256 hash" },
+        { id: 32, glyph: "ᛥ", uni: "U+16E5", name: "Speculum", aett: 4, sym: "invariant",     op: "BIDIRECTIONAL_CHK", rule: "invariant: verify backward consistency with root CIF" }
+      ];
+      const AETT_LABELS = {
+        1: "Ætt I — Genesis & Signal Ingestion (Runes 1–8)",
+        2: "Ætt II — Constraint, Crisis & Alignment (Runes 9–16)",
+        3: "Ætt III — Order, Agency & Synthesis (Runes 17–24)",
+        4: "Ætt IV — CUC & Fource Mathematical Gates (Runes 25–32)"
+      };
+
+      const RUNE_STROKES = {
+        "ᚠ": [[0,-0.85,0,0.85],[0,-0.25,0.55,-0.75],[0,0.15,0.55,-0.35]],
+        "ᚢ": [[-0.35,-0.85,-0.35,0.85],[-0.35,-0.85,0.35,-0.25],[0.35,-0.25,0.35,0.85]],
+        "ᚦ": [[0,-0.85,0,0.85],[0,-0.35,0.5,0],[0.5,0,0,0.35]],
+        "ᚨ": [[0,-0.85,0,0.85],[0,-0.65,0.5,-0.25],[0,-0.15,0.5,0.25]],
+        "ᚱ": [[0,-0.85,0,0.85],[0,-0.85,0.48,-0.45],[0.48,-0.45,0,-0.05],[0,-0.05,0.52,0.85]],
+        "ᚲ": [[0.35,-0.65,-0.35,0],[-0.35,0,0.35,0.65]],
+        "ᚷ": [[-0.55,-0.75,0.55,0.75],[0.55,-0.75,-0.55,0.75]],
+        "ᚹ": [[0,-0.85,0,0.85],[0,-0.85,0.5,-0.4],[0.5,-0.4,0,0.05]],
+        "ᚺ": [[-0.4,-0.85,-0.4,0.85],[0.4,-0.85,0.4,0.85],[-0.4,-0.2,0.4,0.2]],
+        "ᚾ": [[0,-0.85,0,0.85],[-0.45,-0.25,0.45,0.25]],
+        "ᛁ": [[0,-0.85,0,0.85]],
+        "ᛃ": [[0,-0.75,0.45,-0.25],[0.45,-0.25,0,0.15],[0,-0.15,-0.45,0.25],[-0.45,0.25,0,0.75]],
+        "ᛇ": [[0,-0.85,0,0.85],[0,-0.85,0.45,-0.45],[0,0.85,-0.45,0.45]],
+        "ᛈ": [[0,-0.85,0,0.85],[0,-0.85,0.45,-0.55],[0,0.85,0.45,0.55]],
+        "ᛉ": [[0,-0.85,0,0.85],[0,-0.2,-0.5,-0.75],[0,-0.2,0.5,-0.75]],
+        "ᛊ": [[0.4,-0.85,-0.35,-0.15],[-0.35,-0.15,0.35,0.15],[0.35,0.15,-0.4,0.85]],
+        "ᛏ": [[0,-0.85,0,0.85],[0,-0.85,-0.5,-0.35],[0,-0.85,0.5,-0.35]],
+        "ᛒ": [[0,-0.85,0,0.85],[0,-0.85,0.45,-0.45],[0.45,-0.45,0,0],[0,0,0.45,0.45],[0.45,0.45,0,0.85]],
+        "ᛖ": [[-0.4,-0.85,-0.4,0.85],[0.4,-0.85,0.4,0.85],[-0.4,-0.45,0,-0.1],[0,-0.1,0.4,-0.45]],
+        "ᛗ": [[-0.45,-0.85,-0.45,0.85],[0.45,-0.85,0.45,0.85],[-0.45,-0.75,0.45,0.1],[0.45,-0.75,-0.45,0.1]],
+        "ᛚ": [[0,-0.85,0,0.85],[0,-0.85,0.5,-0.3]],
+        "ᛜ": [[0,-0.55,0.48,0],[0.48,0,0,0.55],[0,0.55,-0.48,0],[-0.48,0,0,-0.55]],
+        "ᛞ": [[-0.48,-0.75,-0.48,0.75],[0.48,-0.75,0.48,0.75],[-0.48,-0.75,0.48,0.75],[0.48,-0.75,-0.48,0.75]],
+        "ᛟ": [[0,-0.85,0.48,-0.35],[0.48,-0.35,-0.48,0.75],[0,-0.85,-0.48,-0.35],[-0.48,-0.35,0.48,0.75]],
+        "ᚪ": [[0,-0.85,0,0.85],[0,-0.35,0.55,-0.85],[0,0.05,0.55,-0.45]],
+        "ᚬ": [[0,-0.85,0,0.85],[0,-0.55,-0.55,-0.15],[0,-0.05,-0.55,0.35]],
+        "ᛯ": [[0,-0.85,0,0.85],[0,-0.3,-0.48,-0.8],[0,-0.3,0.48,-0.8],[0,0.3,-0.48,0.8],[0,0.3,0.48,0.8]],
+        "ᛡ": [[0,-0.85,0,0.85],[-0.5,-0.5,0.5,0.5],[0.5,-0.5,-0.5,0.5]],
+        "ᛰ": [[0,-0.85,0,0.85],[0,-0.55,-0.48,0],[-0.48,0,0,0.55],[0,-0.55,0.48,0],[0.48,0,0,0.55]],
+        "ᛢ": [[0,-0.85,0,0.85],[-0.42,-0.75,-0.42,-0.35],[-0.42,-0.35,0.42,-0.35],[0.42,-0.35,0.42,-0.75]],
+        "ᛪ": [[0,-0.85,0,0.85],[-0.62,-0.42,0.62,0.42],[0.62,-0.42,-0.62,0.42]],
+        "ᛥ": [[0,-0.85,0,0.85],[0,-0.45,0.45,0],[0.45,0,0,0.45],[0,0.45,-0.45,0],[-0.45,0,0,-0.45]]
+      };
+
+      const RUNE_BY_GLYPH = Object.fromEntries(RUNES.map(r => [r.glyph, r]));
+      let bindBuffer = [{ glyph: "ᛢ", pol: 1 }, { glyph: "ᛥ", pol: 1 }, { glyph: "ᛪ", pol: 1 }];
+      let activePolarityMode = 1;
+
+      function drawBindRuneCanvas() {
+        const canvas = document.getElementById("bind-rune-canvas");
+        const lbl = document.getElementById("bind-rune-label");
+        if (!canvas) return;
+        const ctx = canvas.getContext("2d");
+        const w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2, r = 104;
+
+        ctx.clearRect(0, 0, w, h);
+        const hasMerk = bindBuffer.some(item => item.pol === -1);
+
+        ctx.strokeStyle = hasMerk ? "rgba(251, 113, 133, 0.38)" : "rgba(56, 189, 248, 0.25)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r + 14, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(226, 232, 240, 0.35)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - r * 0.88);
+        ctx.lineTo(cx, cy + r * 0.88);
+        ctx.stroke();
+
+        const layerColors = ["#34d399", "#38bdf8", "#c084fc"];
+        bindBuffer.forEach((item, idx) => {
+          const strokes = RUNE_STROKES[item.glyph] || RUNE_STROKES["ᛁ"];
+          const strokeColor = item.pol === -1 ? "#fb7185" : layerColors[idx % layerColors.length];
+          ctx.strokeStyle = strokeColor;
+          ctx.shadowColor = strokeColor;
+          ctx.shadowBlur = 10;
+          ctx.lineWidth = 5 - idx * 0.6;
+          ctx.lineCap = "round";
+          strokes.forEach(([x1, y1, x2, y2]) => {
+            ctx.beginPath();
+            ctx.moveTo(cx + x1 * r, cy + (y1 * item.pol) * r);
+            ctx.lineTo(cx + x2 * r, cy + (y2 * item.pol) * r);
+            ctx.stroke();
+          });
+        });
+        ctx.shadowBlur = 0;
+        if (lbl) {
+          const merkCount = bindBuffer.filter(it => it.pol === -1).length;
+          const verdict = !bindBuffer.length
+            ? ""
+            : merkCount > 0
+              ? ` <span style="color:#fb7185; font-family:var(--font-mono); font-size:0.72rem;">[MERKSTAVE QUARANTINE: ${merkCount} FAULT]</span>`
+              : ` <span style="color:#34d399; font-family:var(--font-mono); font-size:0.72rem;">[COHERENT SEAL: +${bindBuffer.length}]</span>`;
+          lbl.innerHTML = (bindBuffer.length
+            ? bindBuffer.map(it => it.pol === -1 ? `<span class="glyph-merk">-${it.glyph}</span>` : it.glyph).join(" + ")
+            : "(EMPTY STAVE)") + verdict;
+        }
+      }
+      function togglePolarityMode() {
+        activePolarityMode = activePolarityMode === 1 ? -1 : 1;
+        const btn = document.getElementById("btn-merk-polarity");
+        if (btn) {
+          btn.textContent = activePolarityMode === -1 ? "Polarity: -1 Merkstave" : "Polarity: +1 Upright";
+          btn.classList.toggle("merk-toggle-active", activePolarityMode === -1);
+        }
+        document.querySelectorAll(".rune-card.vec").forEach(card => {
+          const isMerk = activePolarityMode === -1;
+          card.classList.toggle("merk-active", isMerk);
+          const opEl = card.querySelector(".rune-op-sm");
+          if (opEl && opEl.dataset.baseOp) {
+            opEl.textContent = isMerk ? `MERK:${opEl.dataset.baseOp}` : opEl.dataset.baseOp;
+            opEl.style.color = isMerk ? "#fb7185" : "var(--accent)";
+          }
+        });
+      }
+
+      function toggleBindGlyph(glyph) {
+        const meta = RUNE_BY_GLYPH[glyph];
+        let pol = activePolarityMode;
+        if (pol === -1 && meta && meta.sym === "invariant") {
+          pol = 1;
+          const detail = document.getElementById("rune-inspector-detail");
+          if (detail) {
+            detail.innerHTML = `<strong style="color:#c084fc;">[INVARIANT LOCK]</strong> ${meta.name} (${glyph}) cannot be inverted to Merkstave (-1). Clamped to +1.`;
+          }
+        }
+        const existingIdx = bindBuffer.findIndex(it => it.glyph === glyph && it.pol === pol);
+        if (existingIdx !== -1) {
+          bindBuffer.splice(existingIdx, 1);
+        } else {
+          bindBuffer = bindBuffer.filter(it => it.glyph !== glyph);
+          if (bindBuffer.length >= 3) bindBuffer.shift();
+          bindBuffer.push({ glyph, pol });
+        }
+        drawBindRuneCanvas();
+      }
+
+      function loadActiveSignatureBind() {
+        const sig = document.getElementById("header-rune-sig")?.textContent || "ᛢ → ᛥ → ᛪ";
+        bindBuffer = sig.split("→").map(s => s.trim()).filter(Boolean).slice(0, 3).map(tok => {
+          const isMerk = tok.startsWith("-") || tok.startsWith("~");
+          return { glyph: tok.replace(/^[-~+]/, "").trim(), pol: isMerk ? -1 : 1 };
+        });
+        drawBindRuneCanvas();
+      }
+
+      function clearBindBuffer() { bindBuffer = []; drawBindRuneCanvas(); }
+
+      function downloadBindPng() {
+        const canvas = document.getElementById("bind-rune-canvas");
+        if (!canvas) return;
+        const a = document.createElement("a");
+        a.href = canvas.toDataURL("image/png");
+        const tag = bindBuffer.map(it => (it.pol === -1 ? `M_${it.glyph}` : it.glyph)).join("_") || "stave";
+        a.download = `Lumen_BindRune_${tag}.png`;
+        a.click();
+      }
+
+      async function computeSha256(text) {
+        if (!window.crypto || !crypto.subtle) return "local-non-https-context";
+        const buf = new TextEncoder().encode(text);
+        const digest = await crypto.subtle.digest("SHA-256", buf);
+        return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
+      }
+
+      async function syncVitalsToRunes() {
+        const o = parseFloat(document.getElementById("val-o")?.textContent || "0.96");
+        const e = parseFloat(document.getElementById("val-e")?.textContent || "0.94");
+        const h = parseFloat(document.getElementById("val-h")?.textContent || "0.92");
+        const x = parseFloat(document.getElementById("val-x")?.textContent || "0.95");
+        const c = parseFloat(document.getElementById("val-c")?.textContent || "0.789");
+        const d = parseFloat(document.getElementById("val-d")?.textContent || "0.083");
+        const iv = parseFloat(document.getElementById("val-iv")?.textContent || "1.00");
+
+        const sigEl = document.getElementById("header-rune-sig");
+        const stateEl = document.getElementById("rune-gate-state");
+        const shaEl = document.getElementById("rune-sha-short");
+        if (!sigEl || !stateEl || !shaEl) return;
+
+        let sig = "ᛢ → ᛥ → ᛪ";
+        let label = "SEALED (ᛪ)";
+        let halted = false;
+        let merkActive = false;
+
+        if (d > 0.150) {
+          sig = "ᛰ → ᚺ → ᛁ";
+          label = "HALT D(t) (ᛰ)";
+          halted = true;
+        } else if (c <= 0 || x <= 0) {
+          sig = "ᛡ → ᚾ → ᛉ";
+          label = "COLLAPSED (ᛉ)";
+          halted = true;
+        } else if (iv < 0.50) {
+          sig = "-ᛉ → ᚾ → ᛁ";
+          label = "MERK SILO (-ᛉ)";
+          merkActive = true;
+        } else if (o < 0.50) {
+          sig = "-ᚪ → ᚾ → ᛉ";
+          label = "MERK ORDO (-ᚪ)";
+          merkActive = true;
+        } else if (e < 0.50) {
+          sig = "-ᚬ → ᚾ → ᛉ";
+          label = "MERK ENERGA (-ᚬ)";
+          merkActive = true;
+        } else if (document.body.classList.contains("drift-active")) {
+          sig = "ᛈ → ᛒ → ᛢ";
+          label = "SANDBOX DRIFT (ᛈ)";
+        }
+
+        sigEl.innerHTML = sig.split("→").map(part => {
+          const t = part.trim();
+          return t.startsWith("-") ? `<span class="glyph-merk">${t}</span>` : t;
+        }).join(" → ");
+        sigEl.classList.toggle("halt", halted);
+        sigEl.classList.toggle("merkstave", merkActive);
+        stateEl.textContent = label;
+        stateEl.style.color = halted ? "#f87171" : (merkActive ? "#fb7185" : "var(--accent)");
+
+        const fullHash = await computeSha256(`LUMEN|O=${o}|E=${e}|H=${h}|X=${x}|C=${c}|D=${d}|IV=${iv}|SIG=${sig}`);
+        shaEl.textContent = fullHash.slice(0, 16) + "…";
+        shaEl.title = fullHash;
+      }
+
+      function renderModalGrid() {
+        const container = document.getElementById("rune-modal-grid");
+        if (!container || container.dataset.rendered === "1") return;
+        for (let a = 1; a <= 4; a++) {
+          const lbl = document.createElement("div");
+          lbl.className = "rune-aett-label";
+          lbl.textContent = AETT_LABELS[a];
+          container.appendChild(lbl);
+
+          const grid = document.createElement("div");
+          grid.className = "rune-matrix-grid";
+          RUNES.filter(r => r.aett === a).forEach(r => {
+            const card = document.createElement("div");
+            card.className = `rune-card ${r.sym === "invariant" ? "inv" : "vec"}`;
+            card.innerHTML = `
+              <div class="rune-card-top">
+                <span class="rune-glyph-lg">${r.glyph}</span>
+                <span class="rune-uni-tag">#${r.id} &bull; ${r.uni}</span>
+              </div>
+              <div class="rune-title-sm">${r.name}</div>
+              <div class="rune-op-sm" data-base-op="${r.op}">${r.op}</div>
+            `;
+            card.onclick = () => {
+              const isMerk = activePolarityMode === -1 && r.sym !== "invariant";
+              const polTag = r.sym === "invariant" ? "INVARIANT LOCK (+1 ONLY)" : (isMerk ? "MERKSTAVE (-1 FAULT)" : "UPRIGHT (+1 COHERENT)");
+              document.getElementById("rune-inspector-detail").innerHTML = `
+                <strong style="color:${isMerk ? "#fb7185" : "var(--accent)"}; font-size:0.9rem;">${isMerk ? "-" : ""}${r.glyph} ${r.name} (#${r.id} / ${r.uni})</strong>
+                &nbsp;|&nbsp; <span style="color:#c084fc;">${polTag}</span>
+                &nbsp;|&nbsp; Op: <span style="color:#34d399;">${isMerk ? "MERK:" : ""}${r.op}</span><br/>
+                <div style="margin-top:3px; color:var(--text-main);">${r.rule}</div>
+              `;
+              toggleBindGlyph(r.glyph);
+            };
+            grid.appendChild(card);
+          });
+          container.appendChild(grid);
+        }
+        container.dataset.rendered = "1";
+      }
+
+      function openModal() {
+        renderModalGrid();
+        loadActiveSignatureBind();
+        document.getElementById("rune-modal").showModal();
+      }
+
+      function copyJsonSchema() {
+        const schema = JSON.stringify({
+          schema_version: "1.1.0",
+          kernel: "Lumen-Hoshi-CUC-32",
+          constants: { darkness_threshold_max: 0.150, harmonia_lock_min: 0.850, coherence_formula: "C = O * E * H * X" },
+          runes: RUNES
+        }, null, 2);
+        navigator.clipboard?.writeText(schema);
+        document.getElementById("rune-inspector-detail").innerHTML =
+          `<strong style="color:#34d399;">[COPIED]</strong> Complete 32-Rune CUC Kernel JSON copied to clipboard.`;
+      }
+
+      window.addEventListener("DOMContentLoaded", () => {
+        syncVitalsToRunes();
+        const targets = ["val-o", "val-e", "val-h", "val-x", "val-c", "val-d", "val-iv"].map(id => document.getElementById(id)).filter(Boolean);
+        const obs = new MutationObserver(() => syncVitalsToRunes());
+        targets.forEach(el => obs.observe(el, { childList: true, characterData: true, subtree: true }));
+        const bodyObs = new MutationObserver(() => syncVitalsToRunes());
+        bodyObs.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+      });
+
+      return {
+        RUNES, openModal, copyJsonSchema, syncVitalsToRunes, togglePolarityMode,
+        loadActiveSignatureBind, clearBindBuffer, downloadBindPng
+      };
+    })();
+  </script>
+  <script>
+    window.LumenProvenanceHub = (() => {
+      async function sha256Hex(str) {
+        if (!window.crypto || !crypto.subtle) return "unavailable-offline";
+        const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(str));
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, "0")).join("");
+      }
+
+      function logToGardenGate(statusTag, detail) {
+        const ledger = document.getElementById("ledger-display");
+        if (ledger) {
+          ledger.innerHTML += `<br/>[${statusTag}] ${detail}`;
+          ledger.scrollTop = ledger.scrollHeight;
+        }
+      }
+
+      async function verifyText(rawText, fileName = "Pasted Payload") {
+        const out = document.getElementById("prov-result-box");
+        const trimmed = (rawText || "").trim();
+        if (!trimmed) { out.textContent = "Please upload a file or paste a payload first."; return; }
+
+        if (trimmed.startsWith("{")) {
+          try {
+            const obj = JSON.parse(trimmed);
+            if (obj.schema === "LUMEN_ALMANAC_CAPSULE_V1" && obj.payload) {
+              const p = obj.payload;
+              const keys = ["almanac_shelfmark", "bed", "framework_id", "name", "one_line_invariant", "return_phrase", "status"];
+              const canonical = keys.map(k => `${k}=${String(p[k] || "").trim()}`).join("|");
+              const recomputed = await sha256Hex(canonical);
+              const claimed = String(obj.sigillum_sha256 || "").trim();
+              const sig = String(obj.rune_sig || "");
+              const hasMerk = /(^|→|\s)[-~]/.test(sig) || sig.includes("ᛰ") || sig.includes("ᛉ");
+              const matched = Boolean(claimed) && claimed === recomputed && !hasMerk;
+
+              out.textContent =
+                `SOURCE: ${fileName} (LUMEN_ALMANAC_CAPSULE_V1 // ${p.framework_id || "UNKNOWN"})\n` +
+                `RUNE SIGNATURE: ${sig || "(None)"}\n` +
+                `CLAIMED SEAL:   ${claimed || "(None)"}\n` +
+                `COMPUTED SEAL:  ${recomputed}\n` +
+                `GATE VERDICT:   ${hasMerk ? "BLOCKED — MERKSTAVE / BREAKER FLAG (-1)" : (matched ? "VERIFIED ADMISSIBLE (ᛡ → ᛥ → ᛪ)" : "TAMPER ALERT — SHA-256 MISMATCH (ᛰ)")}\n` +
+                `--------------------------------------------------\n` +
+                JSON.stringify(p, null, 2);
+
+              logToGardenGate(matched ? "ᛪ CAPSULE" : "ᛰ BLOCKED", `${p.framework_id || fileName} -> ${matched ? "ADMISSIBLE" : "QUARANTINED"}`);
+              return;
+            }
+
+            const claimedTag = obj.provenance_tag || "";
+            const clone = { ...obj };
+            delete clone.provenance_tag;
+            const recomputed = "sha256:" + await sha256Hex(JSON.stringify(clone));
+            const hasTag = Boolean(claimedTag);
+            const matched = hasTag && (claimedTag === recomputed);
+            const modName = obj.module || obj.spec || "JSON Telemetry";
+
+            out.textContent =
+              `SOURCE: ${fileName} (${modName})\n` +
+              `CLAIMED TAG:    ${claimedTag || "(Unsigned Export — Computing Fresh Seal)"}\n` +
+              `COMPUTED HASH:  ${recomputed}\n` +
+              `GATE VERDICT:   ${hasTag ? (matched ? "VERIFIED MATCH (ᛪ SEALED)" : "HASH MISMATCH — PAYLOAD MODIFIED") : "FRESHLY SEALED AT GATE (ᛪ)"}\n` +
+              `--------------------------------------------------\n` +
+              JSON.stringify(obj.metrics || obj.scores || obj.pairwise || obj, null, 2);
+
+            logToGardenGate(matched || !hasTag ? "ᛪ SEALED" : "ᛰ ALERT", `${modName} -> ${recomputed.slice(0, 22)}…`);
+            return;
+          } catch (err) {
+            out.textContent = "JSON Parse Error: " + err.message;
+            return;
+          }
+        }
+
+        const splitMarker = "\n\n---\n**SHA-256 Provenance Digest:**";
+        const idx = trimmed.indexOf(splitMarker);
+        const coreBody = idx !== -1 ? trimmed.slice(0, idx) : trimmed;
+        const digestMatch = trimmed.match(/Provenance Digest:\*\*\s*`([a-f0-9]{64})`/i);
+        const claimedDigest = digestMatch ? digestMatch[1] : "";
+        const recomputedDigest = await sha256Hex(coreBody);
+        const matched = Boolean(claimedDigest) && (claimedDigest === recomputedDigest);
+
+        out.textContent =
+          `SOURCE: ${fileName} (Markdown Audit Payload)\n` +
+          `CLAIMED DIGEST:  ${claimedDigest || "(None embedded)"}\n` +
+          `COMPUTED DIGEST: ${recomputedDigest}\n` +
+          `GATE VERDICT:    ${claimedDigest ? (matched ? "VERIFIED MATCH (ᛪ SEALED)" : "DIGEST MISMATCH — TEXT ALTERED") : "COMPUTED FRESH SHA-256"}\n` +
+          `--------------------------------------------------\n` +
+          coreBody.slice(0, 1200);
+
+        logToGardenGate(matched || !claimedDigest ? "ᛪ AUDIT" : "ᛰ ALERT", `${fileName} -> sha256:${recomputedDigest.slice(0, 16)}…`);
+      }
+
+      function handleFile(evt) {
+        const file = evt.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = e => {
+          document.getElementById("prov-paste-input").value = e.target.result;
+          verifyText(e.target.result, file.name);
+        };
+        reader.readAsText(file);
+      }
+
+      return {
+        openModal: () => document.getElementById("provenance-modal").showModal(),
+        verifyPasted: () => verifyText(document.getElementById("prov-paste-input").value),
+        handleFile,
+        clear: () => {
+          document.getElementById("prov-paste-input").value = "";
+          document.getElementById("prov-result-box").textContent = "Cleared. Ready for next packet.";
+        }
+      };
+    })();
+  </script>
+
+  <script>
+    function loadAvatar3D() {
+      if (!window.THREE) return;
+      const base = ['https', '://', 'cdn', '.', 'jsdelivr', '.', 'net/npm/three@0.134.0/examples/js'].join('');
+      const sLoad = document.createElement('script');
+      sLoad.src = base + '/loaders/STLLoader.js';
+      sLoad.onload = sLoad.onerror = () => {
+        const sExp = document.createElement('script');
+        sExp.src = base + '/exporters/STLExporter.js';
+        sExp.onload = sExp.onerror = () => {
+          const a2 = document.createElement('script');
+          a2.src = './avatar3d.js?v=283';
+          document.body.appendChild(a2);
+        };
+        document.body.appendChild(sExp);
+      };
+      document.body.appendChild(sLoad);
+    }
+
+    const cdnA = ['https', '://', 'cdnjs', '.', 'cloudflare', '.', 'com/ajax/libs/three.js/r134/three.min.js'].join('');
+    const cdnB = ['https', '://', 'cdn', '.', 'jsdelivr', '.', 'net/npm/three@0.134.0/build/three.min.js'].join('');
+    const s = document.createElement('script');
+    s.src = cdnA;
+    s.onload = loadAvatar3D;
+    s.onerror = () => {
+      const s2 = document.createElement('script');
+      s2.src = cdnB;
+      s2.onload = loadAvatar3D;
+      document.body.appendChild(s2);
+    };
+    document.body.appendChild(s);
+  </script>
+</body>
+</html>
