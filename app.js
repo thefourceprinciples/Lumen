@@ -637,7 +637,7 @@ window.autoPlantCurrentWork = async function() {
   }
 
   logLedger(`Saved ${frId} to this browser's Almanac [${gateEval.sig} | SHA256:${contentHash.slice(0, 10)}]. Hoshi sync: ${hoshiSynced ? 'confirmed' : 'not confirmed'}.`);
-  appendChat('lumen', `Saved to this browser's Almanac:\n- **Shelfmark:** \`${record.almanac_shelfmark}\`\n- **Title:** ${title}\n- **SHA-256:** \`${contentHash.slice(0, 24)}...\` (identity digest, not factual verification)\n- **Epistemic label:** \`${tier}\`\n- **Hoshi sync:** ${hoshiSynced ? '**Confirmed by local Hoshi API**' : '**Not confirmed** — ${hoshiFailure}'}\n- **Storage:** Browser-local; not a shared archive unless Hoshi confirms the write.`, "FARMER'S ALMANAC // SAVE RESULT");
+  appendChat('lumen', `Saved to this browser's Almanac:\n- **Shelfmark:** \`${record.almanac_shelfmark}\`\n- **Title:** ${title}\n- **SHA-256:** \`${contentHash.slice(0, 24)}...\` (identity digest, not factual verification)\n- **Keyword-derived catalog label (not independent verification):** \`${tier}\`\n- **Hoshi sync:** ${hoshiSynced ? '**Confirmed by local Hoshi API**' : '**Not confirmed** — ${hoshiFailure}'}\n- **Storage:** Browser-local; not a shared archive unless Hoshi confirms the write.`, "FARMER'S ALMANAC // SAVE RESULT");
 };
 window.pushToGardenRepo = async function(customFilename) {
   if (state.attachedQuarantined) {
@@ -754,10 +754,10 @@ window.queueHoshiResearch = async function(topic) {
     });
 
     const wfNote = runRes.ok
-      ? 'Hoshi Sleep Cycle worker triggered **immediately** (~25s until verified anchor lands in `hoshi-engine/canon/`).'
-      : 'Queued in `hoshi-engine/RESEARCH_QUEUE.md` for next scheduled Sleep Cycle (enable Actions: Read & Write on your token for instant trigger).';
+      ? 'GitHub accepted the workflow dispatch request. Execution and any resulting archive write are not yet confirmed; check Hoshi Actions for the result.'
+      : 'The research target was added to the Hoshi queue, but the immediate workflow dispatch was not accepted. Check Hoshi Actions for the next scheduled run.';
 
-    logLedger(`Dispatched "${target}" to hoshi-engine.`);
+    logLedger(`Queued "${target}" in Hoshi; immediate dispatch: ${runRes.ok ? 'accepted' : 'not accepted'}.`);
     appendChat('lumen', `**Autonomous Research Dispatched to Hoshi:**\n- **Target:** \`${target}\`\n- **Archetype:** \`${state.persona.toUpperCase()}\`\n- **Status:** ${wfNote}`, 'HOSHI // SLEEP CYCLE DISPATCH');
   } catch (err) {
     appendChat('lumen', `Hoshi dispatch error: ${err.message}`, 'HOSHI // FAULT');
@@ -793,7 +793,7 @@ window.generateCasFieldCard = function() {
 };
 
 window.openAlmanacViewer = async function() {
-  document.getElementById('dossier-title').textContent = "THE FARMER'S ALMANAC // HOSHI SOURCE OF TRUTH";
+  document.getElementById('dossier-title').textContent = "THE FARMER'S ALMANAC // LOCAL CATALOG + HOSHI IF CONNECTED";
   let sourceLabel = 'LOCAL BROWSER CATALOG (read-only source index + browser-local entries)';
   let seeds = state.almanac;
   let recentMemories = [];
