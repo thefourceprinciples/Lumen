@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const storageSource = fs.readFileSync(path.join(root, "storage.js"), "utf8");
 const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
 const manifestSource = fs.readFileSync(path.join(root, "archetype-manifest.js"), "utf8");
 const workspace = fs.readFileSync(path.join(root, "workspace.js"), "utf8");
@@ -261,4 +262,55 @@ test("browser and Research Desk SHA-256 callers use the local fallback instead o
   assert.ok(indexHtml.includes("window.LumenSHA256Fallback(value)"));
   assert.ok(!indexHtml.includes("local-non-https-context"));
   assert.ok(workspace.includes("window.LumenSHA256Fallback(text)"));
+});
+
+
+test("browser storage adapter recovers from malformed JSON and rejects invalid saved shapes", () => {
+  const backing = new Map([
+    ["BROKEN_JSON", "{not-json"],
+    ["WRONG_SHAPE", JSON.stringify({ unexpected: true })],
+    ["VALID_ARRAY", JSON.stringify([{ id: "record-1" }])]
+  ]);
+  const context = {
+    window: { localStorage: {
+      getItem: key => backing.has(key) ? backing.get(key) : null,
+      setItem: (key, value) => backing.set(key, value),
+      removeItem: key => backing.delete(key)
+    } }
+  };
+  vm.runInNewContext(storageSource, context);
+  const storage = context.window.LumenStorage;
+  assert.deepEqual(storage.readJson("BROKEN_JSON", [], Array.isArray), []);
+  assert.deepEqual(storage.readJson("WRONG_SHAPE", [], Array.isArray), []);
+  assert.deepEqual(Array.from(storage.readJson("VALID_ARRAY", [], Array.isArray), item => item.id), ["record-1"]);
+  assert.equal(storage.getWarnings().length, 2);
+});
+
+test("browser storage adapter remains usable in volatile mode when localStorage is unavailable", () => {
+  const context = {
+    window: { localStorage: {
+      getItem: () => { throw new Error("blocked"); },
+      setItem: () => { throw new Error("blocked"); },
+      removeItem: () => { throw new Error("blocked"); }
+    } }
+  };
+  vm.runInNewContext(storageSource, context);
+  const storage = context.window.LumenStorage;
+  const result = storage.set("LUMEN_TEST", "session-only");
+  assert.equal(result.ok, true);
+  assert.equal(result.persisted, false);
+  assert.equal(storage.get("LUMEN_TEST"), "session-only");
+  storage.remove("LUMEN_TEST");
+  assert.equal(storage.get("LUMEN_TEST"), null);
+  assert.ok(storage.getWarnings().length >= 1);
+});
+
+test("application startup uses validated storage reads rather than unguarded JSON.parse(localStorage)", () => {
+  assert.ok(app.includes("LUMEN_STORAGE.readJson('LUMEN_ALMANAC_SEEDS', [], Array.isArray)"));
+  assert.ok(app.includes("LUMEN_STORAGE.readJson('LUMEN_DOC_INDEX_V1', [], Array.isArray)"));
+  assert.ok(app.includes("LUMEN_STORAGE.readJson('LUMEN_BOOK_STATE', null"));
+  assert.ok(!app.includes("JSON.parse(localStorage.getItem"));
+  assert.ok(indexHtml.includes('<script src="./storage.js?v=1"></script>'));
+  assert.ok(workspace.includes("window.LumenStorage.get('LUMEN_ACTIVE_INVESTIGATION')"));
+  assert.ok(addon.includes("window.LumenStorage.get('HOSHI_LUMEN_HANDOFF_PAYLOAD')"));
 });
