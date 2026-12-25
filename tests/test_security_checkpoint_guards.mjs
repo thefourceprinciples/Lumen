@@ -184,3 +184,20 @@ test("archive restoration does not convert read failures into an empty archive",
   assert.ok(!workspace.includes("getRecords().catch(() => [])"));
   assert.ok(workspace.includes("setStatus('Archive unavailable: ' + error.message, 'error')"));
 });
+
+test("the observatory avatar and STL tools load only pinned local Three.js assets", () => {
+  assert.ok(indexHtml.includes("./vendor/three-r134/three.min.js"));
+  assert.ok(indexHtml.includes("./vendor/three-r134/STLLoader.js"));
+  assert.ok(indexHtml.includes("./vendor/three-r134/STLExporter.js"));
+  assert.ok(indexHtml.includes("await loadLocalScript('./avatar3d.js?v=283')"));
+  assert.ok(!indexHtml.includes("cdnjs.cloudflare.com/ajax/libs/three.js"));
+  assert.ok(!indexHtml.includes("cdn.jsdelivr.net/npm/three@0.134.0"));
+});
+
+test("vendored Three.js distribution includes its upstream MIT license", () => {
+  const vendorLicense = fs.readFileSync(path.join(root, "vendor/three-r134/LICENSE"), "utf8");
+  const vendorReadme = fs.readFileSync(path.join(root, "vendor/three-r134/README.md"), "utf8");
+  assert.ok(vendorLicense.includes("The MIT License"));
+  assert.ok(vendorReadme.includes("r134"));
+  assert.ok(vendorReadme.includes("MIT"));
+});
