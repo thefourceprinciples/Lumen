@@ -161,7 +161,7 @@ test("investigation backups validate checkpoint, source, and role schemas", () =
   assert.ok(workspace.includes("ALLOWED_ROLES.has(role)"));
   assert.ok(workspace.includes("conversation.length > 2000"));
   assert.ok(workspace.includes("chatHistory.length > 4"));
-  assert.ok(workspace.includes("checkpoint source identifier and digest must be supplied together"));
+  assert.ok(workspace.includes("Checkpoint source identifier and digest must be supplied together."));
 });
 
 test("new backups carry a checkpoint integrity digest and re-quarantine sources", () => {
