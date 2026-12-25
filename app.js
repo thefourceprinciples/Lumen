@@ -307,7 +307,7 @@ async function bootstrapAlmanacAndDocs(forceRefresh = false) {
     const customSeeds = state.almanac.filter(s => parseInt(s.framework_id.replace('FR-', ''), 10) > 60);
     state.almanac = [...coreRepos, ...newSeeds, ...customSeeds];
     localStorage.setItem('LUMEN_ALMANAC_SEEDS', JSON.stringify(state.almanac));
-    logLedger(`Auto-indexed ${indexed.length} SHA-256 verified docs (Lumen + Hoshi Vault).`);
+    logLedger(`Auto-indexed ${indexed.length} hash-identified source documents (Lumen + Hoshi Vault).`);
   }
 }
 
@@ -699,7 +699,7 @@ window.pushToGardenRepo = async function(customFilename) {
     }
 
     logLedger(`Committed ${filePath} to GitHub [${gateEval.sig} | SHA256:${sha.slice(0, 10)}].`);
-    appendChat('lumen', `**Committed Directly to Garden Repository:**\n- **Path:** \`${filePath}\`\n- **3-Rune Seal:** \`${gateEval.sig}\`\n- **SHA-256:** \`${sha.slice(0, 24)}...\`\n- **Commit:** \`${putData.commit?.sha?.slice(0, 7) || 'verified'}\``, 'GITHUB SYNC // COMMITTED');
+    appendChat('lumen', `**Committed Directly to Garden Repository:**\n- **Path:** \`${filePath}\`\n- **3-Rune Seal:** \`${gateEval.sig}\`\n- **SHA-256:** \`${sha.slice(0, 24)}...\`\n- **Commit:** \`${putData.commit?.sha?.slice(0, 7) || 'commit response returned no SHA'}\``, 'GITHUB SYNC // COMMITTED');
   } catch (err) {
     appendChat('lumen', `GitHub push failed: ${err.message}. (Token cleared if unauthorized; try again with a valid repo Contents write token.)`, 'GITHUB SYNC // FAULT');
   }
@@ -1216,7 +1216,7 @@ window.generateBookBlueprint = async function() {
   logLedger('Generating Master Tome Blueprint...');
   try {
     const attachedBlock = state.attachedContext
-   ? `\n\nATTACHED TIER-A SOURCE:\n${state.attachedContext.slice(0, 12000)}`
+   ? `\n\nATTACHED UNVERIFIED SOURCE EXCERPTS:\n${state.attachedContext.slice(0, 12000)}`
    : '';
     const prompt = 'Create a comprehensive 16-section Master Monograph Outline for a multi-volume scholarly work titled: "' + title + '". Format EVERY section on its own line starting strictly with "SECTION: " followed by the Volume, Chapter, and detailed Section Thesis. Output 16 distinct SECTION lines.+ attachedBlock';
     const { reply, engine } = await queryModel(ARCHETYPES.scholar.prompt, [{ role: 'user', content: prompt }], { requireHighReasoning: true, maxTokens: 3200 });
