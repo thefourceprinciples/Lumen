@@ -69,7 +69,7 @@ test('local Knowledge Search finds archive records, preserves quarantine labels,
   await page.locator('#lks-query').fill('quartz');
   await page.getByRole('button', { name: 'Search archive' }).click();
 
-  await expect(dialog.getByText('Quartz field investigation')).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'Quartz field investigation' })).toBeVisible();
   await expect(dialog.getByText('QUARANTINED · NOT AVAILABLE TO MODEL CONTEXT')).toBeVisible();
   await expect(dialog.locator('#lumen-xss-proof')).toHaveCount(0);
   expect(await page.evaluate(() => window.__lumenXss === true)).toBe(false);
