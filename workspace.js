@@ -9,6 +9,8 @@
   if (!state || !document.querySelector('main')) return;
 
   const STORE_PREFIX = 'INVESTIGATION_';
+  const MAX_SOURCE_BYTES = 120_000_000;
+  const ALLOWED_ROLES = new Set(['base', 'detective', 'engineer', 'oracle', 'apothecary', 'advocate', 'architect', 'strategist', 'pedagogue', 'scholar']);
   let activeId = null;
   let activeSource = null;
   let saveTimer = null;
@@ -67,6 +69,141 @@
   }
 
   window.LumenWorkspace = { selectRelevantContext };
+
+  function isPlainRecord(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+    const proto = Object.getPrototypeOf(value);
+    return proto === Object.prototype || proto === null;
+  }
+
+  function isValidDateString(value) {
+    return typeof value === 'string' && value.length <= 48 && Number.isFinite(Date.parse(value));
+  }
+
+  function validateCheckpointRecord(input) {
+    if (!isPlainRecord(input)) return { ok: false, error: 'Checkpoint must be a JSON object.' };
+    if (typeof input.id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(input.id)) {
+      return { ok: false, error: 'Checkpoint identifier is invalid.' };
+    }
+    const title = input.title === undefined ? 'Untitled investigation' : input.title;
+    const question = input.question === undefined ? '' : input.question;
+    const role = input.role === undefined ? 'base' : input.role;
+    const updatedAt = input.updatedAt === undefined ? new Date().toISOString() : input.updatedAt;
+    if (typeof title !== 'string' || title.length > 160) return { ok: false, error: 'Investigation title is invalid or too long.' };
+    if (typeof question !== 'string' || question.length > 10000) return { ok: false, error: 'Investigation question is invalid or too long.' };
+    if (typeof role !== 'string' || !ALLOWED_ROLES.has(role)) return { ok: false, error: 'Checkpoint archetype is not recognized.' };
+    if (!isValidDateString(updatedAt)) return { ok: false, error: 'Checkpoint timestamp is invalid.' };
+
+    const sourceId = input.sourceId ?? null;
+    const sourceSha256 = input.sourceSha256 ?? null;
+    const sourceName = input.sourceName ?? null;
+    if (sourceId !== null && (typeof sourceId !== 'string' || !/^SOURCE_[a-f0-9]{64}$/i.test(sourceId))) {
+      return { ok: false, error: 'Checkpoint source identifier is invalid.' };
+    }
+    if (sourceSha256 !== null && (typeof sourceSha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(sourceSha256))) {
+      return { ok: false, error: 'Checkpoint source digest is invalid.' };
+    }
+    if (sourceId && sourceSha256 && sourceId !== 'SOURCE_' + sourceSha256.toLowerCase()) {
+      return { ok: false, error: 'Checkpoint source identifier and digest do not match.' };
+    }
+    if (sourceName !== null && (typeof sourceName !== 'string' || sourceName.length > 255)) {
+      return { ok: false, error: 'Checkpoint source name is invalid.' };
+    }
+    if (input.sourceQuarantined !== undefined && typeof input.sourceQuarantined !== 'boolean') {
+      return { ok: false, error: 'Checkpoint source review state is invalid.' };
+    }
+
+    const conversation = input.conversation ?? [];
+    const chatHistory = input.chatHistory ?? [];
+    const events = input.events ?? [];
+    if (!Array.isArray(conversation) || conversation.length > 2000) return { ok: false, error: 'Checkpoint conversation is invalid or too large.' };
+    for (const message of conversation) {
+      if (!isPlainRecord(message) || !['user', 'assistant'].includes(message.role) ||
+          typeof message.text !== 'string' || message.text.length > 2_000_000 ||
+          (message.meta !== undefined && (typeof message.meta !== 'string' || message.meta.length > 500))) {
+        return { ok: false, error: 'Checkpoint contains an invalid conversation message.' };
+      }
+    }
+    if (!Array.isArray(chatHistory) || chatHistory.length > 4) return { ok: false, error: 'Checkpoint model history is invalid or too large.' };
+    for (const message of chatHistory) {
+      if (!isPlainRecord(message) || !['user', 'assistant'].includes(message.role) ||
+          typeof message.content !== 'string' || message.content.length > 200_000) {
+        return { ok: false, error: 'Checkpoint contains an invalid model-history message.' };
+      }
+    }
+    if (!Array.isArray(events) || events.length > 80) return { ok: false, error: 'Checkpoint event history is invalid or too large.' };
+    for (const event of events) {
+      if (!isPlainRecord(event) ||
+          (event.at !== undefined && !isValidDateString(event.at)) ||
+          (event.event !== undefined && (typeof event.event !== 'string' || event.event.length > 200)) ||
+          (event.latestResponse !== undefined && (typeof event.latestResponse !== 'string' || event.latestResponse.length > 500_000))) {
+        return { ok: false, error: 'Checkpoint contains an invalid event record.' };
+      }
+    }
+    if (input.status !== undefined && input.status !== 'LOCAL_CHECKPOINT') {
+      return { ok: false, error: 'Checkpoint status is not supported.' };
+    }
+
+    return {
+      ok: true,
+      value: {
+        ...input,
+        id: input.id,
+        title,
+        question,
+        role,
+        updatedAt,
+        sourceId,
+        sourceSha256,
+        sourceName,
+        sourceQuarantined: Boolean(input.sourceQuarantined),
+        conversation,
+        chatHistory,
+        events,
+        status: 'LOCAL_CHECKPOINT'
+      }
+    };
+  }
+
+  function validateBackupSource(input, checkpoint) {
+    if (input === null || input === undefined) return { ok: true, value: null };
+    if (!isPlainRecord(input)) return { ok: false, error: 'Backup source must be a JSON object.' };
+    if (typeof input.name !== 'string' || !input.name.length || input.name.length > 255) {
+      return { ok: false, error: 'Backup source filename is invalid.' };
+    }
+    if (typeof input.text !== 'string' || input.text.length > MAX_SOURCE_BYTES) {
+      return { ok: false, error: 'Backup source text is invalid or exceeds the browser archive limit.' };
+    }
+    if (!Number.isSafeInteger(input.size) || input.size < 0 || input.size > MAX_SOURCE_BYTES) {
+      return { ok: false, error: 'Backup source byte size is invalid or exceeds the browser archive limit.' };
+    }
+    if (typeof input.sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(input.sha256) ||
+        input.id !== 'SOURCE_' + input.sha256.toLowerCase()) {
+      return { ok: false, error: 'Backup source identity is invalid.' };
+    }
+    if (checkpoint.sourceId !== input.id || checkpoint.sourceSha256?.toLowerCase() !== input.sha256.toLowerCase()) {
+      return { ok: false, error: 'Backup source does not match the checkpoint source reference.' };
+    }
+    if (input.importedAt !== undefined && !isValidDateString(input.importedAt)) {
+      return { ok: false, error: 'Backup source timestamp is invalid.' };
+    }
+    return {
+      ok: true,
+      value: {
+        ...input,
+        id: input.id,
+        name: input.name,
+        size: input.size,
+        sha256: input.sha256.toLowerCase(),
+        text: input.text,
+        sanitizedText: '',
+        sanitizedSha256: '',
+        quarantined: true,
+        provenance_class: 'SYNTHESIS_DERIVED',
+        evidence_status: 'REVIEW_REQUIRED'
+      }
+    };
+  }
 
   function buildWorkspace() {
     const main = document.querySelector('main');
@@ -193,34 +330,57 @@
         const file = event.target.files?.[0];
         if (!file) return;
         if (file.name.toLowerCase().endsWith('.stl')) return originalUpload.apply(this, arguments);
+        if (!Number.isSafeInteger(file.size) || file.size > MAX_SOURCE_BYTES) {
+          setStatus('File exceeds the 120 MB browser archive limit. Use a smaller text export or a future chunked-import workflow.', 'error');
+          event.target.value = '';
+          return;
+        }
         file.text().then(async fullText => {
-          if (fullText.length > 120_000_000) throw new Error('File exceeds the 120 MB browser archive limit. Use a smaller text export.');
+          if (fullText.length > MAX_SOURCE_BYTES) throw new Error('File exceeds the 120 MB browser archive limit. Use a smaller text export.');
           let backup = null;
           try { backup = JSON.parse(fullText); } catch (_) {}
-          if (backup?.format === 'LUMEN_INVESTIGATION_BACKUP_V1' && backup.checkpoint?.id) {
-            if (backup.source?.id) {
-              const rawSource = String(backup.source.text || '');
-              const actualHash = await digest(rawSource);
-              if (actualHash !== backup.source.sha256 || backup.source.id !== 'SOURCE_' + actualHash) {
+          if (backup?.format === 'LUMEN_INVESTIGATION_BACKUP_V1') {
+            const checkpointValidation = validateCheckpointRecord(backup.checkpoint);
+            if (!checkpointValidation.ok) throw new Error('Backup checkpoint rejected: ' + checkpointValidation.error);
+            const checkpoint = checkpointValidation.value;
+            if (backup.exportedAt !== undefined && !isValidDateString(backup.exportedAt)) {
+              throw new Error('Backup export timestamp is invalid.');
+            }
+            if (backup.checkpoint_sha256 !== undefined) {
+              if (typeof backup.checkpoint_sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(backup.checkpoint_sha256)) {
+                throw new Error('Backup checkpoint digest is malformed.');
+              }
+              const checkpointHash = await digest(JSON.stringify(backup.checkpoint));
+              if (checkpointHash !== backup.checkpoint_sha256.toLowerCase()) {
+                throw new Error('Backup checkpoint digest mismatch. The checkpoint was not restored.');
+              }
+            }
+            const sourceValidation = validateBackupSource(backup.source ?? null, checkpoint);
+            if (!sourceValidation.ok) throw new Error('Backup source rejected: ' + sourceValidation.error);
+            const source = sourceValidation.value;
+            if (source) {
+              const actualHash = await digest(source.text);
+              if (actualHash !== source.sha256 || source.id !== 'SOURCE_' + actualHash) {
                 throw new Error('Backup source checksum mismatch. The investigation was not restored with this source.');
               }
-              backup.source.sanitizedText = '';
-              backup.source.sanitizedSha256 = '';
-              backup.source.quarantined = true;
-              await putRecord(backup.source.id, 'investigation_source', backup.source);
+              checkpoint.sourceQuarantined = true;
+              await putRecord(source.id, 'investigation_source', source);
             }
-            await putRecord(STORE_PREFIX + backup.checkpoint.id, 'investigation_checkpoint', backup.checkpoint);
+            await putRecord(STORE_PREFIX + checkpoint.id, 'investigation_checkpoint', checkpoint);
             await refreshInvestigationList();
-            await loadInvestigation(backup.checkpoint.id);
-            if (backup.source?.text) {
-              const restoredFile = new File([backup.source.text], backup.source.name || 'restored-source.txt', { type: 'text/plain' });
+            const restored = await loadInvestigation(checkpoint.id);
+            if (!restored) throw new Error('Backup was stored, but its checkpoint could not be opened. The source remains quarantined.');
+            if (source?.text) {
+              const restoredFile = new File([source.text], source.name, { type: 'text/plain' });
               state.attachedQuarantined = true;
               state.attachedFullText = '';
               state.attachedContext = 'Restored source is being checked by the current import safeguards.';
               originalUpload.call(this, { target: { files: [restoredFile], value: '' } });
               setStatus('Investigation restored. Its source is being rechecked before Lumen can use it.', 'info');
             } else {
-              setStatus('Investigation backup imported and restored in this browser.', 'success');
+              setStatus(backup.checkpoint_sha256
+                ? 'Investigation backup validated and restored in this browser.'
+                : 'Legacy investigation backup validated and restored. It has no checkpoint digest; source content remains unverified.', 'warning');
             }
             event.target.value = '';
             return;
@@ -237,8 +397,11 @@
           state.attachedContext = 'Source import is still being checked; it is not available to the model yet.';
           originalUpload.call(this, event);
           updateSourceLabel();
-          await saveCheckpoint('Source imported');
-          setStatus('Full source saved in this browser. Lumen will use it only after guarded import processing completes.', 'info');
+          const checkpointSaved = await saveCheckpoint('Source imported', true);
+          setStatus(checkpointSaved
+            ? 'Full source saved in this browser. Lumen will use it only after guarded import processing completes.'
+            : 'Source was stored, but the investigation checkpoint failed. Export the source backup before continuing.',
+            checkpointSaved ? 'info' : 'error');
         }).catch(error => setStatus('Import failed: ' + error.message, 'error'));
         return;
       };
@@ -322,36 +485,55 @@
       const records = await getRecords();
       const record = records.find(item => item.id === STORE_PREFIX + id && item.kind === 'investigation_checkpoint');
       if (!record) throw new Error('Saved investigation not found.');
-      const data = record.data;
+      const validation = validateCheckpointRecord(record.data);
+      if (!validation.ok) throw new Error('Saved checkpoint rejected: ' + validation.error);
+      const data = validation.value;
+      const nextSource = data.sourceId ? records.find(item => item.id === data.sourceId)?.data || null : null;
+      const hasSafetyReviewedSource = Boolean(
+        nextSource &&
+        nextSource.quarantined === false &&
+        typeof nextSource.sanitizedText === 'string' &&
+        nextSource.sanitizedText.length > 0
+      );
+
       isRestoring = true;
       activeId = data.id;
-      $('lumen-investigation-title').value = data.title || '';
-      $('lumen-investigation-question').value = data.question || '';
+      $('lumen-investigation-title').value = data.title;
+      $('lumen-investigation-question').value = data.question;
       if ($('persona-select')) {
-        $('persona-select').value = data.role || 'base';
-        window.setPersona?.(data.role || 'base');
+        $('persona-select').value = data.role;
+        window.setPersona?.(data.role);
       }
-      state.chatHistory = Array.isArray(data.chatHistory) ? data.chatHistory.slice(-4) : [];
-      state.latestDossier = data.chatHistory?.filter(item => item.role === 'assistant').at(-1)?.content || '';
+      state.chatHistory = data.chatHistory;
+      state.latestDossier = data.chatHistory.filter(item => item.role === 'assistant').at(-1)?.content || '';
       const chat = $('chat-log');
       if (chat) {
-        chat.innerHTML = '';
-        (data.conversation || []).forEach(message => {
+        chat.replaceChildren();
+        data.conversation.forEach(message => {
           window.appendChat?.(message.role === 'user' ? 'user' : 'lumen', message.text, message.meta || 'RESTORED CHECKPOINT');
         });
       }
-      activeSource = data.sourceId ? records.find(item => item.id === data.sourceId)?.data || null : null;
-      const hasSafetyReviewedSource = Boolean(activeSource && typeof activeSource.sanitizedText === 'string');
+      activeSource = nextSource;
       state.attachedFullText = hasSafetyReviewedSource ? activeSource.sanitizedText : '';
       state.attachedFilename = activeSource?.name || '';
       state.attachedHash = activeSource?.sha256 || '';
-      state.attachedQuarantined = Boolean(data.sourceQuarantined || activeSource?.quarantined || (activeSource && !hasSafetyReviewedSource));
-      state.attachedContext = selectRelevantContext(data.question || '', state.attachedFullText);
+      state.attachedQuarantined = Boolean(data.sourceQuarantined || (activeSource && !hasSafetyReviewedSource));
+      state.attachedContext = selectRelevantContext(data.question, state.attachedFullText);
       updateSourceLabel();
       try { localStorage.setItem('LUMEN_ACTIVE_INVESTIGATION', activeId); } catch (_) {}
-      setStatus(activeSource && !hasSafetyReviewedSource ? 'Checkpoint restored, but this older source record has not passed the current import review. Re-import the source before using it.' : 'Restored local checkpoint · ' + new Date(data.updatedAt).toLocaleString(), activeSource && !hasSafetyReviewedSource ? 'warning' : 'success');
+      const sourceMissing = Boolean(data.sourceId && !activeSource);
+      setStatus(
+        sourceMissing
+          ? 'Checkpoint restored, but its source record is missing. Re-import the original source before relying on its excerpts.'
+          : activeSource && !hasSafetyReviewedSource
+            ? 'Checkpoint restored, but its source has not passed the current import review. Re-import the source before Lumen can use it.'
+            : 'Restored local checkpoint · ' + new Date(data.updatedAt).toLocaleString(),
+        sourceMissing || (activeSource && !hasSafetyReviewedSource) ? 'warning' : 'success'
+      );
+      return true;
     } catch (error) {
       setStatus('Could not restore investigation: ' + error.message, 'error');
+      return false;
     } finally {
       isRestoring = false;
     }
@@ -393,16 +575,39 @@
       const records = await getRecords();
       const checkpoint = records.find(record => record.id === STORE_PREFIX + activeId)?.data;
       if (!checkpoint) throw new Error('Save a checkpoint before downloading a backup.');
-      const source = checkpoint.sourceId ? records.find(record => record.id === checkpoint.sourceId)?.data || null : null;
-      const payload = { format: 'LUMEN_INVESTIGATION_BACKUP_V1', exportedAt: new Date().toISOString(), checkpoint, source };
+      const validation = validateCheckpointRecord(checkpoint);
+      if (!validation.ok) throw new Error('Checkpoint cannot be exported: ' + validation.error);
+      const source = validation.value.sourceId
+        ? records.find(record => record.id === validation.value.sourceId)?.data || null
+        : null;
+      const checkpointForBackup = {
+        ...validation.value,
+        sourceQuarantined: Boolean(source)
+      };
+      const sourceForBackup = source ? {
+        ...source,
+        sanitizedText: '',
+        sanitizedSha256: '',
+        quarantined: true,
+        provenance_class: 'SYNTHESIS_DERIVED',
+        evidence_status: 'REVIEW_REQUIRED'
+      } : null;
+      const checkpointHash = await digest(JSON.stringify(checkpointForBackup));
+      const payload = {
+        format: 'LUMEN_INVESTIGATION_BACKUP_V1',
+        exportedAt: new Date().toISOString(),
+        checkpoint: checkpointForBackup,
+        checkpoint_sha256: checkpointHash,
+        source: sourceForBackup
+      };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = (checkpoint.title || 'lumen-investigation').replace(/[^a-z0-9_-]+/gi, '_').slice(0, 80) + '.lumen.json';
+      link.download = (checkpointForBackup.title || 'lumen-investigation').replace(/[^a-z0-9_-]+/gi, '_').slice(0, 80) + '.lumen.json';
       link.click();
       URL.revokeObjectURL(url);
-      setStatus('Backup downloaded. Keep it somewhere safe; it can be imported into Lumen later.', 'success');
+      setStatus('Backup downloaded with checkpoint integrity digest. Its source will be rechecked when imported elsewhere.', 'success');
     } catch (error) {
       setStatus('Backup failed: ' + error.message, 'error');
     }
@@ -410,7 +615,11 @@
 
   async function restoreLatest() {
     await refreshInvestigationList();
-    const records = await getRecords().catch(() => []);
+    const records = await getRecords().catch(error => {
+      setStatus('Archive unavailable: ' + error.message, 'error');
+      return null;
+    });
+    if (!records) return;
     let wanted = null;
     try { wanted = localStorage.getItem('LUMEN_ACTIVE_INVESTIGATION'); } catch (_) {}
     const latest = records.find(record => record.id === STORE_PREFIX + wanted) ||
