@@ -1527,6 +1527,12 @@
         <text x="${x0 + drawLen + 12}" y="${cy + 14}" fill="#34d399" font-size="10.5">ØID ${boreMm.toFixed(2)} H7</text>
       `;
     }
+    const escapeXmlText = value => String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&apos;');
     const svgNs = ['http://w3.org', '2000/svg'].join('/');
     const svgMarkup = `
       <svg id="lumen-cad-svg" xmlns="${svgNs}" viewBox="0 0 760 400" style="width:100%;height:auto;background:#040b12;border:1px solid #38bdf8;border-radius:8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">
@@ -1537,35 +1543,35 @@
         </defs>
         <rect x="8" y="8" width="744" height="384" fill="none" stroke="#38bdf8" stroke-width="1.5" />
         <line x1="8" y1="36" x2="752" y2="36" stroke="#1e293b" stroke-width="1" />
-        <text x="18" y="26" fill="#38bdf8" font-size="11.5" font-weight="bold">${viewTitle}</text>
+        <text x="18" y="26" fill="#38bdf8" font-size="11.5" font-weight="bold">${escapeXmlText(viewTitle)}</text>
         <text x="742" y="26" fill="#94a3b8" font-size="10.5" text-anchor="end">SCALE: ${scale.toFixed(2)}:1 | UNITS: MM</text>
 
         ${geometryViewSvg}
 
         <rect x="445" y="48" width="295" height="238" rx="6" fill="rgba(15,23,42,0.88)" stroke="#334155" stroke-width="1.2" />
-        <text x="458" y="68" fill="#38bdf8" font-size="11" font-weight="bold">CIF-MS + MD VERIFIED SPEC CALLOUTS</text>
+        <text x="458" y="68" fill="#38bdf8" font-size="11" font-weight="bold">ENGINEERING SCREENING CALLOUTS · NOT A CERTIFICATION</text>
         <line x1="458" y1="75" x2="728" y2="75" stroke="#334155" stroke-width="1" />
-        <text x="458" y="94" fill="#e2e8f0" font-size="10.5">Part ID / Shape:   ${partId} (${shapeType.toUpperCase()})</text>
-        <text x="458" y="113" fill="${wallOk ? '#e2e8f0' : '#fb7185'}" font-size="10.5">Min Wall Margin:   ${wall} mm (${wallOk ? 'PASS >= 3.0' : 'WARN < 3.0'})</text>
-        <text x="458" y="132" fill="#e2e8f0" font-size="10.5">${row3Label.padEnd(19)}${row3Value}</text>
-        <text x="458" y="151" fill="#34d399" font-size="10.5">${row4Label.padEnd(19)}${row4Value}</text>
-        <text x="458" y="175" fill="#fbbf24" font-size="10.5">Modulus E:         ${eGpa} GPa</text>
-        <text x="458" y="194" fill="#fbbf24" font-size="10.5">Yield Sy / Se:     ${syMpa} / ${seMpa} MPa</text>
-        <text x="458" y="213" fill="#34d399" font-size="10.5">Global Survival:   C_F = ${cGlobal}</text>
+        <text x="458" y="94" fill="#e2e8f0" font-size="10.5">Part ID / Shape:   ${escapeXmlText(partId)} (${escapeXmlText(shapeType.toUpperCase())})</text>
+        <text x="458" y="113" fill="${wallOk ? '#e2e8f0' : '#fb7185'}" font-size="10.5">Min Wall Margin:   ${escapeXmlText(wall)} mm (${wallOk ? 'PASS >= 3.0' : 'WARN < 3.0'})</text>
+        <text x="458" y="132" fill="#e2e8f0" font-size="10.5">${escapeXmlText(row3Label.padEnd(19))}${escapeXmlText(row3Value)}</text>
+        <text x="458" y="151" fill="#34d399" font-size="10.5">${escapeXmlText(row4Label.padEnd(19))}${escapeXmlText(row4Value)}</text>
+        <text x="458" y="175" fill="#fbbf24" font-size="10.5">Modulus E:         ${escapeXmlText(eGpa)} GPa</text>
+        <text x="458" y="194" fill="#fbbf24" font-size="10.5">Yield Sy / Se:     ${escapeXmlText(syMpa)} / ${escapeXmlText(seMpa)} MPa</text>
+        <text x="458" y="213" fill="#34d399" font-size="10.5">Global Survival:   C_F = ${escapeXmlText(cGlobal)}</text>
         <text x="458" y="237" fill="#94a3b8" font-size="9.5">GD&amp;T: True Pos ⌖ Ø0.02 A | Ra 1.6 µm</text>
-        <text x="458" y="255" fill="#94a3b8" font-size="9.5">Source: ${activeCad ? 'LIVE 3D CAD STAGE' : (latestFourceMdPacket ? 'LIVE FOURCE-MD WITNESS' : 'SCREENING BASELINE')}</text>
-        <text x="458" y="273" fill="#38bdf8" font-size="9">SHA256: ${hashStr.slice(0, 26)}…</text>
+        <text x="458" y="255" fill="#94a3b8" font-size="9.5">Source: ${activeCad ? 'LIVE 3D CAD STAGE' : (latestFourceMdPacket ? 'LIVE FOURCE-MD SOURCE REFERENCE' : 'SCREENING BASELINE')}</text>
+        <text x="458" y="273" fill="#38bdf8" font-size="9">SHA256: ${escapeXmlText(String(hashStr).slice(0, 26))}…</text>
 
         <rect x="8" y="318" width="744" height="74" fill="rgba(15,23,42,0.92)" stroke="#38bdf8" stroke-width="1.2" />
         <line x1="260" y1="318" x2="260" y2="392" stroke="#334155" stroke-width="1" />
         <line x1="530" y1="318" x2="530" y2="392" stroke="#334155" stroke-width="1" />
         <text x="18" y="338" fill="#94a3b8" font-size="9.5">PROJECT / JOB ID</text>
-        <text x="18" y="356" fill="#e2e8f0" font-size="12" font-weight="bold">${jobId}</text>
+        <text x="18" y="356" fill="#e2e8f0" font-size="12" font-weight="bold">${escapeXmlText(jobId)}</text>
         <text x="18" y="376" fill="#38bdf8" font-size="10">LUMEN // 2. LAB ENGINEER</text>
 
         <text x="272" y="338" fill="#94a3b8" font-size="9.5">PART / ASSEMBLY TITLE</text>
-        <text x="272" y="356" fill="#e2e8f0" font-size="11.5" font-weight="bold">${partName.slice(0, 32)}</text>
-        <text x="272" y="376" fill="#34d399" font-size="10">MATL: ${matName.slice(0, 34)}</text>
+        <text x="272" y="356" fill="#e2e8f0" font-size="11.5" font-weight="bold">${escapeXmlText(String(partName).slice(0, 32))}</text>
+        <text x="272" y="376" fill="#34d399" font-size="10">MATL: ${escapeXmlText(String(matName).slice(0, 34))}</text>
 
         <text x="542" y="338" fill="#94a3b8" font-size="9.5">PROVENANCE &amp; GATE SEAL</text>
         <text x="542" y="356" fill="#34d399" font-size="11" font-weight="bold">${activeCad || latestFourceMdPacket ? 'SOURCE ATTACHED · REVIEW REQUIRED' : 'PROSPECTIVE DRAFT'}</text>
