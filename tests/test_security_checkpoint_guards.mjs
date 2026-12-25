@@ -29,3 +29,12 @@ test("investigation switching aborts when checkpointing fails", () => {
 test("starting a new investigation aborts when checkpointing fails", () => {
   assert.match(workspace, /const saved = await saveCheckpoint\('Checkpoint before starting a new investigation'[\s\S]*?if \(!saved\)[\s\S]*?return;[\s\S]*?activeId = makeId\(\)/);
 });
+
+test("keyword labels cannot promote a record to a verified epistemic tier", () => {
+  assert.match(app, /function classifyEpistemicTier\(_filenameOrText\)[\\s\\S]*?return 'PROSPECTIVE \/\/ BENCH-PENDING';/);
+  assert.doesNotMatch(app, /return 'CANONICAL \/\/ CORE AXIOM'|return 'VERIFIED \/\/ DETERMINISTIC'/);
+});
+
+test("an attached source never automatically becomes a primary witness", () => {
+  assert.match(workspace, /provenance_class: 'SYNTHESIS_DERIVED'/);
+});
