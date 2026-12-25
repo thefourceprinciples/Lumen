@@ -5,9 +5,14 @@ on:
   schedule:
     - cron: "0 */6 * * *"
 
+permissions:
+  contents: read
+  pull-requests: read
+
 jobs:
   heartbeat:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout repository
@@ -27,7 +32,12 @@ jobs:
         env:
           PYTHONPATH: .
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_MODEL: ${{ vars.LUMEN_OPENAI_MODEL }}
+          LUMEN_MODEL_PROVIDER: ${{ vars.LUMEN_MODEL_PROVIDER }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
         run: |
-          python main.py "Scheduled heartbeat: verify homeostatic equilibrium."
+          python main.py "Scheduled research heartbeat: recover the current project state, inspect repository architecture and active research, identify the highest-value bounded next step, and record a concise evidence-aware assessment. Do not claim repository changes or experiment execution."
