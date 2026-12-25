@@ -6,7 +6,6 @@ from typing import Any, Callable, Dict
 from core.cognizer import SYSTEM_DIRECTIVE, build_gemini_cognizer
 from core.regulator import RegulatorDirective
 
-DEFAULT_OPENAI_MODEL = "gpt-6.3-astra"
 
 def configured_model_provider() -> str:
     requested = os.environ.get("LUMEN_MODEL_PROVIDER", "auto").strip().lower()
@@ -19,6 +18,7 @@ def configured_model_provider() -> str:
     if os.environ.get("GEMINI_API_KEY"):
         return "gemini"
     return "none"
+
 
 def _validate_model_output(raw_text: str) -> Dict[str, Any]:
     try:
@@ -41,15 +41,25 @@ def _validate_model_output(raw_text: str) -> Dict[str, Any]:
         raise ValueError("Model response contains an unsupported return_path.")
     return {key: payload[key] for key in required}
 
+
 def build_openai_cognizer(model: str | None = None, client: Any | None = None) -> Callable:
-    """Create a synchronous OpenAI Responses API cognizer."""
+    """Create a synchronous OpenAI Responses API cognizer.
+
+    The model is deliberately explicit: API model availability depends on the
+    user's API project, and ChatGPT model names are not assumed to be API IDs.
+    """
     api_key = os.environ.get("OPENAI_API_KEY")
     if not api_key and client is None:
         raise RuntimeError("Missing OPENAI_API_KEY environment variable.")
+    model_name = model or os.environ.get("OPENAI_MODEL")
+    if not model_name:
+        raise RuntimeError(
+            "Missing OpenAI API model configuration. Set the LUMEN_OPENAI_MODEL "
+            "GitHub Actions variable (mapped to OPENAI_MODEL)."
+        )
     if client is None:
         from openai import OpenAI
         client = OpenAI(api_key=api_key)
-    model_name = model or os.environ.get("OPENAI_MODEL") or DEFAULT_OPENAI_MODEL
 
     def cognizer(context_packet: Dict[str, Any], directive: RegulatorDirective) -> Dict[str, Any]:
         prompt = (
@@ -68,6 +78,7 @@ def build_openai_cognizer(model: str | None = None, client: Any | None = None) -
         )
         return _validate_model_output(response.output_text)
     return cognizer
+
 
 def build_model_cognizer(provider: str | None = None):
     """Build the selected provider, or return None for the deterministic no-op."""

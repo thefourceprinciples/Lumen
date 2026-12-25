@@ -16,12 +16,27 @@ DEFAULT_CONTEXT_FILES = (
 MAX_FILE_CHARS = 5000
 MAX_TOTAL_CHARS = 24000
 
+
+def _valid_repository_identifier(repository: str) -> bool:
+    """Accept owner/repository identifiers, not URL or path fragments."""
+    if not isinstance(repository, str) or repository.count("/") != 1:
+        return False
+    owner, name = repository.split("/", 1)
+    if owner in {"", ".", ".."} or name in {"", ".", ".."}:
+        return False
+    if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})", owner):
+        return False
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", name):
+        return False
+    return True
+
+
 def build_repository_context(repository: str | None = None, token: str | None = None) -> str:
     """Return bounded repository metadata and selected files; never writes to GitHub."""
     repository = repository or os.environ.get("GITHUB_REPOSITORY", "")
     if not repository:
         return ""
-    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository):
+    if not _valid_repository_identifier(repository):
         return "[GITHUB CONTEXT UNAVAILABLE: invalid repository identifier]"
     token = token if token is not None else os.environ.get("GITHUB_TOKEN")
     headers = {
