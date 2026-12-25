@@ -979,7 +979,7 @@
       const sealBtn = document.createElement('button');
       sealBtn.id = 'btn-seal-and-file';
       sealBtn.textContent = 'Seal & File';
-      sealBtn.title = 'Compress into a CAS Field Card and file to the Almanac with SHA-256 verification';
+      sealBtn.title = 'Create a candidate field card and record its SHA-256 content identity; this does not verify factual claims';
       sealBtn.onclick = () => window.sealAndFileCurrentWork();
       const moreBtn = document.getElementById('btn-toggle-more-tools');
       if (moreBtn) strip.insertBefore(sealBtn, moreBtn);
