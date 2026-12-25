@@ -27,7 +27,7 @@ jobs:
 
       - name: Check vendored runtime syntax
         run: |
-          for file in sha256.js vendor/three-r134/three.min.js vendor/three-r134/STLLoader.js vendor/three-r134/STLExporter.js; do
+          for file in vendor/three-r134/three.min.js vendor/three-r134/STLLoader.js vendor/three-r134/STLExporter.js; do
             node --check "$file"
           done
 
