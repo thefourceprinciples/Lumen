@@ -1271,7 +1271,7 @@ window.draftNextSection = async function() {
       '- Finish with a complete concluding synthesis paragraph.\n\n' +
       'LOCKED INVARIANTS (PERMANENT):\n' + lockedInvariants + '\n' +
       'ROLLING CONTINUITY LEDGER (PRIOR CHAPTERS):\n' + (rollingLedger || 'Opening chapter — establish baseline definitions cleanly.') +
-      (state.attachedContext ? '\n\nATTACHED TIER-A SOURCE:\n' + state.attachedContext.slice(0, 2800) : '') +
+      (state.attachedContext ? '\n\nATTACHED UNVERIFIED SOURCE EXCERPTS:\n' + state.attachedContext.slice(0, 2800) : '') +
       (matchedCanon ? '\n\nHOSHI / LUMEN CANONICAL ANCHORS:\n' + matchedCanon.slice(0, 1800) : '') +
       liveEvidence;
 
