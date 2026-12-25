@@ -449,7 +449,7 @@ test("Lumen exposes five destination launchers without replacing its observatory
 
 test("destination navigation routes to existing capabilities and preserves their safeguards", () => {
   assert.ok(navigationSource.includes("searchButton.click()"));
-  assert.ok(navigationSource.includes("root.LumenResearchDesk"));
+  assert.ok(navigationSource.includes("lumen-research-desk"));
   assert.ok(navigationSource.includes("root.toggleAllTools"));
   assert.ok(navigationSource.includes("root.LumenProvenanceHub"));
   assert.ok(navigationSource.includes("aria-current"));
