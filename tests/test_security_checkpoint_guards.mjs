@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -11,6 +12,7 @@ const manifestSource = fs.readFileSync(path.join(root, "archetype-manifest.js"),
 const workspace = fs.readFileSync(path.join(root, "workspace.js"), "utf8");
 const addon = fs.readFileSync(path.join(root, "lumen_addons.js"), "utf8");
 const indexHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const sha256Source = fs.readFileSync(path.join(root, "sha256.js"), "utf8");
 
 test("chat metadata is inserted as text, not interpolated into HTML", () => {
   assert.match(app, /metaNode\.textContent\s*=\s*String\(meta\s*\?\?\s*''\)/);
@@ -239,4 +241,24 @@ test("application routing, workstation profiles, and selector labels consume the
   assert.ok(addon.includes("const ARCHETYPE_PROFILES = window.LUMEN_ARCHETYPE_MANIFEST.profiles"));
   assert.ok(!addon.includes("const ARCHETYPE_PROFILES = {"));
   assert.ok(indexHtml.indexOf('<script src="./archetype-manifest.js"></script>') < indexHtml.indexOf('<script src="./app.js?v=329">'));
+});
+
+
+test("offline SHA-256 fallback matches standard known vectors and Node crypto", () => {
+  const context = { window: {}, TextEncoder, Uint8Array, DataView, Math };
+  vm.runInNewContext(sha256Source, context);
+  const sha256 = context.window.LumenSHA256Fallback;
+  assert.equal(sha256(""), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+  assert.equal(sha256("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  for (const value of ["Lumen offline integrity", "The quick brown fox jumps over the lazy dog", "Lumen 🌱 — 世界", "x".repeat(10000)]) {
+    const expected = createHash("sha256").update(value, "utf8").digest("hex");
+    assert.equal(sha256(value), expected);
+  }
+});
+
+test("browser and Research Desk SHA-256 callers use the local fallback instead of a fake digest", () => {
+  assert.ok(indexHtml.includes('<script src="./sha256.js"></script>'));
+  assert.ok(indexHtml.includes("window.LumenSHA256Fallback(value)"));
+  assert.ok(!indexHtml.includes("local-non-https-context"));
+  assert.ok(workspace.includes("window.LumenSHA256Fallback(text)"));
 });
