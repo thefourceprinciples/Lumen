@@ -8,6 +8,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
 const workspace = fs.readFileSync(path.join(root, "workspace.js"), "utf8");
 const addon = fs.readFileSync(path.join(root, "lumen_addons.js"), "utf8");
+const indexHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
 
 test("chat metadata is inserted as text, not interpolated into HTML", () => {
   assert.match(app, /metaNode\.textContent\s*=\s*String\(meta\s*\?\?\s*''\)/);
@@ -47,4 +48,31 @@ test("an attached source never automatically becomes a primary witness", () => {
   assert.ok(!addon.includes("const hasWitness = Boolean("));
   assert.ok(app.includes("tier: 'RETRIEVED // SOURCE-IDENTIFIED'"));
   assert.ok(!app.includes("tier: 'VERIFIED // DETERMINISTIC'"));
+});
+
+test("model- and user-derived proposal values are rendered through DOM text/value APIs", () => {
+  const start = addon.indexOf("window.openProposalModal = function()");
+  const end = addon.indexOf("// Mount \"Propose & Dispatch\"", start);
+  const proposalUi = addon.slice(start, end);
+  assert.ok(proposalUi.includes("dlg.replaceChildren("));
+  assert.ok(proposalUi.includes("label.textContent = String(field.label"));
+  assert.ok(proposalUi.includes("input.value = String(field.value"));
+  assert.ok(!proposalUi.includes("dlg.innerHTML"));
+});
+
+test("starter controls use text nodes and event listeners", () => {
+  const start = addon.indexOf("function renderStarterPills");
+  const end = addon.indexOf("function enableSatelliteButtons", start);
+  const starterUi = addon.slice(start, end);
+  assert.ok(starterUi.includes("button.textContent = String(item.label"));
+  assert.ok(starterUi.includes("button.addEventListener"));
+  assert.ok(!starterUi.includes("strip.innerHTML"));
+});
+
+test("provenance log details are inserted as text", () => {
+  const start = indexHtml.indexOf("function logToGardenGate");
+  const end = indexHtml.indexOf("async function verifyText", start);
+  const logger = indexHtml.slice(start, end);
+  assert.ok(logger.includes("document.createTextNode"));
+  assert.ok(!logger.includes("ledger.innerHTML"));
 });

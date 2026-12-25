@@ -1149,40 +1149,77 @@
       });
     }
 
-    const fieldsHtml = proposal.fields.map(f => `
-      <div style="display:flex;flex-direction:column;gap:4px;">
-        <label for="${f.id}" style="font-family:var(--font-mono);font-size:0.72rem;color:var(--accent);">${f.label}</label>
-        <input id="${f.id}" type="text" value="${String(f.value).replace(/"/g, '&quot;')}" style="margin:0;padding:7px 9px;font-size:0.8rem;" />
-      </div>
-    `).join('');
+    const fieldInputs = new Map();
+    const header = document.createElement('div');
+    header.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;';
+    const heading = document.createElement('h2');
+    heading.textContent = String(proposal.header || 'PROPOSED EXECUTION PLAN');
+    const closeButton = document.createElement('button');
+    closeButton.id = 'btn-close-proposal';
+    closeButton.type = 'button';
+    closeButton.textContent = 'Cancel';
+    header.append(heading, closeButton);
 
-    const warnHtml = proposal.missingWarning
-      ? `<div style="padding:7px 10px;border:1px solid rgba(251,191,36,0.55);border-radius:6px;background:rgba(251,191,36,0.10);color:#fbbf24;font-size:0.76rem;"><strong>Steward Check:</strong> ${proposal.missingWarning}</div>`
-      : '';
+    const provenance = document.createElement('div');
+    provenance.style.cssText = 'font-family:var(--font-mono);font-size:0.72rem;color:#94a3b8;margin-bottom:10px;';
+    provenance.appendChild(document.createTextNode('PROVENANCE CLASS: '));
+    const provenanceValue = document.createElement('strong');
+    provenanceValue.style.color = '#34d399';
+    provenanceValue.textContent = String(proposal.provenance || 'SYNTHESIS_DERIVED');
+    provenance.appendChild(provenanceValue);
 
-    dlg.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <h2>${proposal.header}</h2>
-        <button id="btn-close-proposal" type="button">Cancel</button>
-      </div>
-      <div style="font-family:var(--font-mono);font-size:0.72rem;color:#94a3b8;margin-bottom:10px;">
-        PROVENANCE CLASS: <strong style="color:#34d399;">${proposal.provenance}</strong>
-      </div>
-      ${warnHtml}
-      <div style="display:flex;flex-direction:column;gap:10px;margin:12px 0;">
-        ${fieldsHtml}
-      </div>
-      <div style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:12px;">
-        <button id="btn-dispatch-hoshi-proposal" type="button" title="Queue this ratified target in hoshi-engine RESEARCH_QUEUE.md for autonomous sweep">Dispatch to Hoshi Sleep Cycle</button>
-        <button id="btn-approve-run-proposal" class="active" type="button">Approve &amp; Run Locally</button>
-      </div>
-    `;
+    const sections = [];
+    if (proposal.missingWarning) {
+      const warning = document.createElement('div');
+      warning.style.cssText = 'padding:7px 10px;border:1px solid rgba(251,191,36,0.55);border-radius:6px;background:rgba(251,191,36,0.10);color:#fbbf24;font-size:0.76rem;';
+      const warningTitle = document.createElement('strong');
+      warningTitle.textContent = 'Steward Check: ';
+      warning.append(warningTitle, document.createTextNode(String(proposal.missingWarning)));
+      sections.push(warning);
+    }
+
+    const fieldsContainer = document.createElement('div');
+    fieldsContainer.style.cssText = 'display:flex;flex-direction:column;gap:10px;margin:12px 0;';
+    (Array.isArray(proposal.fields) ? proposal.fields : []).forEach((field, index) => {
+      const fieldId = /^[a-z0-9_-]+$/i.test(String(field.id || ''))
+        ? String(field.id)
+        : 'proposal-field-' + index;
+      const wrapper = document.createElement('div');
+      wrapper.style.cssText = 'display:flex;flex-direction:column;gap:4px;';
+      const label = document.createElement('label');
+      label.htmlFor = fieldId;
+      label.style.cssText = 'font-family:var(--font-mono);font-size:0.72rem;color:var(--accent);';
+      label.textContent = String(field.label || 'Parameter');
+      const input = document.createElement('input');
+      input.id = fieldId;
+      input.type = 'text';
+      input.value = String(field.value ?? '');
+      input.style.cssText = 'margin:0;padding:7px 9px;font-size:0.8rem;';
+      wrapper.append(label, input);
+      fieldsContainer.appendChild(wrapper);
+      fieldInputs.set(field.id, input);
+    });
+
+    const footer = document.createElement('div');
+    footer.style.cssText = 'display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:12px;';
+    const dispatchButton = document.createElement('button');
+    dispatchButton.id = 'btn-dispatch-hoshi-proposal';
+    dispatchButton.type = 'button';
+    dispatchButton.title = 'Queue this proposed target in hoshi-engine RESEARCH_QUEUE.md for a bounded research sweep';
+    dispatchButton.textContent = 'Dispatch to Hoshi Sleep Cycle';
+    const approveButton = document.createElement('button');
+    approveButton.id = 'btn-approve-run-proposal';
+    approveButton.type = 'button';
+    approveButton.className = 'active';
+    approveButton.textContent = 'Approve & Run Locally';
+    footer.append(dispatchButton, approveButton);
+    dlg.replaceChildren(header, provenance, ...sections, fieldsContainer, footer);
 
     dlg.querySelector('#btn-close-proposal')?.addEventListener('click', () => dlg.close());
 
     dlg.querySelector('#btn-approve-run-proposal')?.addEventListener('click', async () => {
       const assembled = proposal.fields.map(f => {
-        const val = dlg.querySelector('#' + f.id)?.value?.trim() || f.value;
+        const val = fieldInputs.get(f.id)?.value?.trim() || String(f.value ?? '');
         return `${f.label}: ${val}`;
       }).join('\n');
       const box = document.getElementById('prompt-input');
@@ -1194,8 +1231,8 @@
     });
 
     dlg.querySelector('#btn-dispatch-hoshi-proposal')?.addEventListener('click', async () => {
-      const targetVal = dlg.querySelector('#prop-target')?.value?.trim() || proposal.fields[0].value;
-      const boundsVal = proposal.fields.slice(1).map(f => dlg.querySelector('#' + f.id)?.value?.trim()).filter(Boolean).join(' | ');
+      const targetVal = fieldInputs.get('prop-target')?.value?.trim() || String(proposal.fields[0]?.value ?? '');
+      const boundsVal = proposal.fields.slice(1).map(f => fieldInputs.get(f.id)?.value?.trim()).filter(Boolean).join(' | ');
       const fullDispatch = boundsVal ? `${targetVal} [${boundsVal}]` : targetVal;
       dlg.close();
       if (typeof window.queueHoshiResearch === 'function') {
@@ -1952,9 +1989,15 @@
       welcome.appendChild(strip);
     }
     const items = STARTER_MAP[personaKey] || STARTER_MAP.base;
-    strip.innerHTML = items.map(s =>
-      `<button style="border-radius:999px;font-size:0.74rem;padding:4px 10px;" onclick="launchStarterScenario('${s.key}')">${s.label}</button>`
-    ).join('');
+    strip.replaceChildren();
+    items.forEach(item => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.style.cssText = 'border-radius:999px;font-size:0.74rem;padding:4px 10px;';
+      button.textContent = String(item.label || 'Open starter');
+      button.addEventListener('click', () => window.launchStarterScenario(item.key));
+      strip.appendChild(button);
+    });
   }
 
   function enableSatelliteButtons() {
