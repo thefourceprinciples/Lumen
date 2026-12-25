@@ -147,3 +147,40 @@ test("observatory layout has tablet and mobile grid modes, including roam overri
   assert.ok(indexHtml.includes("main > .panel-right"));
   assert.ok(indexHtml.includes("main > .panel-left"));
 });
+
+test("file-size preflight happens before browser file text is loaded", () => {
+  const start = workspace.indexOf("window.handleFileUpload = function(event)");
+  const sizeCheck = workspace.indexOf("file.size > MAX_SOURCE_BYTES", start);
+  const readFile = workspace.indexOf("file.text()", start);
+  assert.ok(start >= 0 && sizeCheck > start && readFile > sizeCheck);
+});
+
+test("investigation backups validate checkpoint, source, and role schemas", () => {
+  assert.ok(workspace.includes("function validateCheckpointRecord(input)"));
+  assert.ok(workspace.includes("function validateBackupSource(input, checkpoint)"));
+  assert.ok(workspace.includes("ALLOWED_ROLES.has(role)"));
+  assert.ok(workspace.includes("conversation.length > 2000"));
+  assert.ok(workspace.includes("chatHistory.length > 4"));
+  assert.ok(workspace.includes("Checkpoint source identifier and digest must be supplied together."));
+});
+
+test("new backups carry a checkpoint integrity digest and re-quarantine sources", () => {
+  assert.ok(workspace.includes("checkpoint_sha256: checkpointHash"));
+  assert.ok(workspace.includes("sanitizedText: ''"));
+  assert.ok(workspace.includes("quarantined: true"));
+  assert.ok(workspace.includes("const actualHash = await digest(source.text)"));
+});
+
+test("restoring a checkpoint verifies its sanitized source digest and reports success", () => {
+  const start = workspace.indexOf("async function loadInvestigation(id)");
+  const end = workspace.indexOf("async function startNewInvestigation()", start);
+  const loader = workspace.slice(start, end);
+  assert.ok(loader.includes("await digest(nextSource.sanitizedText)"));
+  assert.ok(loader.includes("return true;"));
+  assert.ok(loader.includes("return false;"));
+});
+
+test("archive restoration does not convert read failures into an empty archive", () => {
+  assert.ok(!workspace.includes("getRecords().catch(() => [])"));
+  assert.ok(workspace.includes("setStatus('Archive unavailable: ' + error.message, 'error')"));
+});
