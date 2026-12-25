@@ -141,3 +141,8 @@ Peak temporary disk use can approach the 2 GiB source plus the 4 GiB ZIP expansi
 ### Local Knowledge Search
 
 The Research Desk includes exact, read-only search across local investigations, imported sources, Almanac entries, manuscripts, and indexed documents. Search runs in the browser only; it does not send archive content to a model or network service. Results preserve review/quarantine labels and are not claims of factual verification.
+
+
+### Lumen destinations
+
+The destination strip provides five clear entry points while retaining the original observatory as the home environment: Observatory, Knowledge, Research, Workbench, and Governance. These are navigation destinations, not new archetypes or replacement workstations. Existing panels and all ten archetypes remain available.

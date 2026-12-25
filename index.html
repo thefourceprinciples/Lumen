@@ -455,6 +455,13 @@
       <button onclick="document.getElementById('settings-modal').showModal()">Browser Model Key</button>
     </div>
   </header>
+  <nav id="lumen-destination-nav" aria-label="Lumen destinations">
+    <button type="button" data-lumen-destination="observatory" aria-current="page">ᛡ Observatory</button>
+    <button type="button" data-lumen-destination="knowledge">ᛟ Knowledge</button>
+    <button type="button" data-lumen-destination="research">ᚠ Research</button>
+    <button type="button" data-lumen-destination="workbench">ᚱ Workbench</button>
+    <button type="button" data-lumen-destination="governance">ᚷ Governance</button>
+  </nav>
   <main>
     <section class="panel panel-left">
       <h2>
@@ -703,6 +710,7 @@
   <script src="./app.js?v=329"></script>
   <script src="./lumen_addons.js?v=12"></script>
   <script src="./cad_sync_bridge.js?v=1"></script>
+  <script src="./navigation.js?v=1"></script>
   <script src="./workspace.js?v=3"></script>
   <script src="./knowledge_search.js?v=1"></script>
   <script>
