@@ -136,6 +136,9 @@
     if (roleSelect) $('lumen-role-slot').appendChild(roleSelect);
     if (left) $('lumen-system-content').appendChild(left);
     if (stage) $('lumen-system-content').appendChild(stage);
+    $('lumen-system-details').addEventListener('toggle', () => {
+      if ($('lumen-system-details').open) window.dispatchEvent(new Event('resize'));
+    });
 
     const headerControls = document.createElement('div');
     headerControls.className = 'desk-header-controls';
