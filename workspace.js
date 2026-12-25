@@ -18,10 +18,18 @@
 
   const makeId = () => (window.crypto?.randomUUID?.() || ('inv-' + Date.now() + '-' + Math.random().toString(16).slice(2)));
   const digest = async (value) => {
-    if (!window.crypto?.subtle) throw new Error('Secure SHA-256 is unavailable in this browser context.');
-    const bytes = new TextEncoder().encode(value);
-    const hash = await window.crypto.subtle.digest('SHA-256', bytes);
-    return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
+    const text = String(value ?? '');
+    if (window.crypto?.subtle) {
+      try {
+        const bytes = new TextEncoder().encode(text);
+        const hash = await window.crypto.subtle.digest('SHA-256', bytes);
+        return Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, '0')).join('');
+      } catch (error) {
+        if (typeof window.LumenSHA256Fallback !== 'function') throw error;
+      }
+    }
+    if (typeof window.LumenSHA256Fallback === 'function') return window.LumenSHA256Fallback(text);
+    throw new Error('SHA-256 is unavailable: neither Web Crypto nor the local fallback is available.');
   };
   const setStatus = (message, kind = 'info') => {
     const el = $('lumen-save-status');
