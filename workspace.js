@@ -245,6 +245,7 @@
       <div class="desk-controls">
         <div class="desk-actions">
           <button type="button" id="lumen-import-source">Import source</button>
+          <button type="button" id="lumen-search-archive">Search knowledge</button>
           <button type="button" class="desk-primary" id="lumen-ask">Invoke Lumen</button>
           <button type="button" id="lumen-save">Checkpoint</button>
           <button type="button" id="lumen-new">New inquiry</button>
@@ -298,16 +299,7 @@
     $('lumen-new').addEventListener('click', startNewInvestigation);
     $('lumen-backup').addEventListener('click', downloadBackup);
     $('lumen-investigation-list').addEventListener('change', async event => {
-      const targetId = event.target.value;
-      if (!targetId || targetId === activeId) return;
-      const saved = await saveCheckpoint('Checkpoint before switching investigations', true);
-      if (!saved) {
-        const select = $('lumen-investigation-list');
-        if (select) select.value = activeId || '';
-        setStatus('Could not switch investigations because the current work was not checkpointed. Your current session remains open.', 'error');
-        return;
-      }
-      await loadInvestigation(targetId);
+      await switchInvestigationSafely(event.target.value);
     });
 
     window.addEventListener('lumen:source-processed', async event => {
@@ -568,6 +560,18 @@
     }
   }
 
+  async function switchInvestigationSafely(targetId) {
+    if (!targetId || targetId === activeId) return true;
+    const saved = await saveCheckpoint('Checkpoint before switching investigations', true);
+    if (!saved) {
+      const select = $('lumen-investigation-list');
+      if (select) select.value = activeId || '';
+      setStatus('Could not switch investigations because the current work was not checkpointed. Your current session remains open.', 'error');
+      return false;
+    }
+    return await loadInvestigation(targetId);
+  }
+
   async function startNewInvestigation() {
     const saved = await saveCheckpoint('Checkpoint before starting a new investigation', true);
     if (!saved) {
@@ -657,6 +661,11 @@
     if (latest?.data?.id) await loadInvestigation(latest.data.id);
     else setStatus('Ready. Import a source or enter a question to begin.', 'info');
   }
+
+  window.LumenResearchDesk = Object.freeze({
+    openInvestigation: switchInvestigationSafely,
+    refresh: refreshInvestigationList
+  });
 
   function init() {
     buildWorkspace();
