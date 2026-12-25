@@ -345,14 +345,15 @@
         });
       }
       activeSource = data.sourceId ? records.find(item => item.id === data.sourceId)?.data || null : null;
-      state.attachedFullText = activeSource?.sanitizedText ?? activeSource?.text ?? '';
+      const hasSafetyReviewedSource = Boolean(activeSource && typeof activeSource.sanitizedText === 'string');
+      state.attachedFullText = hasSafetyReviewedSource ? activeSource.sanitizedText : '';
       state.attachedFilename = activeSource?.name || '';
       state.attachedHash = activeSource?.sha256 || '';
-      state.attachedQuarantined = Boolean(data.sourceQuarantined || activeSource?.quarantined);
+      state.attachedQuarantined = Boolean(data.sourceQuarantined || activeSource?.quarantined || (activeSource && !hasSafetyReviewedSource));
       state.attachedContext = selectRelevantContext(data.question || '', state.attachedFullText);
       updateSourceLabel();
       try { localStorage.setItem('LUMEN_ACTIVE_INVESTIGATION', activeId); } catch (_) {}
-      setStatus('Restored local checkpoint · ' + new Date(data.updatedAt).toLocaleString(), 'success');
+      setStatus(activeSource && !hasSafetyReviewedSource ? 'Checkpoint restored, but this older source record has not passed the current import review. Re-import the source before using it.' : 'Restored local checkpoint · ' + new Date(data.updatedAt).toLocaleString(), activeSource && !hasSafetyReviewedSource ? 'warning' : 'success');
     } catch (error) {
       setStatus('Could not restore investigation: ' + error.message, 'error');
     } finally {
