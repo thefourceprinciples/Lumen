@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const storageSource = fs.readFileSync(path.join(root, "storage.js"), "utf8");
 const secretsSource = fs.readFileSync(path.join(root, "secrets.js"), "utf8");
+const knowledgeSource = fs.readFileSync(path.join(root, "knowledge_search.js"), "utf8");
 const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
 const manifestSource = fs.readFileSync(path.join(root, "archetype-manifest.js"), "utf8");
 const workspace = fs.readFileSync(path.join(root, "workspace.js"), "utf8");
@@ -373,4 +374,61 @@ test("application credential paths use memory-only secrets rather than persisten
   assert.ok(!app.includes("LumenStorage.set('LUMEN_GITHUB_PAT'"));
   assert.ok(indexHtml.includes('<script src="./secrets.js?v=1"></script>'));
   assert.ok(indexHtml.includes("held in page memory for this session"));
+});
+
+
+test("local knowledge search indexes investigations, source records, Almanac, and monographs", () => {
+  const context = { window: {} };
+  vm.runInNewContext(knowledgeSource, context);
+  const api = context.window.LumenKnowledgeSearch;
+  const records = [
+    { id: "INVESTIGATION_inv-1", kind: "investigation_checkpoint", data: {
+      id: "inv-1", title: "Quartz habitat study", question: "How does quartz weather?",
+      conversation: [{ role: "assistant", text: "Quartz fractures along predictable planes." }]
+    } },
+    { id: "SOURCE_abc", kind: "investigation_source", data: {
+      id: "SOURCE_abc", name: "quartz-field-notes.md", text: "Quartz grains in coastal pools.",
+      sha256: "a".repeat(64)
+    } },
+    { id: "WITNESS_123", kind: "source_reference", data: {
+      text: "Quartz transport is a derived hypothesis.", evidence_status: "REVIEW_REQUIRED",
+      api_key: "do-not-index-this-secret"
+    } },
+    { id: "ALMANAC_MASTER", kind: "almanac", data: [
+      { framework_id: "FR-123", name: "Quartz Garden", one_line_invariant: "Quartz substrate retains heat." }
+    ] },
+    { id: "SCHOLAR_MONOGRAPH_ACTIVE", kind: "monograph", data: {
+      title: "Mineral Systems", fullText: "Quartz is a common silicate mineral."
+    } }
+  ];
+  const result = api.searchRecords(records, "quartz");
+  assert.ok(result.results.length >= 5);
+  assert.ok(result.results.some(item => item.type === "Investigation"));
+  assert.ok(result.results.some(item => item.type === "Source"));
+  assert.ok(result.results.some(item => item.type === "Almanac"));
+  assert.ok(result.results.some(item => item.type === "Manuscript"));
+  assert.ok(!api.searchRecords(records, "do-not-index-this-secret").results.length);
+});
+
+test("local knowledge search labels quarantined sources and uses bounded, literal search", () => {
+  const context = { window: {} };
+  vm.runInNewContext(knowledgeSource, context);
+  const api = context.window.LumenKnowledgeSearch;
+  const records = [{
+    id: "SOURCE_unreviewed",
+    kind: "investigation_source",
+    data: { id: "SOURCE_unreviewed", name: "unreviewed.txt", text: "alpha <img src=x onerror=alert(1)> beta" }
+  }];
+  const result = api.searchRecords(records, "alpha");
+  assert.equal(result.results[0].status, "QUARANTINED · NOT AVAILABLE TO MODEL CONTEXT");
+  assert.ok(result.results[0].excerpt.includes("<img"));
+  assert.ok(result.results[0].excerpt.length <= 240);
+});
+
+test("Research Desk exposes safe investigation switching for local search results", () => {
+  assert.ok(workspace.includes("window.LumenResearchDesk = Object.freeze"));
+  assert.ok(workspace.includes("openInvestigation: switchInvestigationSafely"));
+  assert.ok(workspace.includes("id=\"lumen-search-archive\""));
+  assert.ok(indexHtml.includes('<script src="./knowledge_search.js?v=1"></script>'));
+  assert.ok(knowledgeSource.includes("resultExcerpt.textContent"));
 });
