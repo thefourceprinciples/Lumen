@@ -2224,7 +2224,7 @@
       if (!pkt || !pkt.content) return;
       localStorage.removeItem('HOSHI_LUMEN_HANDOFF_PAYLOAD');
 
-      const promptBox = document.getElementById('user-input') || document.querySelector('textarea');
+      const promptBox = document.getElementById('user-input') || document.getElementById('prompt-input') || document.querySelector('#chat-log + .input-row textarea');
       if (promptBox) {
         promptBox.value = `Analyze and synthesize this verified Hoshi Garden capsule (${pkt.framework_id || 'HOSHI-BUNDLE'}):\n\n${pkt.content}`;
         promptBox.dispatchEvent(new Event('input', { bubbles: true }));
