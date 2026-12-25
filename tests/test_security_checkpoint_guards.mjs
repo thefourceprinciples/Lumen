@@ -32,7 +32,8 @@ test("checkpoint persistence reports failure to its callers", () => {
 });
 
 test("investigation switching aborts when checkpointing fails", () => {
-  assert.match(workspace, /const saved = await saveCheckpoint\('Checkpoint before switching investigations'[\s\S]*?if \(!saved\)[\s\S]*?return;[\s\S]*?await loadInvestigation\(targetId\)/);
+  assert.match(workspace, /async function switchInvestigationSafely\(targetId\)[\s\S]*?const saved = await saveCheckpoint\('Checkpoint before switching investigations'[\s\S]*?if \(!saved\)[\s\S]*?return false;[\s\S]*?return await loadInvestigation\(targetId\)/);
+  assert.match(workspace, /openInvestigation: switchInvestigationSafely/);
 });
 
 test("starting a new investigation aborts when checkpointing fails", () => {
