@@ -468,7 +468,7 @@
         status: 'LOCAL_CHECKPOINT'
       };
       await putRecord(STORE_PREFIX + activeId, 'investigation_checkpoint', checkpoint);
-      try { localStorage.setItem('LUMEN_ACTIVE_INVESTIGATION', activeId); } catch (_) {}
+      try { window.LumenStorage.set('LUMEN_ACTIVE_INVESTIGATION', activeId); } catch (_) {}
       await refreshInvestigationList();
       setStatus('Saved in this browser · ' + new Date(now).toLocaleString(), 'success');
       if (!quiet) setStatus('Checkpoint saved in this browser. Download a backup to move it elsewhere.', 'success');
@@ -549,7 +549,7 @@
       state.attachedQuarantined = Boolean(data.sourceQuarantined || (activeSource && !hasSafetyReviewedSource));
       state.attachedContext = selectRelevantContext(data.question, state.attachedFullText);
       updateSourceLabel();
-      try { localStorage.setItem('LUMEN_ACTIVE_INVESTIGATION', activeId); } catch (_) {}
+      try { window.LumenStorage.set('LUMEN_ACTIVE_INVESTIGATION', activeId); } catch (_) {}
       const sourceMissing = Boolean(data.sourceId && !activeSource);
       setStatus(
         sourceMissing
@@ -651,7 +651,7 @@
     });
     if (!records) return;
     let wanted = null;
-    try { wanted = localStorage.getItem('LUMEN_ACTIVE_INVESTIGATION'); } catch (_) {}
+    try { wanted = window.LumenStorage.get('LUMEN_ACTIVE_INVESTIGATION'); } catch (_) {}
     const latest = records.find(record => record.id === STORE_PREFIX + wanted) ||
       records.filter(record => record.kind === 'investigation_checkpoint').sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')))[0];
     if (latest?.data?.id) await loadInvestigation(latest.data.id);
