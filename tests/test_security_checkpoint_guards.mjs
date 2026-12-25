@@ -393,7 +393,7 @@ test("local knowledge search indexes investigations, source records, Almanac, an
     } },
     { id: "WITNESS_123", kind: "source_reference", data: {
       text: "Quartz transport is a derived hypothesis.", evidence_status: "REVIEW_REQUIRED",
-      api_key: "do-not-index-this-secret"
+      token: "do-not-index-this-secret"
     } },
     { id: "ALMANAC_MASTER", kind: "almanac", data: [
       { framework_id: "FR-123", name: "Quartz Garden", one_line_invariant: "Quartz substrate retains heat." }
