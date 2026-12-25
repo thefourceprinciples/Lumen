@@ -33,8 +33,10 @@
     }
     for (const [key, item] of Object.entries(value)) {
       if (SENSITIVE_KEYS.test(key)) continue;
-      budget.parts.push(key);
-      budget.remaining -= key.length;
+      const keyText = key.slice(0, budget.remaining);
+      budget.parts.push(keyText);
+      budget.remaining -= keyText.length;
+      if (budget.remaining <= 0) break;
       flattenText(item, budget, depth + 1, seen);
       if (budget.remaining <= 0) break;
     }
