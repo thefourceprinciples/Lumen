@@ -10,6 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const storageSource = fs.readFileSync(path.join(root, "storage.js"), "utf8");
 const secretsSource = fs.readFileSync(path.join(root, "secrets.js"), "utf8");
 const knowledgeSource = fs.readFileSync(path.join(root, "knowledge_search.js"), "utf8");
+const navigationSource = fs.readFileSync(path.join(root, "navigation.js"), "utf8");
 const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
 const manifestSource = fs.readFileSync(path.join(root, "archetype-manifest.js"), "utf8");
 const workspace = fs.readFileSync(path.join(root, "workspace.js"), "utf8");
@@ -432,4 +433,24 @@ test("Research Desk exposes safe investigation switching for local search result
   assert.ok(workspace.includes("id=\"lumen-search-archive\""));
   assert.ok(indexHtml.includes('<script src="./knowledge_search.js?v=1"></script>'));
   assert.ok(knowledgeSource.includes("resultExcerpt.textContent"));
+});
+
+
+test("Lumen exposes five destination launchers without replacing its observatory panels", () => {
+  for (const destination of ["observatory", "knowledge", "research", "workbench", "governance"]) {
+    assert.ok(indexHtml.includes('data-lumen-destination="' + destination + '"'));
+  }
+  assert.ok(indexHtml.includes('<main>'));
+  assert.ok(indexHtml.includes('id="avatar-stage"'));
+  assert.ok(indexHtml.includes('id="workstation-toolbox"'));
+  assert.ok(indexHtml.includes('id="lumen-destination-nav"'));
+  assert.ok(indexHtml.includes('<script src="./navigation.js?v=1"></script>'));
+});
+
+test("destination navigation routes to existing capabilities and preserves their safeguards", () => {
+  assert.ok(navigationSource.includes("searchButton.click()"));
+  assert.ok(navigationSource.includes("root.LumenResearchDesk"));
+  assert.ok(navigationSource.includes("root.toggleAllTools"));
+  assert.ok(navigationSource.includes("root.LumenProvenanceHub"));
+  assert.ok(navigationSource.includes("aria-current"));
 });
