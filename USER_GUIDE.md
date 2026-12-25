@@ -31,7 +31,7 @@ Standard AI interfaces are stateless prompt-to-text pipes: they accept unstructu
 
 * **Sub-Symbolic Generation + Symbolic Governance:** Probabilistic language models (Ollama local models, Groq, OpenRouter, or keyless Open-Core) handle natural-language synthesis, while a **deterministic symbolic kernel** (`CUC v0.2` + `32-Rune State Machine` + `Tier A–Q Evidence Gates`) governs what passes structural checks, what gets quarantined, and what may be proposed for review.
 * **Deterministic Governance Over Raw Compute:** Lumen's engineering advantage is not massive parameter count; it is **mathematical and topological control** over how information moves from raw input (`Uruz ᚢ`) to reviewed canonical archive (`Othala ᛟ`).
-* **Zero-Dependency Portability:** The entire Lumen frontend runs inside a lightweight, single-page browser kernel (`index.html`, `app.js`, `avatar3d.js`) with native **Web Crypto SHA-256** hashing and **Three.js** holographic telemetry—capable of running 100% offline via local Ollama + Hoshi SQLite, or live in the cloud via GitHub Pages.
+* **Self-Contained Runtime Portability:** The entire Lumen frontend runs inside a lightweight, single-page browser kernel (`index.html`, `app.js`, `avatar3d.js`) with native **Web Crypto / local SHA-256** hashing and vendored **Three.js r134** holographic telemetry—capable of running 100% offline via local Ollama + Hoshi SQLite, or live in the cloud via GitHub Pages.
 
 ---
 
