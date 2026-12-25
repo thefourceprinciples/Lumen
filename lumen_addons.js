@@ -2001,18 +2001,10 @@
     impBtn.textContent = 'Import Capsule';
     impBtn.onclick = () => impInput.click();
     const physBtn = document.createElement('button');
-    physBtn.textContent = 'Physical Audit';
-    physBtn.title = 'Pull live hardware telemetry (or run 1.8% sub-threshold CUSUM leak probe)';
+    physBtn.textContent = 'Simulated Physical Audit';
+    physBtn.title = 'Run the built-in sample conservation audit. This uses simulated readings, not live facility sensors.';
     physBtn.onclick = async () => {
       let reading = { facilityId: 'FACILITY-ALPHA', energyInKwh: 100, energyOutKwh: 98.5, massInKg: 100, massOutKg: 98.2, airflowInCfm: 1200, airflowOutCfm: 1192 };
-      const hwUrl = ['http://127.0.0.1', ':5001/api/v1/hardware/telemetry'].join('');
-      try {
-        const res = await fetch(hwUrl, { signal: AbortSignal.timeout(600) });
-        if (res.ok) {
-          const hw = await res.json();
-          reading = { ...reading, ...hw, facilityId: hw.facilityId || 'HOSHI-HW-LIVE' };
-        }
-      } catch (_) {}
       return window.verifyPhysicalConservation?.(reading);
     };
 
@@ -2232,7 +2224,7 @@
       if (!pkt || !pkt.content) return;
       localStorage.removeItem('HOSHI_LUMEN_HANDOFF_PAYLOAD');
 
-      const promptBox = document.getElementById('user-input') || document.querySelector('textarea');
+      const promptBox = document.getElementById('user-input') || document.getElementById('prompt-input') || document.querySelector('#chat-log + .input-row textarea');
       if (promptBox) {
         promptBox.value = `Analyze and synthesize this verified Hoshi Garden capsule (${pkt.framework_id || 'HOSHI-BUNDLE'}):\n\n${pkt.content}`;
         promptBox.dispatchEvent(new Event('input', { bubbles: true }));

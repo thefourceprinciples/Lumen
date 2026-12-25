@@ -2,7 +2,7 @@ window.LUMEN_STATE = {
   persona: 'base', form: 'character', layout: 'docked', porchMode: false,
   driftMode: false, allToolsOpen: false,
   vitals: { O: 0.96, E: 0.94, H: 0.92, X: 0.95, lambda: 0.12 },
-  attachedContext: '', attachedHash: '', attachedQuarantined: false,
+  attachedContext: '', attachedFullText: '', attachedFilename: '', attachedHash: '', attachedQuarantined: false,
   canonSpine: '', chatHistory: [], latestDossier: '',
   almanac: JSON.parse(localStorage.getItem('LUMEN_ALMANAC_SEEDS') || '[]'),
   docIndex: JSON.parse(localStorage.getItem('LUMEN_DOC_INDEX_V1') || '[]'),
@@ -307,7 +307,7 @@ async function bootstrapAlmanacAndDocs(forceRefresh = false) {
     const customSeeds = state.almanac.filter(s => parseInt(s.framework_id.replace('FR-', ''), 10) > 60);
     state.almanac = [...coreRepos, ...newSeeds, ...customSeeds];
     localStorage.setItem('LUMEN_ALMANAC_SEEDS', JSON.stringify(state.almanac));
-    logLedger(`Auto-indexed ${indexed.length} SHA-256 verified docs (Lumen + Hoshi Vault).`);
+    logLedger(`Auto-indexed ${indexed.length} hash-identified source documents (Lumen + Hoshi Vault).`);
   }
 }
 
@@ -593,7 +593,7 @@ window.autoPlantCurrentWork = async function() {
   updateVitalsUI(latest);
   if (darkness > 0.15) {
     logLedger(`CIRCUIT BREAKER TRIPPED [${gateEval.sig}]: D(t)=${darkness.toFixed(3)} > 0.150. Quarantined from Almanac.`);
-    appendChat('lumen', `**HOMEOSTATIC CIRCUIT BREAKER TRIPPED [${gateEval.sig}] (D(t) = ${darkness.toFixed(3)} > 0.150)**\n\nThis output contains elevated unverified, underdetermined, or unanchored citation markers and has been **blocked from planting into The Farmer's Almanac** to prevent ledger pollution. Attach a verified Tier-A source via \`Parse File\` or refine the audit first.`, 'CUC // QUARANTINE GATE');
+    appendChat('lumen', `**HOMEOSTATIC CIRCUIT BREAKER TRIPPED [${gateEval.sig}] (D(t) = ${darkness.toFixed(3)} > 0.150)**\n\nThis output contains elevated unverified, underdetermined, or unanchored citation markers and has been **blocked from planting into The Farmer's Almanac** to prevent ledger pollution. Attach a source with reviewed provenance via \`Parse File\` or refine the audit first.`, 'CUC // QUARANTINE GATE');
     return;
   }
 
@@ -609,7 +609,7 @@ window.autoPlantCurrentWork = async function() {
   const frId = nextAlmanacIdForZone(arch.zone);
   const cleanLines = latest.replace(/[#*`>|]/g, '').split('\n').map(l => l.trim()).filter(l => l.length > 20);
   const title = (cleanLines.at(0) || arch.bed + ' Synthesis').slice(0, 60);
-  const invariant = (cleanLines.at(1) || cleanLines.at(0) || 'Coherence verified under explicit constraint.').slice(0, 180);
+  const invariant = (cleanLines.at(1) || cleanLines.at(0) || 'Candidate invariant; review and validate before promotion.').slice(0, 180);
   const tier = classifyEpistemicTier(state.persona + ' ' + latest.slice(0, 400));
 
   const record = {
@@ -622,15 +622,22 @@ window.autoPlantCurrentWork = async function() {
   localStorage.setItem('LUMEN_ALMANAC_SEEDS', JSON.stringify(state.almanac));
 
   const cmdText = `Plant ${frId} | ${title} | ${arch.bed} | ${invariant} [${gateEval.sig} | SHA256:${contentHash.slice(0, 12)}]`;
+  let hoshiSynced = false;
+  let hoshiFailure = 'Local Hoshi service is unavailable';
   try {
-    await fetch(['http', '://', '127', '.', '0', '.', '0', '.', '1', ':5001/api/command'].join(''),{
+    const response = await fetch('http://127.0.0.1:5001/api/command', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: cmdText })
+      body: JSON.stringify({ text: cmdText }),
+      signal: AbortSignal.timeout(1800)
     });
-  } catch (_) {}
+    if (!response.ok) throw new Error('Hoshi returned HTTP ' + response.status);
+    hoshiSynced = true;
+  } catch (error) {
+    hoshiFailure = error.message || hoshiFailure;
+  }
 
-  logLedger(`Auto-planted ${frId} (${record.almanac_shelfmark}) [${gateEval.sig} | SHA256:${contentHash.slice(0, 10)}].`);
-  appendChat('lumen', `Auto-cataloged into The Farmer's Almanac:\n- **Shelfmark:** \`${record.almanac_shelfmark}\`\n- **Title:** ${title}\n- **3-Rune Seal:** \`${gateEval.sig}\`\n- **SHA-256 Digest:** \`${contentHash.slice(0, 24)}...\`\n- **Epistemic Gate:** \`${tier}\`\n- **Invariant:** ${invariant}`, "FARMER'S ALMANAC // AUTO-PLANTED");
+  logLedger(`Saved ${frId} to this browser's Almanac [${gateEval.sig} | SHA256:${contentHash.slice(0, 10)}]. Hoshi sync: ${hoshiSynced ? 'confirmed' : 'not confirmed'}.`);
+  appendChat('lumen', `Saved to this browser's Almanac:\n- **Shelfmark:** \`${record.almanac_shelfmark}\`\n- **Title:** ${title}\n- **SHA-256:** \`${contentHash.slice(0, 24)}...\` (identity digest, not factual verification)\n- **Keyword-derived catalog label (not independent verification):** \`${tier}\`\n- **Hoshi sync:** ${hoshiSynced ? '**Confirmed by local Hoshi API**' : '**Not confirmed** — ${hoshiFailure}'}\n- **Storage:** Browser-local; not a shared archive unless Hoshi confirms the write.`, "FARMER'S ALMANAC // SAVE RESULT");
 };
 window.pushToGardenRepo = async function(customFilename) {
   if (state.attachedQuarantined) {
@@ -692,7 +699,7 @@ window.pushToGardenRepo = async function(customFilename) {
     }
 
     logLedger(`Committed ${filePath} to GitHub [${gateEval.sig} | SHA256:${sha.slice(0, 10)}].`);
-    appendChat('lumen', `**Committed Directly to Garden Repository:**\n- **Path:** \`${filePath}\`\n- **3-Rune Seal:** \`${gateEval.sig}\`\n- **SHA-256:** \`${sha.slice(0, 24)}...\`\n- **Commit:** \`${putData.commit?.sha?.slice(0, 7) || 'verified'}\``, 'GITHUB SYNC // COMMITTED');
+    appendChat('lumen', `**Committed Directly to Garden Repository:**\n- **Path:** \`${filePath}\`\n- **3-Rune Seal:** \`${gateEval.sig}\`\n- **SHA-256:** \`${sha.slice(0, 24)}...\`\n- **Commit:** \`${putData.commit?.sha?.slice(0, 7) || 'commit response returned no SHA'}\``, 'GITHUB SYNC // COMMITTED');
   } catch (err) {
     appendChat('lumen', `GitHub push failed: ${err.message}. (Token cleared if unauthorized; try again with a valid repo Contents write token.)`, 'GITHUB SYNC // FAULT');
   }
@@ -747,10 +754,10 @@ window.queueHoshiResearch = async function(topic) {
     });
 
     const wfNote = runRes.ok
-      ? 'Hoshi Sleep Cycle worker triggered **immediately** (~25s until verified anchor lands in `hoshi-engine/canon/`).'
-      : 'Queued in `hoshi-engine/RESEARCH_QUEUE.md` for next scheduled Sleep Cycle (enable Actions: Read & Write on your token for instant trigger).';
+      ? 'GitHub accepted the workflow dispatch request. Execution and any resulting archive write are not yet confirmed; check Hoshi Actions for the result.'
+      : 'The research target was added to the Hoshi queue, but the immediate workflow dispatch was not accepted. Check Hoshi Actions for the next scheduled run.';
 
-    logLedger(`Dispatched "${target}" to hoshi-engine.`);
+    logLedger(`Queued "${target}" in Hoshi; immediate dispatch: ${runRes.ok ? 'accepted' : 'not accepted'}.`);
     appendChat('lumen', `**Autonomous Research Dispatched to Hoshi:**\n- **Target:** \`${target}\`\n- **Archetype:** \`${state.persona.toUpperCase()}\`\n- **Status:** ${wfNote}`, 'HOSHI // SLEEP CYCLE DISPATCH');
   } catch (err) {
     appendChat('lumen', `Hoshi dispatch error: ${err.message}`, 'HOSHI // FAULT');
@@ -786,8 +793,8 @@ window.generateCasFieldCard = function() {
 };
 
 window.openAlmanacViewer = async function() {
-  document.getElementById('dossier-title').textContent = "THE FARMER'S ALMANAC // HOSHI SOURCE OF TRUTH";
-  let sourceLabel = 'LOCAL BROWSER ALMANAC (Synced with Lumen/docs + hoshi-engine/canon)';
+  document.getElementById('dossier-title').textContent = "THE FARMER'S ALMANAC // LOCAL CATALOG + HOSHI IF CONNECTED";
+  let sourceLabel = 'LOCAL BROWSER CATALOG (read-only source index + browser-local entries)';
   let seeds = state.almanac;
   let recentMemories = [];
 
@@ -861,7 +868,10 @@ window.handleFileUpload = function(event) {
   reader.onload = async e => {
     try {
       const rawText = String(e.target.result || '');
+      state.attachedFullText = rawText;
+      state.attachedFilename = file.name;
       const sha = await computeSha256(rawText);
+      state.attachedHash = sha;
       const ext = file.name.split('.').pop()?.toLowerCase() || 'text';
       const expectedFormat = ext === 'json' ? 'json' : 'text';
 
@@ -882,6 +892,10 @@ window.handleFileUpload = function(event) {
           : { status: 'COHERENT', I_V: 1, dInt: 0, sanitizedPayload: chunk };
 
         if (verdict.status === 'APOPTOSIS_SEVERED') {
+          state.attachedQuarantined = true;
+          state.attachedFullText = '';
+          state.attachedContext = '';
+          window.dispatchEvent(new CustomEvent('lumen:source-processed', { detail: { filename: file.name, sha256: sha, sanitizedText: '', quarantined: true } }));
           state.vitals.O = 0.0;
           updateVitalsUI(chunk);
           logLedger(`APOPTOSIS CIRCUIT-BREAKER TRIPPED on ${file.name} (chunk ${i + 1}/${totalChunks}): D_int=${verdict.dInt.toFixed(3)}.`);
@@ -906,12 +920,14 @@ window.handleFileUpload = function(event) {
       }
 
       const assembled = acceptedChunks.join('');
+      state.attachedFullText = assembled;
       const clipped = clipTextThroughTopos(assembled, 8000, 'attached-context');
       state.attachedContext = clipped.text;
       state.attachedHash = sha;
       state.attachedQuarantined = quarantinedFlag;
       state.vitals.O = quarantinedFlag ? 0.50 : 1.00;
       updateVitalsUI(clipped.text);
+      window.dispatchEvent(new CustomEvent('lumen:source-processed', { detail: { filename: file.name, sha256: sha, sanitizedText: assembled, quarantined: quarantinedFlag } }));
 
       const ventNotice = clipped.vented
         ? ` | Skorokhod vent: ${clipped.originalLength - clipped.retainedLength} chars clipped`
@@ -923,8 +939,8 @@ window.handleFileUpload = function(event) {
         appendChat('lumen', `Loaded \`${file.name}\` in **Virion Quarantine Sandbox ($I_O = 1, I_V = 0$)**.\n- **Interface Darkness ($D_{\\text{int}}$):** \`${ivStatus.lastDInt.toFixed(3)}\` (Failed OCP shadow orbit check)\n- **Write Protection:** Almanac planting and Hoshi sync are locked while this capsule is active.\n- **SHA-256 Checksum:** \`${sha.slice(0, 24)}...\``, 'FILE // VIRION QUARANTINE (I_V = 0)');
       } else {
         const ocpNote = ocpPromotedCount > 0 ? `\n- **OCP Shadow Test:** ${ocpPromotedCount} quarantined chunk(s) verified within bounded orbit and promoted to $I_V = 1$.` : '';
-        logLedger(`Loaded Tier-A file: ${file.name} (${state.attachedContext.length} chars) [ᛡ → ᛥ → ᛪ | D_int=${ivStatus.lastDInt.toFixed(3)} | SHA256:${sha.slice(0, 12)}${ventNotice}].`);
-        appendChat('lumen', `Attached verified source file \`${file.name}\` into working memory.\n- **Origin Integrity (O):** \`1.00\` (Locked)\n- **Interface Darkness ($D_{\\text{int}}$):** \`${ivStatus.lastDInt.toFixed(3)}\`\n- **3-Rune Gate Seal:** \`ᛡ → ᛥ → ᛪ\` (Nexus Witness Coupled)\n- **SHA-256 Checksum:** \`${sha.slice(0, 24)}...\`${ocpNote}`, 'FILE // TIER-A WITNESS ANCHOR');
+        logLedger(`Loaded source file as untrusted input: ${file.name} (${state.attachedContext.length} chars) [ᛡ → ᛥ → ᛪ | D_int=${ivStatus.lastDInt.toFixed(3)} | SHA256:${sha.slice(0, 12)}${ventNotice}].`);
+        appendChat('lumen', `Attached ${file.name} as untrusted working input. A SHA-256 digest identifies the file; it does not verify its claims.\n- Working excerpt: ${state.attachedContext.length} characters\n- Full source: retained separately by the Research Desk when local archive storage is available\n- SHA-256: ${sha.slice(0, 24)}...${ocpNote}`, 'FILE // SOURCE ATTACHED');
       }
        } catch (err) {
    logLedger(`Parse File error on ${file.name}: ${err.message}`);
@@ -1200,7 +1216,7 @@ window.generateBookBlueprint = async function() {
   logLedger('Generating Master Tome Blueprint...');
   try {
     const attachedBlock = state.attachedContext
-   ? `\n\nATTACHED TIER-A SOURCE:\n${state.attachedContext.slice(0, 12000)}`
+   ? `\n\nATTACHED UNVERIFIED SOURCE EXCERPTS:\n${state.attachedContext.slice(0, 12000)}`
    : '';
     const prompt = 'Create a comprehensive 16-section Master Monograph Outline for a multi-volume scholarly work titled: "' + title + '". Format EVERY section on its own line starting strictly with "SECTION: " followed by the Volume, Chapter, and detailed Section Thesis. Output 16 distinct SECTION lines.+ attachedBlock';
     const { reply, engine } = await queryModel(ARCHETYPES.scholar.prompt, [{ role: 'user', content: prompt }], { requireHighReasoning: true, maxTokens: 3200 });
@@ -1255,7 +1271,7 @@ window.draftNextSection = async function() {
       '- Finish with a complete concluding synthesis paragraph.\n\n' +
       'LOCKED INVARIANTS (PERMANENT):\n' + lockedInvariants + '\n' +
       'ROLLING CONTINUITY LEDGER (PRIOR CHAPTERS):\n' + (rollingLedger || 'Opening chapter — establish baseline definitions cleanly.') +
-      (state.attachedContext ? '\n\nATTACHED TIER-A SOURCE:\n' + state.attachedContext.slice(0, 2800) : '') +
+      (state.attachedContext ? '\n\nATTACHED UNVERIFIED SOURCE EXCERPTS:\n' + state.attachedContext.slice(0, 2800) : '') +
       (matchedCanon ? '\n\nHOSHI / LUMEN CANONICAL ANCHORS:\n' + matchedCanon.slice(0, 1800) : '') +
       liveEvidence;
 
@@ -1402,6 +1418,9 @@ window.runArchetypePipeline = async function() {
   const target = input.value.trim();
   if (!target) { appendChat('lumen', 'Enter a topic, target, or text in the prompt box first, then click "' + ARCHETYPES[state.persona].btn + '".', state.persona.toUpperCase() + ' // NOTICE'); return; }
   input.value = '';
+  if (window.LumenWorkspace?.selectRelevantContext && state.attachedFullText) {
+    state.attachedContext = window.LumenWorkspace.selectRelevantContext(target, state.attachedFullText);
+  }
   const arch = ARCHETYPES[state.persona];
   if (state.persona === 'strategist' && window.LumenGameArena) {
     const humanMove = Number(document.getElementById('arena-human-move')?.value ?? 0.65);
@@ -1423,7 +1442,7 @@ window.runArchetypePipeline = async function() {
     try {
       const promptMsg = 'Execute "' + arch.passes.at(i) + '" for target: "' + target + '". Be rigorous, structured, and true to your archetype.' +
         (runningSummary ? '\n\nPRIOR STAGES:\n' + clipTextThroughTopos(runningSummary, 900, 'pipeline-prior-stages', 'tail').text : '') +
-        (state.attachedContext ? '\n\nATTACHED TIER-A SOURCE [SHA256:' + state.attachedHash.slice(0, 12) + ']:\n' + clipTextThroughTopos(state.attachedContext, 1800, 'pipeline-attached-source').text : '') +
+        (state.attachedContext ? '\n\nATTACHED UNVERIFIED SOURCE EXCERPTS [SHA256:' + state.attachedHash.slice(0, 12) + '; digest identifies bytes, not factual truth]:\n' + clipTextThroughTopos(state.attachedContext, 4200, 'pipeline-attached-source').text : '') +
         (state.persona === 'strategist' && window.LumenGameArena
           ? '\n\nLIVE FOURCE-A GAME ARENA TELEMETRY:\n' +
             JSON.stringify(window.LumenGameArena.getStrategistContext(), null, 2)
@@ -1598,9 +1617,10 @@ window.sendMessage = async function() {
   const porchSys = state.driftMode
     ? "You are Lumen in Porch Mode [DRIFT / SANDBOX — TIER H]: warm, lateral brainstorming partner proposing novel hypotheses and cross-domain connections clearly tagged [HYPOTHESIS — TIER H]."
     : "You are Lumen in Porch Mode (FR-030): warm, grounded, natural everyday conversation with zero doctrine pressure, zero jargon, and zero archive logging.";
+  const relevantSourceContext = window.LumenWorkspace?.selectRelevantContext(text, state.attachedFullText) || state.attachedContext;
   const fullSystem = state.porchMode
     ? porchSys
-    : arch.prompt + '\n\nRETRIEVED CANON:\n' + matchedCanon + '\n\nEXTERNAL CONTEXT:\n' + state.attachedContext + liveEvidence;
+    : arch.prompt + '\n\nRETRIEVED CANON:\n' + matchedCanon + '\n\nEXTERNAL CONTEXT:\n' + relevantSourceContext + liveEvidence;
 
   try {
     const { reply, engine } = await queryModel(fullSystem, state.chatHistory);
@@ -1733,13 +1753,13 @@ window.openVeyraAtelier = function() {
   dialog.style.cssText = 'width:min(720px,92vw);max-height:85vh;overflow:auto';
   dialog.innerHTML = `<h2>Atelier · Veyra</h2>
     <p>Design, review, then evaluate a bounded synthetic organism. Runs do not modify the archive.</p>
-    <label>Local runtime URL <input id="vy-url" value="http://127.0.0.1:8000"></label>
+    <label>Local runtime URL (requires the Lumen API running on this device) <input id="vy-url" value="http://127.0.0.1:8000"></label>
     <label>Runtime token (if configured) <input id="vy-token" type="password" autocomplete="off"></label>
     <p><button id="vy-example">Load control</button></p>
     <label>Design JSON<textarea id="vy-design" rows="12" style="width:100%"></textarea></label>
     <label>Design objective <input id="vy-goal" placeholder="Optional design objective"></label>
     <p><button id="vy-propose">Propose with Architect</button>
-    <button id="vy-run">Evaluate design</button> <button id="vy-close">Close</button></p>
+    <button id="vy-run">Evaluate design</button> <button id="vy-actions">Open GitHub Actions runner</button> <button id="vy-close">Close</button></p>
     <pre id="vy-result" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>`;
   document.body.appendChild(dialog);
   const el = id => dialog.querySelector('#vy-' + id);
@@ -1759,6 +1779,7 @@ window.openVeyraAtelier = function() {
     el('result').textContent = 'Working…';
     try { await fn(); } catch (err) { el('result').textContent = String(err.message || err); }
   };
+  el('actions').onclick = () => window.open('https://github.com/thefourceprinciples/Lumen/actions/workflows/veyra-research.yml', '_blank', 'noopener');
   el('example').onclick = action(async () => {
     el('design').value = JSON.stringify(await request('/atelier/veyra/example'), null, 2);
     el('result').textContent = 'Control loaded. Edit the design or evaluate it.';
