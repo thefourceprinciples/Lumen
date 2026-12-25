@@ -452,10 +452,18 @@ function updateBadge() {
 window.saveApiKey = function() {
   const val = document.getElementById('api-key-input').value.replace(/['"\s]/g, '');
   window.LumenStorage.remove('LUMEN_GROQ_MODEL');
-  if (val) window.LumenStorage.set('LUMEN_GEMINI_KEY', val);
-  else window.LumenStorage.remove('LUMEN_GEMINI_KEY');
+  if (val) window.LumenSecrets.set('LUMEN_GEMINI_KEY', val);
+  else window.LumenSecrets.remove('LUMEN_GEMINI_KEY');
   document.getElementById('settings-modal').close();
   logLedger('Engine config updated (' + (val ? val.slice(0, 8) + '...' : 'auto-detect') + ').');
+};
+
+window.clearSessionCredentials = function() {
+  window.LumenSecrets.remove('LUMEN_GEMINI_KEY');
+  window.LumenSecrets.remove('LUMEN_GITHUB_PAT');
+  const input = document.getElementById('api-key-input');
+  if (input) input.value = '';
+  logLedger('Session credentials cleared from Lumen memory.');
 };
 
 function logLedger(entry) {
@@ -641,11 +649,11 @@ window.pushToGardenRepo = async function(customFilename) {
     return;
   }
 
-  let ghToken = window.LumenStorage.get('LUMEN_GITHUB_PAT') || '';
+  let ghToken = window.LumenSecrets.get('LUMEN_GITHUB_PAT') || '';
   if (!ghToken) {
     ghToken = (window.prompt('Enter a GitHub Fine-Grained Token (Contents + Actions: Read & Write for Lumen & hoshi-engine):') || '').trim();
     if (!ghToken) return;
-    window.LumenStorage.set('LUMEN_GITHUB_PAT', ghToken);
+    window.LumenSecrets.set('LUMEN_GITHUB_PAT', ghToken);
   }
 
   const sha = await computeSha256(content);
@@ -683,7 +691,7 @@ window.pushToGardenRepo = async function(customFilename) {
 
     const putData = await putRes.json();
     if (!putRes.ok) {
-      if (putRes.status === 401 || putRes.status === 403) window.LumenStorage.remove('LUMEN_GITHUB_PAT');
+      if (putRes.status === 401 || putRes.status === 403) window.LumenSecrets.remove('LUMEN_GITHUB_PAT');
       throw new Error(putData.message || `HTTP ${putRes.status}`);
     }
 
@@ -698,11 +706,11 @@ window.queueHoshiResearch = async function(topic) {
   const target = String(topic || '').trim();
   if (!target) return;
 
-  let ghToken = window.LumenStorage.get('LUMEN_GITHUB_PAT') || '';
+  let ghToken = window.LumenSecrets.get('LUMEN_GITHUB_PAT') || '';
   if (!ghToken) {
     ghToken = (window.prompt('Enter your GitHub Fine-Grained Token (Contents + Actions: Read & Write for hoshi-engine) to dispatch autonomous research sweeps:') || '').trim();
     if (!ghToken) return;
-    window.LumenStorage.set('LUMEN_GITHUB_PAT', ghToken);
+    window.LumenSecrets.set('LUMEN_GITHUB_PAT', ghToken);
   }
 
   const queueUrl = ['https', '://', 'api', '.', 'github', '.', 'com/repos/thefourceprinciples/hoshi-engine/contents/RESEARCH_QUEUE.md'].join('');
@@ -979,7 +987,7 @@ window.loadSampleOpsAudit = async function() {
 };
 
 async function queryModel(systemPrompt, messages, options = {}) {
-  const apiKey = (window.LumenStorage.get('LUMEN_GEMINI_KEY') || '').replace(/['"\s]/g, '');
+  const apiKey = (window.LumenSecrets.get('LUMEN_GEMINI_KEY') || '').replace(/['"\s]/g, '');
   const clipSystem = clipTextThroughTopos(systemPrompt, 6000, 'system-prompt');
   const safeSys = clipSystem.text;
   const safeMsgs = messages.map((m, index) => {
@@ -1452,7 +1460,7 @@ window.runArchetypePipeline = async function() {
       state.vitals.H = Math.min(1.0, +(state.vitals.H + 0.01).toFixed(2));
       updateVitalsUI(reply);
       if (i < arch.passes.length - 1) {
-        const isKeyless = !window.LumenStorage.get('LUMEN_GEMINI_KEY');
+        const isKeyless = !window.LumenSecrets.get('LUMEN_GEMINI_KEY');
         const waitMs = isKeyless ? 6500 : 3200;
         if (isKeyless) logLedger(`Cooling down ${(waitMs / 1000).toFixed(1)}s for keyless Open-Core pacing...`);
         await new Promise(r => setTimeout(r, waitMs));
@@ -1725,7 +1733,7 @@ function updateVitalsUI(evalText) {
   updateBadge();
 }
 
-const savedKey = window.LumenStorage.get('LUMEN_GEMINI_KEY');
+const savedKey = window.LumenSecrets.get('LUMEN_GEMINI_KEY');
 if (savedKey) document.getElementById('api-key-input').value = savedKey;
 renderWorkstationToolbox();
 loadPersonaCanon('base');
