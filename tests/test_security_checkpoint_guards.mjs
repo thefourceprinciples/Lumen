@@ -204,7 +204,7 @@ test("vendored Three.js distribution includes its upstream MIT license", () => {
 });
 
 test("inline browser scripts in index.html remain syntactically valid", () => {
-  const blocks = [...indexHtml.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)];
+  const blocks = [...indexHtml.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
   assert.ok(blocks.length > 0);
   for (const block of blocks) {
     const source = block[1].trim();
