@@ -31,6 +31,13 @@ window.LUMEN_STATE = {
 };
 const state = window.LUMEN_STATE;
 
+window.addEventListener?.('lumen:storage-warning', event => {
+  const warning = event.detail || {};
+  if (typeof logLedger === 'function') {
+    logLedger('Storage warning [' + String(warning.key || 'browser') + ']: ' + String(warning.message || 'Persistence is unavailable.'));
+  }
+});
+
 function clipTextThroughTopos(text, limit, label, mode = 'head') {
   if (!window.LumenToposGuard?.skorokhod?.clipText) {
     throw new Error('LumenToposGuard must load before app.js.');
@@ -1674,6 +1681,9 @@ window.resetToposBridge = function() {
   state.attachedQuarantined = false;
   state.vitals.O = 0.96;
   updateVitalsUI();
+LUMEN_STORAGE.getWarnings().forEach(warning => {
+  logLedger('Storage warning [' + warning.key + ']: ' + warning.message);
+});
   logLedger('ToposGuard interface bridge re-coupled (I_V = 1.00) and quarantine context cleared.');
 };
 
