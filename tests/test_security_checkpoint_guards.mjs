@@ -76,3 +76,28 @@ test("provenance log details are inserted as text", () => {
   assert.ok(logger.includes("document.createTextNode"));
   assert.ok(!logger.includes("ledger.innerHTML"));
 });
+test("external Fource-MD and Chronovisor broadcasts require bounded ToposGuard inspection", () => {
+  assert.ok(addon.includes("function inspectExternalBridgePayload"));
+  assert.ok(addon.includes("inspection.allowExecution !== true"));
+  assert.ok(addon.includes("inspection.allowMemoryWrite !== true"));
+  assert.ok(addon.includes("validateFourceMdPacket"));
+  assert.ok(addon.includes("inspectExternalBridgePayload(msg.payload, 'fource_md_broadcast')"));
+  assert.ok(addon.includes("inspectExternalBridgePayload(msg.payload, 'chronovisor_broadcast')"));
+  assert.ok(addon.includes("st.attachedQuarantined = false"));
+  assert.ok(addon.includes("UNVERIFIED FOURCE-MD SOURCE REFERENCE"));
+  assert.ok(addon.includes("UNVERIFIED CHRONOVISOR SOURCE REFERENCE"));
+});
+
+test("external bridge claims cannot replace the Lumen-computed source digest", () => {
+  assert.ok(addon.includes("claimed_audit_root_hash: safeBridgeText(msg.audit_root_hash, 128)"));
+  assert.ok(addon.includes("const hashStr = pkt.lumen_ingest_sha256 || 'UNSEALED-SCREENING-DRAFT'"));
+  assert.ok(!addon.includes("st.attachedHash = msg.audit_root_hash || ''"));
+});
+
+test("Fource-MD fields used by the CAD renderer cannot contain raw markup delimiters", () => {
+  assert.ok(addon.includes("function safeCadLabel(value, maxLength = 160)"));
+  assert.ok(addon.includes("safeBridgeText(value, maxLength).replace(/[&<>]/g, ' ')"));
+  assert.ok(addon.includes("job_id: safeCadLabel("));
+  assert.ok(addon.includes("part_name: safeCadLabel("));
+  assert.ok(addon.includes("name: safeCadLabel(materials.name"));
+});
