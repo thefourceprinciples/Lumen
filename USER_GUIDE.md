@@ -12,8 +12,8 @@ Use the Research Desk at the top of the live Lumen interface for ordinary invest
 1. Name the investigation and enter its central question.
 2. Leave **Garden Curator (Steward)** selected for coordination, or choose one of the existing specialist archetypes.
 3. Import a source file from your device. Supported browser imports are text, Markdown, JSON, and CSV. A backup exported by Lumen can also be imported to restore an investigation.
-4. Ask Lumen to work on the question. The Research Desk keeps the complete imported text in this browser's IndexedDB and selects relevant excerpts for each request. The model does not receive the entire file in one prompt.
-5. Save a checkpoint and download a backup when you want a portable copy.
+4. Ask Lumen to work on the question. The Research Desk runs the existing three-pass workflow for the selected archetype. It keeps the complete imported text in this browser's IndexedDB and selects keyword-matched excerpts for each request. The model does not receive the entire file in one prompt.
+5. Save a checkpoint and download a backup when you want a portable copy. Use **New investigation** to preserve this one and begin another.
 
 **What is saved:** Checkpoints and full source text are local to this browser/device. This is not the same as a shared Hoshi canonical record or a cloud-synchronized archive. Do not treat a local save as a durable institutional archive.
 
