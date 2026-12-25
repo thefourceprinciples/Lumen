@@ -1,0 +1,32 @@
+name: Veyra Research Run
+on:
+  workflow_dispatch:
+    inputs:
+      design:
+        description: 'Optional design JSON; leave blank for Sunweft control'
+        required: false
+        default: ''
+        type: string
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Evaluate design
+        env:
+          VEYRA_DESIGN: ${{ inputs.design }}
+        run: python -m research.veyra.github_run
+      - name: Upload research report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: veyra-report-${{ github.run_id }}
+          path: veyra-report/
+          if-no-files-found: warn
+          retention-days: 30
