@@ -871,6 +871,7 @@ window.handleFileUpload = function(event) {
       state.attachedFullText = rawText;
       state.attachedFilename = file.name;
       const sha = await computeSha256(rawText);
+      state.attachedHash = sha;
       const ext = file.name.split('.').pop()?.toLowerCase() || 'text';
       const expectedFormat = ext === 'json' ? 'json' : 'text';
 
