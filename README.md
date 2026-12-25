@@ -70,8 +70,8 @@ The live browser interface now opens with a simple Research Desk. The ten archet
 1. Enter an investigation name and its central question.
 2. Choose **Garden Curator (Steward)** to coordinate the work, or select a specialist from the role selector.
 3. Choose **Import research file** to load a text, Markdown, JSON, or CSV file directly from your device. You do not need to attach it to a ChatGPT conversation.
-4. Choose **Ask Lumen to work**. Lumen selects relevant excerpts from the imported source; the complete text is retained separately in the browser archive.
-5. Choose **Save checkpoint** or **Download backup**. A downloaded `.lumen.json` backup can be imported into Lumen on another device using the same import button.
+4. Choose **Ask Lumen to work**. Lumen selects keyword-matched excerpts from the imported source; the complete text is retained separately in the browser archive.
+5. Choose **Save checkpoint** or **Download backup**. Use **New investigation** to preserve the current work and start another. A downloaded `.lumen.json` backup can be imported into Lumen on another device using the same import button.
 
 **Important storage and model distinctions**
 
