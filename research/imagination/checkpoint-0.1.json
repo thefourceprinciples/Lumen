@@ -1,0 +1,87 @@
+{
+  "investigation_id": "PFI-001",
+  "title": "The Physical Foundations of Imagination",
+  "checkpoint": "0.1",
+  "record_version": 1,
+  "status": "active",
+  "transferred_to_lumen": "2026-12-24",
+  "foundational_question": "How can a physical system generate, manipulate, and evaluate representations of unrealized possibilities?",
+  "primary_objective": "Identify and experimentally characterize physical or computational mechanisms by which systems generate, evaluate, and revise representations of unrealized possibilities.",
+  "current_priority": "H2 compositional generativity; audit Veyra implementation against Veyra World Specification 0.3 before experiment execution.",
+  "hypotheses": [
+    {"id":"H1","topic":"generative representation","status":"open"},
+    {"id":"H2","topic":"compositional generativity","status":"open","priority":"immediate"},
+    {"id":"H3","topic":"causal representation","status":"open"},
+    {"id":"H4","topic":"source-aware imagination","status":"open"},
+    {"id":"H5","topic":"environmental diversity influences generative space","status":"open"},
+    {"id":"H6","topic":"boundary internalization","status":"mechanism-dependent support in tested models"},
+    {"id":"H7","topic":"local competence can conceal global restriction","status":"partially supported in tested models"},
+    {"id":"H8","topic":"exploration costs produce persistent restriction","status":"supported in tested model"},
+    {"id":"H9","topic":"historical constraints shape generative distributions","status":"supported in tested model"},
+    {"id":"H10","topic":"architecture influences generalization","status":"supported in tested models"},
+    {"id":"H11","topic":"capacity and accessibility can diverge","status":"open"},
+    {"id":"H12","topic":"selective boundary revision","status":"open"},
+    {"id":"H13","topic":"architectural mediation beyond tested models","status":"open"},
+    {"id":"H14","topic":"endogenous constraint modification","status":"open"},
+    {"id":"H15","topic":"source-aware constraint revision","status":"open"}
+  ],
+  "historical_scope": {
+    "sweeps": ["001","002","003","004","005","006","007","008"],
+    "experiments": ["008-A","008-B","008-C","008-D","008-E"],
+    "experiment_001_status": "quarantined",
+    "experiments_008_status": "reported; not independently verified by this transfer",
+    "reported_model_specific_observations": [
+      "Explicit learned restrictions can persist after training conditions change.",
+      "Restricted access alone does not necessarily produce persistent restriction.",
+      "Historical exploration costs or penalties can alter later behavior and generative distributions.",
+      "Shared representations can propagate constraints.",
+      "Architectures can generalize differently."
+    ],
+    "unestablished_claims": [
+      "These mechanisms constitute imagination.",
+      "Suppressed generation implies lost capacity.",
+      "The results explain human imagination.",
+      "The results generalize across substrates.",
+      "Subjective experience is a prerequisite."
+    ]
+  },
+  "experiment_009": {
+    "specification": "Veyra World Specification 0.3",
+    "status": "specified_not_executed",
+    "research_question": "Can a system learn rules governing a synthetic world and construct novel, valid, functional organisms from known primitives?",
+    "world": "3x3 orthogonally connected hybrid coastal ecosystem with illumination, warming, inundation, and drainage phases.",
+    "components": ["anchor","photosynthetic_membrane","storage_chamber","transport_filament","filtering_structure"],
+    "training": "Primitive demonstrations, seed organisms, valid variations excluding held-out target motif, and invalid examples with explanations.",
+    "evaluation": "Withheld topology/configurations and tasks; graph-isomorphism and topology-family leakage controls.",
+    "baselines": ["random_valid_search","memorization_minimal_edit","unstructured_recombination","compositional_model"],
+    "metrics": ["structural_novelty","rule_validity","functional_success","solution_diversity","resource_efficiency","robustness"],
+    "primary_success": "Compositional model yields more functionally successful structurally novel organisms than memorization and unstructured-recombination baselines under matched budgets.",
+    "freeze_before_execution": ["environmental_coefficients","component_properties_thresholds","graph_grammar_validator","train_dev_test_graphs","held_out_topology_families","task_prompts","metrics","seeds_trial_count","candidate_compute_budgets","reproducibility_manifest"]
+  },
+  "veyra_implementation": {
+    "repository_engine": "research/veyra/engine.py",
+    "adapter": "research/veyra/atelier.py",
+    "status": "simplified deterministic prototype; not full Veyra 0.3 implementation",
+    "experiment_009_executed": false,
+    "limitations": ["coarse synthetic environment","reduced graph grammar","greedy node-order-sensitive routing","no mortality","no nutrient consumption","no mechanical disturbance simulation","no environmental feedback","no held-out train/dev/test protocol","no matched baselines","no preregistration"]
+  },
+  "research_branches": {
+    "A": "generative mechanisms; current priority",
+    "B": "causal simulation; deferred Phase 2",
+    "C": "constraint dynamics; preserve related evidence",
+    "D": "epistemic monitoring; deferred Phase 5"
+  },
+  "governance": {
+    "scope_expansion_requires_approval": true,
+    "experiment_execution_requires_preregistered_specification": true,
+    "negative_and_inconclusive_results_must_be_preserved": true,
+    "empirical_findings_must_be_separated_from_interpretation": true,
+    "human_approval_required_for_repository_writes_and_merges": true
+  },
+  "next_action": "Create a requirements traceability and gap audit mapping every Veyra 0.3 requirement to current Veyra 1.1 implementation, tests, and missing work. Propose a minimal implementation plan; do not run Experiment 009.",
+  "transfer_limitations": [
+    "Historical experiments 008-A through 008-E have not been independently reproduced during transfer.",
+    "Original raw artifacts and exact numeric records require source correspondence checks.",
+    "This checkpoint records research continuity and is not a claim of independent validation."
+  ]
+}
