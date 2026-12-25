@@ -609,7 +609,7 @@ window.autoPlantCurrentWork = async function() {
   const frId = nextAlmanacIdForZone(arch.zone);
   const cleanLines = latest.replace(/[#*`>|]/g, '').split('\n').map(l => l.trim()).filter(l => l.length > 20);
   const title = (cleanLines.at(0) || arch.bed + ' Synthesis').slice(0, 60);
-  const invariant = (cleanLines.at(1) || cleanLines.at(0) || 'Coherence verified under explicit constraint.').slice(0, 180);
+  const invariant = (cleanLines.at(1) || cleanLines.at(0) || 'Candidate invariant; review and validate before promotion.').slice(0, 180);
   const tier = classifyEpistemicTier(state.persona + ' ' + latest.slice(0, 400));
 
   const record = {
