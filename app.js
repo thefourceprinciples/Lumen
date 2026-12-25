@@ -908,6 +908,7 @@ window.handleFileUpload = function(event) {
       }
 
       const assembled = acceptedChunks.join('');
+      state.attachedFullText = assembled;
       const clipped = clipTextThroughTopos(assembled, 8000, 'attached-context');
       state.attachedContext = clipped.text;
       state.attachedHash = sha;
