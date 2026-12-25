@@ -2,7 +2,7 @@ window.LUMEN_STATE = {
   persona: 'base', form: 'character', layout: 'docked', porchMode: false,
   driftMode: false, allToolsOpen: false,
   vitals: { O: 0.96, E: 0.94, H: 0.92, X: 0.95, lambda: 0.12 },
-  attachedContext: '', attachedHash: '', attachedQuarantined: false,
+  attachedContext: '', attachedFullText: '', attachedFilename: '', attachedHash: '', attachedQuarantined: false,
   canonSpine: '', chatHistory: [], latestDossier: '',
   almanac: JSON.parse(localStorage.getItem('LUMEN_ALMANAC_SEEDS') || '[]'),
   docIndex: JSON.parse(localStorage.getItem('LUMEN_DOC_INDEX_V1') || '[]'),
@@ -861,6 +861,8 @@ window.handleFileUpload = function(event) {
   reader.onload = async e => {
     try {
       const rawText = String(e.target.result || '');
+      state.attachedFullText = rawText;
+      state.attachedFilename = file.name;
       const sha = await computeSha256(rawText);
       const ext = file.name.split('.').pop()?.toLowerCase() || 'text';
       const expectedFormat = ext === 'json' ? 'json' : 'text';
