@@ -1006,55 +1006,82 @@
     setTimeout(mountTurnkeyControls, 50);
   }
 
-  // 4E. Provenance Class Lock (WITNESS_PRIMARY vs. SYNTHESIS_DERIVED) & Proposal-First Dispatch
-  function classifyProvenanceClass(metaOrText = '') {
-    const str = String(metaOrText || '');
-    if (/TIER-A WITNESS|WITNESS_PRIMARY|FOURCE-MD|CHRONOVISOR|BIO-LATTICE|HOSHI-BUNDLE|hoshi-engine\/canon\//i.test(str)) {
-      return 'WITNESS_PRIMARY';
+  // 4E. Provenance Class Lock & Proposal-First Dispatch
+  // A local import, digest, repository name, or keyword cannot self-promote a record
+  // to WITNESS_PRIMARY or ratify it on behalf of a steward.
+  function migrateLegacyProvenanceRecords() {
+    const st = window.LUMEN_STATE || {};
+    if (!Array.isArray(st.almanac)) return;
+    let changed = false;
+    st.almanac = st.almanac.map(seed => {
+      if (!seed || typeof seed !== 'object') return seed;
+      const next = { ...seed };
+      if (next.provenance_class === 'WITNESS_PRIMARY' && !next.ratification_record) {
+        next.legacy_provenance_claim = next.provenance_class;
+        next.legacy_ratification_claim = Boolean(next.ratified_by_steward);
+        next.provenance_class = 'SYNTHESIS_DERIVED';
+        next.ratified_by_steward = false;
+        next.evidence_status = 'REVIEW_REQUIRED';
+        changed = true;
+      }
+      if (/^(CANONICAL|VERIFIED)\\s*\\/i.test(String(next.gate || ''))) {
+        next.legacy_gate_claim = next.gate;
+        next.gate = 'PROSPECTIVE // BENCH-PENDING';
+        next.evidence_status = 'REVIEW_REQUIRED';
+        changed = true;
+      }
+      return next;
+    });
+    if (changed) {
+      try { localStorage.setItem('LUMEN_ALMANAC_SEEDS', JSON.stringify(st.almanac)); }
+      catch (error) { console.warn('Legacy provenance migration could not be persisted:', error); }
     }
-    return 'SYNTHESIS_DERIVED';
   }
+  migrateLegacyProvenanceRecords();
 
-  // Enforce provenance_class on all newly planted Almanac records so AI prose never masquerades as primary witness
   const prevAutoPlantForProv = window.autoPlantCurrentWork;
   if (typeof prevAutoPlantForProv === 'function') {
     window.autoPlantCurrentWork = async function() {
       const st = window.LUMEN_STATE || {};
       const beforeIds = new Set((st.almanac || new Array()).map(s => s.framework_id));
       await prevAutoPlantForProv.apply(this, arguments);
-      if (Array.isArray(st.almanac)) {
-        let updated = false;
-        st.almanac = st.almanac.map(seed => {
-          if (!beforeIds.has(seed.framework_id) || !seed.provenance_class) {
-            updated = true;
-            const pClass = st.attachedContext && !st.attachedQuarantined
-              ? 'WITNESS_PRIMARY'
-              : classifyProvenanceClass(seed.gate + ' ' + seed.name);
-            return {
-              ...seed,
-              provenance_class: pClass,
-              ratified_by_steward: pClass === 'WITNESS_PRIMARY'
-            };
-          }
-          return seed;
-        });
-        if (updated) {
-          localStorage.setItem('LUMEN_ALMANAC_SEEDS', JSON.stringify(st.almanac));
+      if (!Array.isArray(st.almanac)) return;
+      let updated = false;
+      st.almanac = st.almanac.map(seed => {
+        if (!beforeIds.has(seed.framework_id) || !seed.provenance_class) {
+          updated = true;
+          const digest = /^[a-f0-9]{64}$/i.test(String(st.attachedHash || ''))
+            ? String(st.attachedHash).toLowerCase()
+            : null;
+          return {
+            ...seed,
+            provenance_class: 'SYNTHESIS_DERIVED',
+            ratified_by_steward: false,
+            evidence_status: 'REVIEW_REQUIRED',
+            source_reference_sha256: digest
+          };
         }
+        return seed;
+      });
+      if (updated) {
+        try { localStorage.setItem('LUMEN_ALMANAC_SEEDS', JSON.stringify(st.almanac)); }
+        catch (error) { console.warn('Almanac provenance metadata could not be persisted:', error); }
       }
     };
   }
   function buildExecutionProposal(personaKey, rawQuery) {
     const query = String(rawQuery || '').trim() || (DEFAULT_TURNKEY_PROMPTS[personaKey] || DEFAULT_TURNKEY_PROMPTS.base);
-    const hasWitness = Boolean(window.LUMEN_STATE?.attachedContext && !window.LUMEN_STATE?.attachedQuarantined);
-    const provTag = hasWitness ? 'WITNESS_PRIMARY (Attached File Locked)' : 'SYNTHESIS_DERIVED (LLM + Canon Grounded)';
+    const hasImportedSource = Boolean(window.LUMEN_STATE?.attachedContext && !window.LUMEN_STATE?.attachedQuarantined);
+    const provTag = 'SYNTHESIS_DERIVED (review required; no automatic witness promotion)';
 
     if (personaKey === 'detective') {
       return {
         persona: personaKey,
         header: 'PROPOSED CHRONOVISOR & HOSHI SWEEP ENVELOPE',
         provenance: provTag,
-        missingWarning: hasWitness ? '' : 'No local Tier-A witness file attached — will query Hoshi Canon + OpenAlex/Wiki baseline.',
+        missingWarning: hasImportedSource
+          ? 'An imported source is attached, but its origin, authorship, and factual claims have not been independently authenticated.'
+          : 'No local source is attached — external retrieval results will also require source-level review.',
         fields: new Array(
           { id: 'prop-target', label: 'Primary Historical Target', value: query },
           { id: 'prop-window', label: 'Temporal & Geospatial Bounds (Tier 1)', value: 'Earliest recoverable material floor; exclude anachronistic overlays' },
@@ -1069,7 +1096,9 @@
         persona: personaKey,
         header: 'PROPOSED CIF-MS / CIF-MD & CAD SPEC ENVELOPE',
         provenance: provTag,
-        missingWarning: hasWitness ? '' : 'Missing print/BOM dimensions — predicted initial screening envelope pre-filled below for confirmation.',
+        missingWarning: hasImportedSource
+          ? 'An imported source is attached, but its origin and technical claims remain unverified. Confirm dimensions against controlled drawings or measurements.'
+          : 'Missing print/BOM dimensions — predicted initial screening envelope pre-filled below for confirmation.'
         fields: new Array(
           { id: 'prop-target', label: 'Assembly / Subsystem Target', value: query },
           { id: 'prop-materials', label: 'Candidate Material Pair (CIF-MS-000)', value: '316L Stainless Steel vs. Ti-6Al-4V (Galvanic & Thermal Check)' },
@@ -1084,11 +1113,13 @@
       persona: personaKey,
       header: `PROPOSED EXECUTION PLAN // ${profile.title}`,
       provenance: provTag,
-      missingWarning: hasWitness ? '' : 'Operating in SYNTHESIS_DERIVED mode — attach a witness via Parse File for WITNESS_PRIMARY lock.',
+      missingWarning: hasImportedSource
+        ? 'Imported source available for analysis; it remains unverified evidence until independently reviewed.'
+        : 'No source attached. Generated analysis remains synthesis-derived and requires evidence review.'
       fields: new Array(
         { id: 'prop-target', label: 'Primary Inquiry Target', value: query },
         { id: 'prop-scope', label: 'Constraint & Scope Envelope', value: profile.subtitle },
-        { id: 'prop-gate', label: 'CUC & Almanac Guardrail', value: 'D(t) <= 0.150 · Auto-tag output as ' + (hasWitness ? 'WITNESS_PRIMARY' : 'SYNTHESIS_DERIVED') }
+        { id: 'prop-gate', label: 'CUC & Almanac Guardrail', value: 'D(t) <= 0.150 · Auto-tag output as ' + 'SYNTHESIS_DERIVED' }
       )
     };
   }
