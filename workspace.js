@@ -107,6 +107,7 @@
           <button type="button" class="desk-primary" id="lumen-import-source">Import research file</button>
           <button type="button" class="desk-primary" id="lumen-ask">Ask Lumen to work</button>
           <button type="button" id="lumen-save">Save checkpoint</button>
+          <button type="button" id="lumen-new">New investigation</button>
           <button type="button" id="lumen-backup">Download backup</button>
         </div>
       </div>
@@ -179,9 +180,12 @@
       }
     });
     $('lumen-save').addEventListener('click', () => saveCheckpoint('Manual checkpoint'));
+    $('lumen-new').addEventListener('click', startNewInvestigation);
     $('lumen-backup').addEventListener('click', downloadBackup);
-    $('lumen-investigation-list').addEventListener('change', event => {
-      if (event.target.value) loadInvestigation(event.target.value);
+    $('lumen-investigation-list').addEventListener('change', async event => {
+      if (!event.target.value || event.target.value === activeId) return;
+      await saveCheckpoint('Checkpoint before switching investigations', true);
+      await loadInvestigation(event.target.value);
     });
 
     const observer = new MutationObserver(() => {
@@ -336,6 +340,33 @@
     } finally {
       isRestoring = false;
     }
+  }
+
+  async function startNewInvestigation() {
+    await saveCheckpoint('Checkpoint before starting a new investigation', true);
+    isRestoring = true;
+    activeId = makeId();
+    activeSource = null;
+    state.attachedFullText = '';
+    state.attachedFilename = '';
+    state.attachedContext = '';
+    state.attachedHash = '';
+    state.attachedQuarantined = false;
+    state.chatHistory = [];
+    state.latestDossier = '';
+    $('lumen-investigation-title').value = '';
+    $('lumen-investigation-question').value = '';
+    if ($('persona-select')) {
+      $('persona-select').value = 'base';
+      window.setPersona?.('base');
+    }
+    const chat = $('chat-log');
+    if (chat) chat.innerHTML = '';
+    window.appendChat?.('lumen', 'A new investigation is ready. Name it, state the question, and import any source material.', 'RESEARCH DESK // NEW INVESTIGATION');
+    isRestoring = false;
+    updateSourceLabel();
+    await saveCheckpoint('New investigation created');
+    await refreshInvestigationList();
   }
 
   async function downloadBackup() {
