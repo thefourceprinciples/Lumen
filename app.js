@@ -57,7 +57,7 @@ const WORKSTATION_TOOLBOXES = {
     { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true }
   ],
   architect: [
-    { label: 'Atelier-Grid', repo: 'atelier-grid', live: false },
+    { label: 'Atelier · Veyra', action: 'openVeyraAtelier()', live: true },
     { label: 'Fource-MD', repo: 'fource-md-kernel', live: true },
     { label: '32-Rune Kernel', action: 'LumenRuneKernel.openModal()', live: true }
   ],
@@ -1723,3 +1723,66 @@ loadPersonaCanon('base');
 bootstrapAlmanacAndDocs();
 saveBookState();
 updateVitalsUI();
+
+// Atelier: explicit, bounded design review. Nothing is planted or committed.
+window.openVeyraAtelier = function() {
+  let dialog = document.getElementById('veyra-atelier');
+  if (dialog) { dialog.showModal(); return; }
+  dialog = document.createElement('dialog');
+  dialog.id = 'veyra-atelier';
+  dialog.style.cssText = 'width:min(720px,92vw);max-height:85vh;overflow:auto';
+  dialog.innerHTML = `<h2>Atelier · Veyra</h2>
+    <p>Design, review, then evaluate a bounded synthetic organism. Runs do not modify the archive.</p>
+    <label>Local runtime URL <input id="vy-url" value="http://127.0.0.1:8000"></label>
+    <label>Runtime token (if configured) <input id="vy-token" type="password" autocomplete="off"></label>
+    <p><button id="vy-example">Load control</button></p>
+    <label>Design JSON<textarea id="vy-design" rows="12" style="width:100%"></textarea></label>
+    <label>Design objective <input id="vy-goal" placeholder="Optional design objective"></label>
+    <p><button id="vy-propose">Propose with Architect</button>
+    <button id="vy-run">Evaluate design</button> <button id="vy-close">Close</button></p>
+    <pre id="vy-result" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>`;
+  document.body.appendChild(dialog);
+  const el = id => dialog.querySelector('#vy-' + id);
+  const request = async (path, body) => {
+    const url = new URL(el('url').value);
+    if (!['127.0.0.1','localhost','[::1]'].includes(url.hostname) || url.protocol !== 'http:')
+      throw new Error('Use a local HTTP runtime URL.');
+    const headers = {'Content-Type':'application/json'};
+    if (el('token').value) headers.Authorization = 'Bearer ' + el('token').value;
+    const res = await fetch(url.origin + path, {method: body ? 'POST' : 'GET', headers,
+      ...(body ? {body:JSON.stringify(body)} : {})});
+    const data = await res.json();
+    if (!res.ok) throw new Error(JSON.stringify(data.detail || data));
+    return data;
+  };
+  const action = fn => async () => {
+    el('result').textContent = 'Working…';
+    try { await fn(); } catch (err) { el('result').textContent = String(err.message || err); }
+  };
+  el('example').onclick = action(async () => {
+    el('design').value = JSON.stringify(await request('/atelier/veyra/example'), null, 2);
+    el('result').textContent = 'Control loaded. Edit the design or evaluate it.';
+  });
+  el('run').onclick = action(async () => {
+    const result = await request('/atelier/veyra/evaluate', JSON.parse(el('design').value));
+    el('result').textContent = JSON.stringify(result, null, 2);
+  });
+  el('propose').onclick = action(async () => {
+    const goal = el('goal').value.trim();
+    if (!goal) throw new Error('Enter a design objective first.');
+    const example = await request('/atelier/veyra/example');
+    const system = ARCHETYPES.architect.prompt + '\\nReturn only one JSON object in the example schema. ' +
+      'Use 1–8 nodes, cycles 1–12; kinds anchor, membrane, storage, filament, filter. ' +
+      'Cells are [x,y] integers 0–2. Edges are [id,id,kind], kind support or transport. ' +
+      'Every node needs a local support path to an anchor; max four non-anchor nodes per anchor. ' +
+      'Transport endpoints cannot be anchors; cross-cell transport requires an adjacent filament. ' +
+      'Do not claim experimental success. The user will review before evaluation.';
+    const {reply} = await queryModel(system, [{role:'user',content:JSON.stringify({objective:goal,example})}]);
+    const parsed = JSON.parse(reply.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''));
+    el('design').value = JSON.stringify(parsed,null,2);
+    el('result').textContent = 'Proposal generated. Review the JSON before evaluating.';
+  });
+  el('close').onclick = () => { el('token').value = ''; dialog.close(); };
+  dialog.addEventListener('close', () => { el('token').value = ''; });
+  dialog.showModal();
+};
