@@ -1,0 +1,31 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
+const workspace = fs.readFileSync(path.join(root, "workspace.js"), "utf8");
+
+test("chat metadata is inserted as text, not interpolated into HTML", () => {
+  assert.match(app, /metaNode\.textContent\s*=\s*String\(meta\s*\?\?\s*''\)/);
+  assert.doesNotMatch(app, /div\.innerHTML\s*=\s*['"`]\s*<div class=["']msg-meta/);
+});
+
+test("ledger entries are created as text nodes", () => {
+  assert.match(app, /line\.appendChild\(document\.createTextNode\(/);
+  assert.doesNotMatch(app, /box\.innerHTML\s*\+=/);
+});
+
+test("checkpoint persistence reports failure to its callers", () => {
+  assert.match(workspace, /async function saveCheckpoint[\s\S]*?return true;[\s\S]*?return false;/);
+});
+
+test("investigation switching aborts when checkpointing fails", () => {
+  assert.match(workspace, /const saved = await saveCheckpoint\('Checkpoint before switching investigations'[\s\S]*?if \(!saved\)[\s\S]*?return;[\s\S]*?await loadInvestigation\(targetId\)/);
+});
+
+test("starting a new investigation aborts when checkpointing fails", () => {
+  assert.match(workspace, /const saved = await saveCheckpoint\('Checkpoint before starting a new investigation'[\s\S]*?if \(!saved\)[\s\S]*?return;[\s\S]*?activeId = makeId\(\)/);
+});
