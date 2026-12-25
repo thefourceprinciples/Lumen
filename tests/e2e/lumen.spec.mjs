@@ -78,6 +78,16 @@ test('local Knowledge Search finds archive records, preserves quarantine labels,
   await expect(page.locator('#lumen-investigation-title')).toHaveValue('Quartz field investigation');
 });
 
+test('browser credentials are not written to persistent localStorage', async ({ page }) => {
+  await page.goto('/');
+  const stored = await page.evaluate(() => {
+    window.LumenSecrets.set('LUMEN_GEMINI_KEY', 'e2e-session-only-key');
+    return window.localStorage.getItem('LUMEN_GEMINI_KEY');
+  });
+  expect(stored).toBeNull();
+  expect(await page.evaluate(() => window.LumenSecrets.get('LUMEN_GEMINI_KEY'))).toBe('e2e-session-only-key');
+});
+
 test('destination navigation opens the existing Research, Workbench, and Governance capabilities', async ({ page }) => {
   await page.goto('/');
 
@@ -100,8 +110,10 @@ test('the destination strip remains usable on a narrow viewport', async ({ page 
   await expect(nav.locator('button')).toHaveCount(5);
   const dimensions = await nav.evaluate(element => ({
     width: element.clientWidth,
-    scrollWidth: element.scrollWidth
+    scrollWidth: element.scrollWidth,
+    overflowX: getComputedStyle(element).overflowX
   }));
   expect(dimensions.width).toBeGreaterThan(0);
   expect(dimensions.scrollWidth).toBeGreaterThanOrEqual(dimensions.width);
+  expect(dimensions.overflowX).toBe('auto');
 });
