@@ -136,8 +136,14 @@
     if (left) $('lumen-system-content').appendChild(left);
     if (stage) $('lumen-system-content').appendChild(stage);
 
-    const advanced = document.createElement('div');
-    advanced.className = 'desk-legacy-tools';
+    const headerControls = document.createElement('div');
+    headerControls.className = 'desk-header-controls';
+    Array.from(header.querySelectorAll('.controls-group')).forEach(group => {
+      if (group.querySelector('#persona-select')) group.querySelector('#persona-select')?.remove();
+      if (group.children.length) headerControls.appendChild(group);
+      else group.remove();
+    });
+    $('lumen-tools-content').prepend(headerControls);
     ['.tool-strip', '.curator-bar', '.scholar-bar'].forEach(selector => {
       const el = document.querySelector(selector);
       if (el) $('lumen-tools-content').appendChild(el);
