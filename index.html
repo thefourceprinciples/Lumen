@@ -10,6 +10,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="./sha256.js"></script>
   <title>Lumen — Garden &amp; 10-Workstation Observatory</title>
   <style>
     :root {
@@ -929,10 +930,20 @@
       }
 
       async function computeSha256(text) {
-        if (!window.crypto || !crypto.subtle) return "local-non-https-context";
-        const buf = new TextEncoder().encode(text);
-        const digest = await crypto.subtle.digest("SHA-256", buf);
-        return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
+        const value = String(text ?? "");
+        if (window.crypto?.subtle) {
+          try {
+            const buf = new TextEncoder().encode(value);
+            const digest = await window.crypto.subtle.digest("SHA-256", buf);
+            return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
+          } catch (error) {
+            if (typeof window.LumenSHA256Fallback !== "function") throw error;
+          }
+        }
+        if (typeof window.LumenSHA256Fallback === "function") {
+          return window.LumenSHA256Fallback(value);
+        }
+        throw new Error("SHA-256 is unavailable: neither Web Crypto nor the local fallback is available.");
       }
 
       async function syncVitalsToRunes() {
