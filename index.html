@@ -573,11 +573,12 @@
   <dialog id="settings-modal">
     <h2 style="margin-bottom:10px;">Lumen Engine Connection</h2>
     <p style="font-size:0.80rem; color:#94a3b8; line-height:1.4;">
-      This browser setting is separate from the OpenAI key configured for GitHub Actions. The GitHub Actions key powers background workflow runs; it is not exposed to this browser chat. Browser-provider keys are stored in this browser and are accessible to page scripts, so use only limited-scope keys here. Do not paste your OpenAI Actions key into this field. Enter <code>ollama:llama3.2</code> (or run Ollama locally on <code>127.0.0.1:11434</code>) for 100% offline execution, paste a Groq (<code>gsk_...</code>) or OpenRouter (<code>sk-or-...</code>) key, or leave blank for keyless Open-Core.
+      This browser setting is separate from the OpenAI key configured for GitHub Actions. The GitHub Actions key powers background workflow runs; it is not exposed to this browser chat. Browser-provider keys and GitHub fine-grained tokens are held in page memory for this session and are not saved to localStorage. They remain accessible to scripts running on this page, so use limited-scope credentials only; re-enter them after a refresh. Do not paste your OpenAI Actions key into this field. Enter <code>ollama:llama3.2</code> (or run Ollama locally on <code>127.0.0.1:11434</code>) for 100% offline execution, paste a Groq (<code>gsk_...</code>) or OpenRouter (<code>sk-or-...</code>) key, or leave blank for keyless Open-Core.
     </p>
     <label style="font-size:0.75rem; display:block; margin-top:12px;">API_KEY or LOCAL MODEL (Optional)</label>
     <input type="password" id="api-key-input" placeholder="ollama:llama3.2, gsk_..., sk-or-... or blank" />
     <div style="display:flex; justify-content:flex-end; gap:8px;">
+      <button onclick="clearSessionCredentials()">Clear Session Keys</button>
       <button onclick="document.getElementById('settings-modal').close()">Cancel</button>
       <button class="active" onclick="saveApiKey()">Save Key</button>
     </div>
@@ -695,6 +696,7 @@
     <pre id="arena-round-log" role="log" aria-live="polite">Arena ready — no rounds played.</pre>
   </dialog>
   <script src="./storage.js?v=1"></script>
+  <script src="./secrets.js?v=1"></script>
   <script src="./topos_guard.js?v=4"></script>
   <script src="./game_arena.js"></script>
   <script src="./archetype-manifest.js"></script>
