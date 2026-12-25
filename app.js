@@ -106,14 +106,9 @@ function evaluateRuneSignature(evalText) {
   return { sig: 'ᛢ → ᛥ → ᛪ', status: 'SEALED (ᛪ)', halted: false, C: 1, darkness: 0 };
 }
 
-function classifyEpistemicTier(filenameOrText) {
-  const upper = String(filenameOrText).toUpperCase();
-  if (/FOURCE|UFAP|CUC|CANON|FIVE_COMMITMENTS|OMNICOHERENCE|HOLONOMY|HOSHI|LUMEN/.test(upper)) {
-    return 'CANONICAL // CORE AXIOM';
-  }
-  if (/CHRONOVISOR|UCMS|EDA_CASE|HTE|AERO|MD_KERNEL|VERIFIED|ANCHOR_|CIVIC_|CODE_/.test(upper)) {
-    return 'VERIFIED // DETERMINISTIC';
-  }
+function classifyEpistemicTier(_filenameOrText) {
+  // Names and keywords are catalog metadata, not evidence of truth or canonical authority.
+  // Promotion requires a separate, reviewable evidence record and distinct human authority.
   return 'PROSPECTIVE // BENCH-PENDING';
 }
 
