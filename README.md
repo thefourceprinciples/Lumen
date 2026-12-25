@@ -146,3 +146,16 @@ The Research Desk includes exact, read-only search across local investigations, 
 ### Lumen destinations
 
 The destination strip provides five clear entry points while retaining the original observatory as the home environment: Observatory, Knowledge, Research, Workbench, and Governance. These are navigation destinations, not new archetypes or replacement workstations. Existing panels and all ten archetypes remain available.
+
+
+### Browser end-to-end tests
+
+The browser smoke suite runs the actual Lumen frontend in Chromium with external services blocked. It verifies observatory startup, all ten archetypes, local archive search and quarantine rendering, investigation reopening, destination navigation, and the narrow-screen navigation strip.
+
+Run locally with Node.js 24 or newer:
+
+```bash
+npm install --no-save --no-package-lock @playwright/test@1.66.1
+npx playwright install chromium
+npx playwright test --config=playwright.config.mjs
+```
