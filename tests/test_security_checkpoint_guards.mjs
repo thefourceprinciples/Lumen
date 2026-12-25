@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const storageSource = fs.readFileSync(path.join(root, "storage.js"), "utf8");
+const secretsSource = fs.readFileSync(path.join(root, "secrets.js"), "utf8");
 const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
 const manifestSource = fs.readFileSync(path.join(root, "archetype-manifest.js"), "utf8");
 const workspace = fs.readFileSync(path.join(root, "workspace.js"), "utf8");
@@ -323,4 +324,53 @@ test("application startup uses validated storage reads rather than unguarded JSO
   const warningIndex = app.indexOf("LUMEN_STORAGE.getWarnings().forEach", startupIndex);
   assert.ok(startupIndex >= 0 && warningIndex > startupIndex);
   assert.ok(!app.includes("localStorage."));
+});
+
+
+test("browser credentials migrate from localStorage into memory and persistent copies are removed", () => {
+  const backing = new Map([
+    ["LUMEN_GEMINI_KEY", "legacy-model-key"],
+    ["LUMEN_GITHUB_PAT", "legacy-github-token"]
+  ]);
+  const context = {
+    window: { localStorage: {
+      getItem: key => backing.get(key) ?? null,
+      setItem: (key, value) => backing.set(key, value),
+      removeItem: key => backing.delete(key)
+    } }
+  };
+  vm.runInNewContext(secretsSource, context);
+  const secrets = context.window.LumenSecrets;
+  assert.equal(secrets.get("LUMEN_GEMINI_KEY"), "legacy-model-key");
+  assert.equal(secrets.get("LUMEN_GITHUB_PAT"), "legacy-github-token");
+  assert.equal(backing.has("LUMEN_GEMINI_KEY"), false);
+  assert.equal(backing.has("LUMEN_GITHUB_PAT"), false);
+});
+
+test("new browser credentials remain memory-only", () => {
+  let writes = 0;
+  const context = {
+    window: { localStorage: {
+      getItem: () => null,
+      setItem: () => { writes++; },
+      removeItem: () => {}
+    } }
+  };
+  vm.runInNewContext(secretsSource, context);
+  const secrets = context.window.LumenSecrets;
+  secrets.set("LUMEN_GEMINI_KEY", "session-key");
+  assert.equal(secrets.get("LUMEN_GEMINI_KEY"), "session-key");
+  assert.equal(writes, 0);
+  secrets.remove("LUMEN_GEMINI_KEY");
+  assert.equal(secrets.get("LUMEN_GEMINI_KEY"), null);
+});
+
+test("application credential paths use memory-only secrets rather than persistent storage", () => {
+  assert.ok(app.includes("window.LumenSecrets.get('LUMEN_GEMINI_KEY')"));
+  assert.ok(app.includes("window.LumenSecrets.set('LUMEN_GEMINI_KEY', val)"));
+  assert.ok(app.includes("window.LumenSecrets.get('LUMEN_GITHUB_PAT')"));
+  assert.ok(!app.includes("LumenStorage.get('LUMEN_GITHUB_PAT')"));
+  assert.ok(!app.includes("LumenStorage.set('LUMEN_GITHUB_PAT'"));
+  assert.ok(indexHtml.includes('<script src="./secrets.js?v=1"></script>'));
+  assert.ok(indexHtml.includes("held in page memory for this session"));
 });
