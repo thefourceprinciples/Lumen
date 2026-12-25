@@ -1744,13 +1744,13 @@ window.openVeyraAtelier = function() {
   dialog.style.cssText = 'width:min(720px,92vw);max-height:85vh;overflow:auto';
   dialog.innerHTML = `<h2>Atelier · Veyra</h2>
     <p>Design, review, then evaluate a bounded synthetic organism. Runs do not modify the archive.</p>
-    <label>Local runtime URL <input id="vy-url" value="http://127.0.0.1:8000"></label>
+    <label>Local runtime URL (requires the Lumen API running on this device) <input id="vy-url" value="http://127.0.0.1:8000"></label>
     <label>Runtime token (if configured) <input id="vy-token" type="password" autocomplete="off"></label>
     <p><button id="vy-example">Load control</button></p>
     <label>Design JSON<textarea id="vy-design" rows="12" style="width:100%"></textarea></label>
     <label>Design objective <input id="vy-goal" placeholder="Optional design objective"></label>
     <p><button id="vy-propose">Propose with Architect</button>
-    <button id="vy-run">Evaluate design</button> <button id="vy-close">Close</button></p>
+    <button id="vy-run">Evaluate design</button> <button id="vy-actions">Open GitHub Actions runner</button> <button id="vy-close">Close</button></p>
     <pre id="vy-result" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>`;
   document.body.appendChild(dialog);
   const el = id => dialog.querySelector('#vy-' + id);
@@ -1770,6 +1770,7 @@ window.openVeyraAtelier = function() {
     el('result').textContent = 'Working…';
     try { await fn(); } catch (err) { el('result').textContent = String(err.message || err); }
   };
+  el('actions').onclick = () => window.open('https://github.com/thefourceprinciples/Lumen/actions/workflows/veyra-research.yml', '_blank', 'noopener');
   el('example').onclick = action(async () => {
     el('design').value = JSON.stringify(await request('/atelier/veyra/example'), null, 2);
     el('result').textContent = 'Control loaded. Edit the design or evaluate it.';
