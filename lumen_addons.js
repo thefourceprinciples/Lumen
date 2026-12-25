@@ -1221,7 +1221,7 @@
       const assembled = proposal.fields.map(f => {
         const val = fieldInputs.get(f.id)?.value?.trim() || String(f.value ?? '');
         return `${f.label}: ${val}`;
-      }).join('\\n');
+      }).join('\n');
       const box = document.getElementById('prompt-input');
       if (box) box.value = assembled;
       dlg.close();
