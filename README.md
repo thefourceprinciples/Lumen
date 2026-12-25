@@ -152,7 +152,7 @@ The destination strip provides five clear entry points while retaining the origi
 
 The browser smoke suite runs the actual Lumen frontend in Chromium with external services blocked. It verifies observatory startup, all ten archetypes, local archive search and quarantine rendering, investigation reopening, destination navigation, and the narrow-screen navigation strip.
 
-Run locally with Node.js 22 or newer:
+Run locally with Node.js 24 or newer:
 
 ```bash
 npm install --no-save --no-package-lock @playwright/test@1.66.1
