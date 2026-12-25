@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from core.schema import ConstraintSet
 from core.ledger import LumenLedger
 from core.kernel import LumenKernel
-from core.cognizer import build_gemini_cognizer
+from core.model_provider import build_model_cognizer
 from core.vitals_evaluator import compute_vitals
 from hardware.actuator_dispatch import HardwareActuatorDispatch
 from core.file_ingest import IngestError, MAX_UPLOAD_BYTES, process_file_path
@@ -92,8 +92,7 @@ class HardwareStepRequest(BaseModel):
 
 def _get_kernel() -> tuple[LumenLedger, LumenKernel]:
     ledger = LumenLedger(DB_PATH)
-    use_live_llm = bool(os.environ.get("GEMINI_API_KEY"))
-    cognizer = build_gemini_cognizer() if use_live_llm else None
+    cognizer = build_model_cognizer()
     kernel = LumenKernel(
         ledger=ledger,
         constraints=ConstraintSet(),
