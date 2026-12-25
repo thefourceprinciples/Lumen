@@ -136,3 +136,8 @@ This is an untrusted-input parsing facility, not an evidence verifier or archive
 The endpoint is local-only by default. For non-loopback deployments, set `LUMEN_INGEST_TOKEN` and send `Authorization: Bearer <token>`; do not expose an unauthenticated 2 GiB upload route. Cross-origin clients must send the `X-Filename` and `Authorization` headers.
 
 Peak temporary disk use can approach the 2 GiB source plus the 4 GiB ZIP expansion allowance. Ensure the service has sufficient temporary storage. Nested ZIP archives are reported but are not recursively extracted; PDF text extraction does not perform OCR.
+
+
+### Local Knowledge Search
+
+The Research Desk includes exact, read-only search across local investigations, imported sources, Almanac entries, manuscripts, and indexed documents. Search runs in the browser only; it does not send archive content to a model or network service. Results preserve review/quarantine labels and are not claims of factual verification.

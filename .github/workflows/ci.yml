@@ -21,7 +21,7 @@ jobs:
 
       - name: Check JavaScript syntax
         run: |
-          for file in storage.js secrets.js app.js lumen_addons.js avatar3d.js cad_sync_bridge.js workspace.js; do
+          for file in storage.js secrets.js app.js lumen_addons.js avatar3d.js cad_sync_bridge.js workspace.js knowledge_search.js; do
             node --check "$file"
           done
 
