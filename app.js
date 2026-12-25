@@ -1418,6 +1418,9 @@ window.runArchetypePipeline = async function() {
   const target = input.value.trim();
   if (!target) { appendChat('lumen', 'Enter a topic, target, or text in the prompt box first, then click "' + ARCHETYPES[state.persona].btn + '".', state.persona.toUpperCase() + ' // NOTICE'); return; }
   input.value = '';
+  if (window.LumenWorkspace?.selectRelevantContext && state.attachedFullText) {
+    state.attachedContext = window.LumenWorkspace.selectRelevantContext(target, state.attachedFullText);
+  }
   const arch = ARCHETYPES[state.persona];
   if (state.persona === 'strategist' && window.LumenGameArena) {
     const humanMove = Number(document.getElementById('arena-human-move')?.value ?? 0.65);
