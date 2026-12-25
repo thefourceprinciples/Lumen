@@ -925,8 +925,8 @@ window.handleFileUpload = function(event) {
         appendChat('lumen', `Loaded \`${file.name}\` in **Virion Quarantine Sandbox ($I_O = 1, I_V = 0$)**.\n- **Interface Darkness ($D_{\\text{int}}$):** \`${ivStatus.lastDInt.toFixed(3)}\` (Failed OCP shadow orbit check)\n- **Write Protection:** Almanac planting and Hoshi sync are locked while this capsule is active.\n- **SHA-256 Checksum:** \`${sha.slice(0, 24)}...\``, 'FILE // VIRION QUARANTINE (I_V = 0)');
       } else {
         const ocpNote = ocpPromotedCount > 0 ? `\n- **OCP Shadow Test:** ${ocpPromotedCount} quarantined chunk(s) verified within bounded orbit and promoted to $I_V = 1$.` : '';
-        logLedger(`Loaded Tier-A file: ${file.name} (${state.attachedContext.length} chars) [ᛡ → ᛥ → ᛪ | D_int=${ivStatus.lastDInt.toFixed(3)} | SHA256:${sha.slice(0, 12)}${ventNotice}].`);
-        appendChat('lumen', `Attached verified source file \`${file.name}\` into working memory.\n- **Origin Integrity (O):** \`1.00\` (Locked)\n- **Interface Darkness ($D_{\\text{int}}$):** \`${ivStatus.lastDInt.toFixed(3)}\`\n- **3-Rune Gate Seal:** \`ᛡ → ᛥ → ᛪ\` (Nexus Witness Coupled)\n- **SHA-256 Checksum:** \`${sha.slice(0, 24)}...\`${ocpNote}`, 'FILE // TIER-A WITNESS ANCHOR');
+        logLedger(`Loaded source file as untrusted input: ${file.name} (${state.attachedContext.length} chars) [ᛡ → ᛥ → ᛪ | D_int=${ivStatus.lastDInt.toFixed(3)} | SHA256:${sha.slice(0, 12)}${ventNotice}].`);
+        appendChat('lumen', `Attached \\`${file.name}\\` as **untrusted working input**. A SHA-256 digest identifies the file; it does not verify its claims.\\n- **Working excerpt:** \\`${state.attachedContext.length}\\` characters\\n- **Full source:** retained separately by the Research Desk when local archive storage is available\\n- **SHA-256:** \\`${sha.slice(0, 24)}...\\`${ocpNote}`, 'FILE // SOURCE ATTACHED');
       }
        } catch (err) {
    logLedger(`Parse File error on ${file.name}: ${err.message}`);
@@ -1600,9 +1600,10 @@ window.sendMessage = async function() {
   const porchSys = state.driftMode
     ? "You are Lumen in Porch Mode [DRIFT / SANDBOX — TIER H]: warm, lateral brainstorming partner proposing novel hypotheses and cross-domain connections clearly tagged [HYPOTHESIS — TIER H]."
     : "You are Lumen in Porch Mode (FR-030): warm, grounded, natural everyday conversation with zero doctrine pressure, zero jargon, and zero archive logging.";
+  const relevantSourceContext = window.LumenWorkspace?.selectRelevantContext(text, state.attachedFullText) || state.attachedContext;
   const fullSystem = state.porchMode
     ? porchSys
-    : arch.prompt + '\n\nRETRIEVED CANON:\n' + matchedCanon + '\n\nEXTERNAL CONTEXT:\n' + state.attachedContext + liveEvidence;
+    : arch.prompt + '\n\nRETRIEVED CANON:\n' + matchedCanon + '\n\nEXTERNAL CONTEXT:\n' + relevantSourceContext + liveEvidence;
 
   try {
     const { reply, engine } = await queryModel(fullSystem, state.chatHistory);
