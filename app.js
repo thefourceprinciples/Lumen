@@ -1,16 +1,42 @@
+const LUMEN_STORAGE = window.LumenStorage;
+if (!LUMEN_STORAGE) {
+  throw new Error('Lumen storage adapter failed to load; safe state restoration is unavailable.');
+}
+const DEFAULT_BOOK_STATE = {
+  title: '', blueprint: '', sections: [], nextIndex: 0,
+  invariantHeader: '', continuityBible: '', fullText: ''
+};
+const isPlainStoredRecord = value => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+};
+const savedBookState = LUMEN_STORAGE.readJson('LUMEN_BOOK_STATE', null, value =>
+  isPlainStoredRecord(value) &&
+  (value.sections === undefined || Array.isArray(value.sections)) &&
+  (value.nextIndex === undefined || (Number.isSafeInteger(value.nextIndex) && value.nextIndex >= 0)) &&
+  ['title', 'blueprint', 'invariantHeader', 'continuityBible', 'fullText'].every(key =>
+    value[key] === undefined || typeof value[key] === 'string'
+  )
+);
 window.LUMEN_STATE = {
   persona: 'base', form: 'character', layout: 'docked', porchMode: false,
   driftMode: false, allToolsOpen: false,
   vitals: { O: 0.96, E: 0.94, H: 0.92, X: 0.95, lambda: 0.12 },
   attachedContext: '', attachedFullText: '', attachedFilename: '', attachedHash: '', attachedQuarantined: false,
   canonSpine: '', chatHistory: [], latestDossier: '',
-  almanac: JSON.parse(localStorage.getItem('LUMEN_ALMANAC_SEEDS') || '[]'),
-  docIndex: JSON.parse(localStorage.getItem('LUMEN_DOC_INDEX_V1') || '[]'),
-  book: JSON.parse(localStorage.getItem('LUMEN_BOOK_STATE') || 'null') || {
-    title: '', blueprint: '', sections: [], nextIndex: 0, invariantHeader: '', continuityBible: '', fullText: ''
-  }
+  almanac: LUMEN_STORAGE.readJson('LUMEN_ALMANAC_SEEDS', [], Array.isArray),
+  docIndex: LUMEN_STORAGE.readJson('LUMEN_DOC_INDEX_V1', [], Array.isArray),
+  book: savedBookState ? { ...DEFAULT_BOOK_STATE, ...savedBookState } : { ...DEFAULT_BOOK_STATE }
 };
 const state = window.LUMEN_STATE;
+
+window.addEventListener?.('lumen:storage-warning', event => {
+  const warning = event.detail || {};
+  if (typeof logLedger === 'function') {
+    logLedger('Storage warning [' + String(warning.key || 'browser') + ']: ' + String(warning.message || 'Persistence is unavailable.'));
+  }
+});
 
 function clipTextThroughTopos(text, limit, label, mode = 'head') {
   if (!window.LumenToposGuard?.skorokhod?.clipText) {
@@ -254,11 +280,11 @@ async function bootstrapAlmanacAndDocs(forceRefresh = false) {
 
   if (indexed.length) {
     state.docIndex = indexed;
-    localStorage.setItem('LUMEN_DOC_INDEX_V1', JSON.stringify(indexed));
+    window.LumenStorage.set('LUMEN_DOC_INDEX_V1', JSON.stringify(indexed));
     const customSeeds = state.almanac.filter(s => parseInt(s.framework_id.replace('FR-', ''), 10) > 60);
     state.almanac = [...coreRepos, ...newSeeds, ...customSeeds];
     window.LumenProvenanceMigration?.run?.();
-    localStorage.setItem('LUMEN_ALMANAC_SEEDS', JSON.stringify(state.almanac));
+    window.LumenStorage.set('LUMEN_ALMANAC_SEEDS', JSON.stringify(state.almanac));
     logLedger(`Auto-indexed ${indexed.length} hash-identified source documents (Lumen + Hoshi Vault).`);
   }
 }
@@ -425,9 +451,9 @@ function updateBadge() {
 
 window.saveApiKey = function() {
   const val = document.getElementById('api-key-input').value.replace(/['"\s]/g, '');
-  localStorage.removeItem('LUMEN_GROQ_MODEL');
-  if (val) localStorage.setItem('LUMEN_GEMINI_KEY', val);
-  else localStorage.removeItem('LUMEN_GEMINI_KEY');
+  window.LumenStorage.remove('LUMEN_GROQ_MODEL');
+  if (val) window.LumenStorage.set('LUMEN_GEMINI_KEY', val);
+  else window.LumenStorage.remove('LUMEN_GEMINI_KEY');
   document.getElementById('settings-modal').close();
   logLedger('Engine config updated (' + (val ? val.slice(0, 8) + '...' : 'auto-detect') + ').');
 };
@@ -582,7 +608,7 @@ window.autoPlantCurrentWork = async function() {
     rune_sig: gateEval.sig, sha256: contentHash, timestamp: new Date().toISOString()
   };
   state.almanac = [...state.almanac.filter(s => s.framework_id !== frId), record];
-  localStorage.setItem('LUMEN_ALMANAC_SEEDS', JSON.stringify(state.almanac));
+  window.LumenStorage.set('LUMEN_ALMANAC_SEEDS', JSON.stringify(state.almanac));
 
   const cmdText = `Plant ${frId} | ${title} | ${arch.bed} | ${invariant} [${gateEval.sig} | SHA256:${contentHash.slice(0, 12)}]`;
   let hoshiSynced = false;
@@ -615,11 +641,11 @@ window.pushToGardenRepo = async function(customFilename) {
     return;
   }
 
-  let ghToken = localStorage.getItem('LUMEN_GITHUB_PAT') || '';
+  let ghToken = window.LumenStorage.get('LUMEN_GITHUB_PAT') || '';
   if (!ghToken) {
     ghToken = (window.prompt('Enter a GitHub Fine-Grained Token (Contents + Actions: Read & Write for Lumen & hoshi-engine):') || '').trim();
     if (!ghToken) return;
-    localStorage.setItem('LUMEN_GITHUB_PAT', ghToken);
+    window.LumenStorage.set('LUMEN_GITHUB_PAT', ghToken);
   }
 
   const sha = await computeSha256(content);
@@ -657,7 +683,7 @@ window.pushToGardenRepo = async function(customFilename) {
 
     const putData = await putRes.json();
     if (!putRes.ok) {
-      if (putRes.status === 401 || putRes.status === 403) localStorage.removeItem('LUMEN_GITHUB_PAT');
+      if (putRes.status === 401 || putRes.status === 403) window.LumenStorage.remove('LUMEN_GITHUB_PAT');
       throw new Error(putData.message || `HTTP ${putRes.status}`);
     }
 
@@ -672,11 +698,11 @@ window.queueHoshiResearch = async function(topic) {
   const target = String(topic || '').trim();
   if (!target) return;
 
-  let ghToken = localStorage.getItem('LUMEN_GITHUB_PAT') || '';
+  let ghToken = window.LumenStorage.get('LUMEN_GITHUB_PAT') || '';
   if (!ghToken) {
     ghToken = (window.prompt('Enter your GitHub Fine-Grained Token (Contents + Actions: Read & Write for hoshi-engine) to dispatch autonomous research sweeps:') || '').trim();
     if (!ghToken) return;
-    localStorage.setItem('LUMEN_GITHUB_PAT', ghToken);
+    window.LumenStorage.set('LUMEN_GITHUB_PAT', ghToken);
   }
 
   const queueUrl = ['https', '://', 'api', '.', 'github', '.', 'com/repos/thefourceprinciples/hoshi-engine/contents/RESEARCH_QUEUE.md'].join('');
@@ -953,7 +979,7 @@ window.loadSampleOpsAudit = async function() {
 };
 
 async function queryModel(systemPrompt, messages, options = {}) {
-  const apiKey = (localStorage.getItem('LUMEN_GEMINI_KEY') || '').replace(/['"\s]/g, '');
+  const apiKey = (window.LumenStorage.get('LUMEN_GEMINI_KEY') || '').replace(/['"\s]/g, '');
   const clipSystem = clipTextThroughTopos(systemPrompt, 6000, 'system-prompt');
   const safeSys = clipSystem.text;
   const safeMsgs = messages.map((m, index) => {
@@ -1054,7 +1080,7 @@ async function queryModel(systemPrompt, messages, options = {}) {
         }
         throw new Error('Groq rate limit retry budget exhausted.');
       };
-      const cachedModel = localStorage.getItem('LUMEN_GROQ_MODEL');
+      const cachedModel = window.LumenStorage.get('LUMEN_GROQ_MODEL');
       const cachedAllowed = cachedModel &&
         !/whisper|tts|orpheus|playai|guard|embed|vision/i.test(cachedModel) &&
         (!requireHighReasoning || !/8b/i.test(cachedModel));
@@ -1063,7 +1089,7 @@ async function queryModel(systemPrompt, messages, options = {}) {
           const hit = await tryGroqModel(cachedModel);
           return { reply: hit.reply, engine: 'GROQ (' + cachedModel + ')' };
         } catch (error) {
-          localStorage.removeItem('LUMEN_GROQ_MODEL');
+          window.LumenStorage.remove('LUMEN_GROQ_MODEL');
           diagnostics.push(error.message);
         }
       }
@@ -1089,7 +1115,7 @@ async function queryModel(systemPrompt, messages, options = {}) {
       for (const modelId of ranked.slice(0, 3)) {
         try {
           const hit = await tryGroqModel(modelId);
-          if (!/8b/i.test(modelId)) localStorage.setItem('LUMEN_GROQ_MODEL', modelId);
+          if (!/8b/i.test(modelId)) window.LumenStorage.set('LUMEN_GROQ_MODEL', modelId);
           logLedger('Connected to ' + modelId + '.');
           return { reply: hit.reply, engine: 'GROQ (' + modelId + ')' };
         } catch (error) {
@@ -1152,7 +1178,7 @@ async function queryModel(systemPrompt, messages, options = {}) {
 }
 
 function saveBookState() {
-  localStorage.setItem('LUMEN_BOOK_STATE', JSON.stringify(state.book));
+  window.LumenStorage.set('LUMEN_BOOK_STATE', JSON.stringify(state.book));
   const words = (state.book.fullText.match(/\S+/g) || []).length;
   const pages = Math.max(1, Math.round(words / 275));
   const stats = document.getElementById('book-stats');
@@ -1426,7 +1452,7 @@ window.runArchetypePipeline = async function() {
       state.vitals.H = Math.min(1.0, +(state.vitals.H + 0.01).toFixed(2));
       updateVitalsUI(reply);
       if (i < arch.passes.length - 1) {
-        const isKeyless = !localStorage.getItem('LUMEN_GEMINI_KEY');
+        const isKeyless = !window.LumenStorage.get('LUMEN_GEMINI_KEY');
         const waitMs = isKeyless ? 6500 : 3200;
         if (isKeyless) logLedger(`Cooling down ${(waitMs / 1000).toFixed(1)}s for keyless Open-Core pacing...`);
         await new Promise(r => setTimeout(r, waitMs));
@@ -1544,7 +1570,7 @@ window.sendMessage = async function() {
         gate: classifyEpistemicTier(name + ' ' + invariant), rune_sig: gateEval.sig, sha256: sha
       };
       state.almanac = [...state.almanac.filter(s => s.framework_id !== code), record];
-      localStorage.setItem('LUMEN_ALMANAC_SEEDS', JSON.stringify(state.almanac));
+      window.LumenStorage.set('LUMEN_ALMANAC_SEEDS', JSON.stringify(state.almanac));
     }
 
     try {
@@ -1699,13 +1725,16 @@ function updateVitalsUI(evalText) {
   updateBadge();
 }
 
-const savedKey = localStorage.getItem('LUMEN_GEMINI_KEY');
+const savedKey = window.LumenStorage.get('LUMEN_GEMINI_KEY');
 if (savedKey) document.getElementById('api-key-input').value = savedKey;
 renderWorkstationToolbox();
 loadPersonaCanon('base');
 bootstrapAlmanacAndDocs();
 saveBookState();
 updateVitalsUI();
+LUMEN_STORAGE.getWarnings().forEach(warning => {
+  logLedger('Storage warning [' + warning.key + ']: ' + warning.message);
+});
 
 // Atelier: explicit, bounded design review. Nothing is planted or committed.
 window.openVeyraAtelier = function() {

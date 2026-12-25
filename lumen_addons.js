@@ -979,7 +979,7 @@
       return next;
     });
     if (changed) {
-      try { localStorage.setItem('LUMEN_ALMANAC_SEEDS', JSON.stringify(st.almanac)); }
+      try { window.LumenStorage.set('LUMEN_ALMANAC_SEEDS', JSON.stringify(st.almanac)); }
       catch (error) { console.warn('Legacy provenance migration could not be persisted:', error); }
     }
   }
@@ -1011,7 +1011,7 @@
         return seed;
       });
       if (updated) {
-        try { localStorage.setItem('LUMEN_ALMANAC_SEEDS', JSON.stringify(st.almanac)); }
+        try { window.LumenStorage.set('LUMEN_ALMANAC_SEEDS', JSON.stringify(st.almanac)); }
         catch (error) { console.warn('Almanac provenance metadata could not be persisted:', error); }
       }
     };
@@ -2534,11 +2534,11 @@
 (function attachHoshiHandoffReceiver() {
   function checkHoshiHandoff() {
     try {
-      const raw = localStorage.getItem('HOSHI_LUMEN_HANDOFF_PAYLOAD');
+      const raw = window.LumenStorage.get('HOSHI_LUMEN_HANDOFF_PAYLOAD');
       if (!raw) return;
       const pkt = JSON.parse(raw);
       if (!pkt || !pkt.content) return;
-      localStorage.removeItem('HOSHI_LUMEN_HANDOFF_PAYLOAD');
+      window.LumenStorage.remove('HOSHI_LUMEN_HANDOFF_PAYLOAD');
 
       const promptBox = document.getElementById('user-input') || document.getElementById('prompt-input') || document.querySelector('#chat-log + .input-row textarea');
       if (promptBox) {
