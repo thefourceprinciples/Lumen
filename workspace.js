@@ -229,11 +229,30 @@
           let backup = null;
           try { backup = JSON.parse(fullText); } catch (_) {}
           if (backup?.format === 'LUMEN_INVESTIGATION_BACKUP_V1' && backup.checkpoint?.id) {
-            if (backup.source?.id) await putRecord(backup.source.id, 'investigation_source', backup.source);
+            if (backup.source?.id) {
+              const rawSource = String(backup.source.text || '');
+              const actualHash = await digest(rawSource);
+              if (actualHash !== backup.source.sha256 || backup.source.id !== 'SOURCE_' + actualHash) {
+                throw new Error('Backup source checksum mismatch. The investigation was not restored with this source.');
+              }
+              backup.source.sanitizedText = '';
+              backup.source.sanitizedSha256 = '';
+              backup.source.quarantined = true;
+              await putRecord(backup.source.id, 'investigation_source', backup.source);
+            }
             await putRecord(STORE_PREFIX + backup.checkpoint.id, 'investigation_checkpoint', backup.checkpoint);
             await refreshInvestigationList();
             await loadInvestigation(backup.checkpoint.id);
-            setStatus('Investigation backup imported and restored in this browser.', 'success');
+            if (backup.source?.text) {
+              const restoredFile = new File([backup.source.text], backup.source.name || 'restored-source.txt', { type: 'text/plain' });
+              state.attachedQuarantined = true;
+              state.attachedFullText = '';
+              state.attachedContext = 'Restored source is being checked by the current import safeguards.';
+              originalUpload.call(this, { target: { files: [restoredFile], value: '' } });
+              setStatus('Investigation restored. Its source is being rechecked before Lumen can use it.', 'info');
+            } else {
+              setStatus('Investigation backup imported and restored in this browser.', 'success');
+            }
             event.target.value = '';
             return;
           }
