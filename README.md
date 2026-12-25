@@ -12,7 +12,7 @@ Gage Fry. (2026). thefourceprinciples/Lumen: Lumen v1.0.0-spc — Deterministic 
 
 > **AI & Agent Discovery:** [`llms.txt`](https://github.com/thefourceprinciples/Lumen/blob/main/llms.txt) · [A2A `agent-card.json`](https://github.com/thefourceprinciples/Lumen/blob/main/.well-known/agent-card.json) · [`governance.json`](https://github.com/thefourceprinciples/Lumen/blob/main/.well-known/governance.json)
 
-**Lumen** is a zero-dependency, browser-based **Epistemic Knowledge Operating System (KOS) and verification runtime**. Instead of trusting raw LLM outputs or incomplete operational claims, Lumen wraps local and cloud models (Ollama, Groq, OpenRouter) inside a deterministic rule engine that **integrates slow sub-threshold drift (CUSUM), quantifies unmeasured blind spots, enforces salted SHA-256 Commit-Reveal consensus, and seals every audit artifact with Web Crypto `SHA-256`**.
+**Lumen** is a self-contained, browser-based **Epistemic Knowledge Operating System (KOS) and verification runtime** with pinned local visualization assets and no required runtime CDN. Instead of trusting raw LLM outputs or incomplete operational claims, Lumen wraps local and cloud models (Ollama, Groq, OpenRouter) inside a deterministic rule engine that **integrates slow sub-threshold drift (CUSUM), quantifies unmeasured blind spots, enforces salted SHA-256 Commit-Reveal consensus, and seals every audit artifact with Web Crypto `SHA-256`**.
 
 **Formal runtime mathematics:** [Fource-A Coherence Mathematics: MATH 240-540](docs/FOURCE_MATH_SPEC.md)
 

@@ -1182,36 +1182,33 @@
   </script>
 
   <script>
-    function loadAvatar3D() {
-      if (!window.THREE) return;
-      const base = ['https', '://', 'cdn', '.', 'jsdelivr', '.', 'net/npm/three@0.134.0/examples/js'].join('');
-      const sLoad = document.createElement('script');
-      sLoad.src = base + '/loaders/STLLoader.js';
-      sLoad.onload = sLoad.onerror = () => {
-        const sExp = document.createElement('script');
-        sExp.src = base + '/exporters/STLExporter.js';
-        sExp.onload = sExp.onerror = () => {
-          const a2 = document.createElement('script');
-          a2.src = './avatar3d.js?v=283';
-          document.body.appendChild(a2);
-        };
-        document.body.appendChild(sExp);
-      };
-      document.body.appendChild(sLoad);
+    function loadLocalScript(src) {
+      return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = src;
+        script.onload = resolve;
+        script.onerror = () => reject(new Error('Could not load local runtime asset: ' + src));
+        document.body.appendChild(script);
+      });
     }
 
-    const cdnA = ['https', '://', 'cdnjs', '.', 'cloudflare', '.', 'com/ajax/libs/three.js/r134/three.min.js'].join('');
-    const cdnB = ['https', '://', 'cdn', '.', 'jsdelivr', '.', 'net/npm/three@0.134.0/build/three.min.js'].join('');
-    const s = document.createElement('script');
-    s.src = cdnA;
-    s.onload = loadAvatar3D;
-    s.onerror = () => {
-      const s2 = document.createElement('script');
-      s2.src = cdnB;
-      s2.onload = loadAvatar3D;
-      document.body.appendChild(s2);
-    };
-    document.body.appendChild(s);
+    async function bootAvatarStage() {
+      try {
+        await loadLocalScript('./vendor/three-r134/three.min.js');
+        await loadLocalScript('./vendor/three-r134/STLLoader.js');
+        await loadLocalScript('./vendor/three-r134/STLExporter.js');
+        await loadLocalScript('./avatar3d.js?v=283');
+      } catch (error) {
+        const stage = document.getElementById('avatar-stage');
+        if (stage) {
+          stage.textContent = '3D observatory stage unavailable. The local visualization assets could not be loaded.';
+          stage.setAttribute('role', 'status');
+        }
+        console.error('Lumen local avatar runtime failed:', error);
+      }
+    }
+
+    bootAvatarStage();
   </script>
 </body>
 </html>
