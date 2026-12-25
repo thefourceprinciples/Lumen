@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -200,4 +201,14 @@ test("vendored Three.js distribution includes its upstream MIT license", () => {
   assert.ok(vendorLicense.includes("The MIT License"));
   assert.ok(vendorReadme.includes("r134"));
   assert.ok(vendorReadme.includes("MIT"));
+});
+
+test("inline browser scripts in index.html remain syntactically valid", () => {
+  const blocks = [...indexHtml.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)];
+  assert.ok(blocks.length > 0);
+  for (const block of blocks) {
+    const source = block[1].trim();
+    if (!source) continue;
+    assert.doesNotThrow(() => new vm.Script(source));
+  }
 });
