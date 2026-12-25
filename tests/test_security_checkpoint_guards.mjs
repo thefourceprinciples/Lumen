@@ -32,12 +32,15 @@ test("starting a new investigation aborts when checkpointing fails", () => {
 });
 
 test("keyword labels cannot promote a record to a verified epistemic tier", () => {
-  assert.match(app, /function classifyEpistemicTier\\(_filenameOrText\\)[\\s\\S]*?return 'PROSPECTIVE \/\/ BENCH-PENDING';/);
-  assert.doesNotMatch(app, /return 'CANONICAL \/\/ CORE AXIOM'|return 'VERIFIED \/\/ DETERMINISTIC'/);
+  assert.ok(app.includes("function classifyEpistemicTier(_filenameOrText)"));
+  assert.ok(app.includes("return 'PROSPECTIVE // BENCH-PENDING';"));
+  assert.ok(!app.includes("return 'CANONICAL // CORE AXIOM';"));
+  assert.ok(!app.includes("return 'VERIFIED // DETERMINISTIC';"));
 });
 
 test("an attached source never automatically becomes a primary witness", () => {
-  assert.match(addon, /provenance_class: 'SYNTHESIS_DERIVED'/);
-  assert.match(addon, /ratified_by_steward: false/);
-  assert.doesNotMatch(addon, /attachedContext\\s*&&\\s*!st\\.attachedQuarantined\\s*\\?\\s*'WITNESS_PRIMARY'/);
+  assert.ok(addon.includes("provenance_class: 'SYNTHESIS_DERIVED'"));
+  assert.ok(addon.includes("ratified_by_steward: false"));
+  assert.ok(addon.includes("legacy_provenance_claim"));
+  assert.ok(!addon.includes("const hasWitness = Boolean("));
 });
