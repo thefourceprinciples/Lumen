@@ -1439,7 +1439,7 @@ window.runArchetypePipeline = async function() {
     try {
       const promptMsg = 'Execute "' + arch.passes.at(i) + '" for target: "' + target + '". Be rigorous, structured, and true to your archetype.' +
         (runningSummary ? '\n\nPRIOR STAGES:\n' + clipTextThroughTopos(runningSummary, 900, 'pipeline-prior-stages', 'tail').text : '') +
-        (state.attachedContext ? '\n\nATTACHED UNVERIFIED SOURCE EXCERPTS [SHA256:' + state.attachedHash.slice(0, 12) + '; digest identifies bytes, not factual truth]:\n' + clipTextThroughTopos(state.attachedContext, 1800, 'pipeline-attached-source').text : '') +
+        (state.attachedContext ? '\n\nATTACHED UNVERIFIED SOURCE EXCERPTS [SHA256:' + state.attachedHash.slice(0, 12) + '; digest identifies bytes, not factual truth]:\n' + clipTextThroughTopos(state.attachedContext, 4200, 'pipeline-attached-source').text : '') +
         (state.persona === 'strategist' && window.LumenGameArena
           ? '\n\nLIVE FOURCE-A GAME ARENA TELEMETRY:\n' +
             JSON.stringify(window.LumenGameArena.getStrategistContext(), null, 2)
