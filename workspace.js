@@ -70,10 +70,6 @@
 
   function buildWorkspace() {
     const main = document.querySelector('main');
-    const header = document.querySelector('header');
-    const roleSelect = $('persona-select');
-    const left = main.querySelector('.panel-left');
-    const stage = $('avatar-stage');
     const right = main.querySelector('.panel-right');
 
     const workspace = document.createElement('section');
@@ -81,82 +77,49 @@
     workspace.innerHTML = `
       <div class="desk-heading">
         <div>
-          <p class="desk-eyebrow">LUMEN · RESEARCH DESK</p>
-          <h1>What are we working on?</h1>
-          <p class="desk-intro">Keep an investigation together, ask Lumen to work on it, and save a checkpoint you can return to.</p>
+          <p class="desk-eyebrow">ᛡ LUMEN · ACTIVE INVESTIGATION</p>
+          <h3>Research Console</h3>
+          <p class="desk-intro">An instrument panel for the work in progress. The observatory remains in view.</p>
         </div>
         <div class="desk-mode">
-          <span>WORKING MODE</span>
-          <strong id="lumen-mode-label">Research Steward · Garden Curator</strong>
-          <small>Manual, bounded sessions. No background cycle is implied.</small>
+          <span>ACTIVE ARCHETYPE</span>
+          <strong id="lumen-mode-label">Garden Curator · Steward</strong>
         </div>
       </div>
       <div class="desk-fields">
-        <label>Investigation name
-          <input id="lumen-investigation-title" type="text" maxlength="160" placeholder="e.g. The Physical Foundations of Imagination">
+        <label>INVESTIGATION
+          <input id="lumen-investigation-title" type="text" maxlength="160" placeholder="Name this line of inquiry">
         </label>
-        <label>What are we trying to understand?
-          <textarea id="lumen-investigation-question" rows="2" placeholder="State the central question or the next thing you want Lumen to investigate."></textarea>
+        <label>CENTRAL QUESTION / NEXT STEP
+          <textarea id="lumen-investigation-question" rows="2" placeholder="What are we trying to understand?"></textarea>
         </label>
       </div>
       <div class="desk-controls">
-        <label class="desk-role">Lumen's role
-          <span id="lumen-role-slot"></span>
-        </label>
         <div class="desk-actions">
-          <button type="button" class="desk-primary" id="lumen-import-source">Import research file</button>
-          <button type="button" class="desk-primary" id="lumen-ask">Ask Lumen to work</button>
-          <button type="button" id="lumen-save">Save checkpoint</button>
-          <button type="button" id="lumen-new">New investigation</button>
-          <button type="button" id="lumen-backup">Download backup</button>
+          <button type="button" id="lumen-import-source">Import source</button>
+          <button type="button" class="desk-primary" id="lumen-ask">Invoke Lumen</button>
+          <button type="button" id="lumen-save">Checkpoint</button>
+          <button type="button" id="lumen-new">New inquiry</button>
+          <button type="button" id="lumen-backup">Export</button>
         </div>
       </div>
       <div class="desk-status-row">
-        <div class="desk-source"><span>ACTIVE SOURCE</span><strong id="lumen-source-label">No source imported</strong><small id="lumen-source-note">Import a text, Markdown, JSON, or CSV file from your device.</small></div>
-        <div class="desk-save"><span>CHECKPOINT</span><strong id="lumen-save-status" data-kind="info">Not saved yet</strong><small id="lumen-storage-note">Saved checkpoints stay in this browser until exported or connected to a durable archive.</small></div>
-        <label class="desk-load">OPEN SAVED INVESTIGATION
-          <select id="lumen-investigation-list"><option value="">No saved investigations yet</option></select>
+        <div class="desk-source"><span>SOURCE</span><strong id="lumen-source-label">No source imported</strong><small id="lumen-source-note">Text, Markdown, JSON or CSV.</small></div>
+        <div class="desk-save"><span>ARCHIVE STATE</span><strong id="lumen-save-status" data-kind="info">Not checkpointed</strong><small id="lumen-storage-note">Local browser checkpoint.</small></div>
+        <label class="desk-load">REOPEN
+          <select id="lumen-investigation-list"><option value="">No saved investigations</option></select>
         </label>
-      </div>
-      <div class="desk-disclosure">
-        <details id="lumen-system-details">
-          <summary>System health, telemetry and 3D visualizer</summary>
-          <div id="lumen-system-content"></div>
-        </details>
-        <details id="lumen-tools-details">
-          <summary>All workstations, specialist tools and advanced controls</summary>
-          <p class="desk-note">All existing Lumen tools remain available here. Some instruments require a local Hoshi or Lumen API service, or use their linked GitHub Actions runner. The Veyra Atelier dialog includes that runner link.</p>
-          <div id="lumen-tools-content"></div>
-        </details>
       </div>
     `;
 
-    header.insertAdjacentElement('afterend', workspace);
-
-    if (roleSelect) $('lumen-role-slot').appendChild(roleSelect);
-    if (left) $('lumen-system-content').appendChild(left);
-    if (stage) $('lumen-system-content').appendChild(stage);
-    $('lumen-system-details').addEventListener('toggle', () => {
-      if ($('lumen-system-details').open) window.dispatchEvent(new Event('resize'));
-    });
-
-    const headerControls = document.createElement('div');
-    headerControls.className = 'desk-header-controls';
-    Array.from(header.querySelectorAll('.controls-group')).forEach(group => {
-      if (group.querySelector('#persona-select')) group.querySelector('#persona-select')?.remove();
-      if (group.children.length) headerControls.appendChild(group);
-      else group.remove();
-    });
-    $('lumen-tools-content').prepend(headerControls);
-    ['.tool-strip', '.curator-bar', '.scholar-bar'].forEach(selector => {
-      const el = document.querySelector(selector);
-      if (el) $('lumen-tools-content').appendChild(el);
-    });
-
-    const statusBadge = $('status-badge');
-    const runePill = $('header-rune-sig');
-    if (statusBadge) statusBadge.hidden = true;
-    if (runePill) $('lumen-system-content').appendChild(runePill);
+    right.insertAdjacentElement('afterbegin', workspace);
+    const roleControl = $('persona-select');
+    const updateModeLabel = () => {
+      const selected = roleControl?.selectedOptions?.[0]?.textContent?.trim();
+      $('lumen-mode-label').textContent = selected || 'Garden Curator · Steward';
+    };
+    roleControl?.addEventListener('change', updateModeLabel);
+    updateModeLabel();
     const title = right?.querySelector('h2');
     if (title) title.textContent = 'Lumen conversation';
 
