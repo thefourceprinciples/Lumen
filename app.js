@@ -891,6 +891,10 @@ window.handleFileUpload = function(event) {
           : { status: 'COHERENT', I_V: 1, dInt: 0, sanitizedPayload: chunk };
 
         if (verdict.status === 'APOPTOSIS_SEVERED') {
+          state.attachedQuarantined = true;
+          state.attachedFullText = '';
+          state.attachedContext = '';
+          window.dispatchEvent(new CustomEvent('lumen:source-processed', { detail: { filename: file.name, sha256: sha, sanitizedText: '', quarantined: true } }));
           state.vitals.O = 0.0;
           updateVitalsUI(chunk);
           logLedger(`APOPTOSIS CIRCUIT-BREAKER TRIPPED on ${file.name} (chunk ${i + 1}/${totalChunks}): D_int=${verdict.dInt.toFixed(3)}.`);
@@ -922,6 +926,7 @@ window.handleFileUpload = function(event) {
       state.attachedQuarantined = quarantinedFlag;
       state.vitals.O = quarantinedFlag ? 0.50 : 1.00;
       updateVitalsUI(clipped.text);
+      window.dispatchEvent(new CustomEvent('lumen:source-processed', { detail: { filename: file.name, sha256: sha, sanitizedText: assembled, quarantined: quarantinedFlag } }));
 
       const ventNotice = clipped.vented
         ? ` | Skorokhod vent: ${clipped.originalLength - clipped.retainedLength} chars clipped`
