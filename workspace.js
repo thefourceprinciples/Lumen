@@ -176,10 +176,11 @@
       const prompt = 'Work on the active investigation: ' + ($('lumen-investigation-title').value.trim() || 'Untitled investigation') +
         '\nResearch question / requested next step: ' + question +
         '\n\nUse the attached source excerpts where relevant. Distinguish sourced facts, model interpretation, hypotheses, and unknowns. Do not claim that an experiment, verification, archive write, or external action occurred unless it actually did. Keep this response bounded to the requested next step.';
+      state.attachedContext = selectRelevantContext(question, state.attachedFullText);
       $('prompt-input').value = prompt;
-      if (typeof window.sendMessage === 'function') {
-        await window.sendMessage();
-        await saveCheckpoint('Lumen response');
+      if (typeof window.runArchetypePipeline === 'function') {
+        await window.runArchetypePipeline();
+        await saveCheckpoint('Lumen three-pass analysis');
       }
     });
     $('lumen-save').addEventListener('click', () => saveCheckpoint('Manual checkpoint'));
