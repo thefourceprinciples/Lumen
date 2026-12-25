@@ -47,7 +47,7 @@ $$C = O \cdot E \cdot H \cdot X$$
 * **H · Historical Continuity (`ᛯ Harmonia`, `0.00–1.00`):** Tracks cross-pass consistency and longitudinal alignment with prior verified records (`H ≥ 0.85` locks eigenmode resonance).
 * **X · Resonance Stability (`ᛡ Nexus`, `0.00–1.00`):** Enforces witness coupling between local state and verified external/canonical records.
 
-**Product Gate Property:** Because `O`, `E`, `H`, and `X` multiply together, a `0.00` in any single factor collapses total coherence (`C = 0.000`), preventing ungrounded or structurally broken outputs from passing as verified canon.
+**Product Gate Property:** Because `O`, `E`, `H`, and `X` multiply together, a `0.00` in any single factor collapses total coherence (`C = 0.000`), preventing low-coherence outputs from being treated as eligible for promotion without further review.
 
 ### 2.2 Darkness Diagnostic (`D(t)`) & Propensity (`Q_CUC`)
 $$D(t) = \max\Big(0,\; 0.25(1 - C) + 0.25\lambda + 0.25 M_{\text{if}} + P_{\text{unverified}}\Big)$$
@@ -55,7 +55,7 @@ $$D(t) = \max\Big(0,\; 0.25(1 - C) + 0.25\lambda + 0.25 M_{\text{if}} + P_{\text
 $$Q_{\text{CUC}} = \frac{C \cdot e^{-D(t)}}{1 + \lambda}$$
 
 * **`D(t)` (Darkness Diagnostic / `ᛰ Tenebris`):** Quantifies entropy, phase cost ($\lambda$), interface mismatch ($M_{\text{if}}$), and unverified/fabricated citation markers ($P_{\text{unverified}}$).
-* **The `0.150` Circuit Breaker:** If `D(t) > 0.150`, Lumen's **Tenebris Breaker (`ᛰ`)** trips automatically—blocking the output from being planted into **The Farmer's Almanac** and quarantining it from permanent memory.
+* **The `0.150` Circuit Breaker:** If `D(t) > 0.150`, Lumen's **Tenebris Breaker (`ᛰ`)** trips automatically—blocking the output from being planted into **The Farmer's Almanac** as a candidate record and quarantining it from promotion.
 * **`Q_CUC` (Coherence Propensity):** Measures net actionable signal quality after discounting for darkness entropy and phase cost ($\lambda$).
 
 ### 2.3 Statistical Process Control (`SPC Mode`), CUSUM Drift & Blind-Spot Accounting
