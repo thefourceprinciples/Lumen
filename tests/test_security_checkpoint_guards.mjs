@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
 const workspace = fs.readFileSync(path.join(root, "workspace.js"), "utf8");
+const addon = fs.readFileSync(path.join(root, "lumen_addons.js"), "utf8");
 
 test("chat metadata is inserted as text, not interpolated into HTML", () => {
   assert.match(app, /metaNode\.textContent\s*=\s*String\(meta\s*\?\?\s*''\)/);
@@ -31,10 +32,12 @@ test("starting a new investigation aborts when checkpointing fails", () => {
 });
 
 test("keyword labels cannot promote a record to a verified epistemic tier", () => {
-  assert.match(app, /function classifyEpistemicTier\(_filenameOrText\)[\\s\\S]*?return 'PROSPECTIVE \/\/ BENCH-PENDING';/);
+  assert.match(app, /function classifyEpistemicTier\\(_filenameOrText\\)[\\s\\S]*?return 'PROSPECTIVE \/\/ BENCH-PENDING';/);
   assert.doesNotMatch(app, /return 'CANONICAL \/\/ CORE AXIOM'|return 'VERIFIED \/\/ DETERMINISTIC'/);
 });
 
 test("an attached source never automatically becomes a primary witness", () => {
-  assert.match(workspace, /provenance_class: 'SYNTHESIS_DERIVED'/);
+  assert.match(addon, /provenance_class: 'SYNTHESIS_DERIVED'/);
+  assert.match(addon, /ratified_by_steward: false/);
+  assert.doesNotMatch(addon, /attachedContext\\s*&&\\s*!st\\.attachedQuarantined\\s*\\?\\s*'WITNESS_PRIMARY'/);
 });
