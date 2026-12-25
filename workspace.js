@@ -49,6 +49,7 @@
   }
 
   function selectRelevantContext(question, fullText) {
+    if (state.attachedQuarantined) return 'The attached source is quarantined and is not available as model context until reviewed or replaced.';
     if (!fullText) return state.attachedContext || '';
     const queryTerms = [...new Set(String(question || '').toLowerCase().match(/[a-z0-9]{3,}/g) || [])];
     const chunks = chunksFor(fullText);
