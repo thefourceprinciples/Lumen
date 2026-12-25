@@ -183,9 +183,10 @@
     $('lumen-new').addEventListener('click', startNewInvestigation);
     $('lumen-backup').addEventListener('click', downloadBackup);
     $('lumen-investigation-list').addEventListener('change', async event => {
-      if (!event.target.value || event.target.value === activeId) return;
+      const targetId = event.target.value;
+      if (!targetId || targetId === activeId) return;
       await saveCheckpoint('Checkpoint before switching investigations', true);
-      await loadInvestigation(event.target.value);
+      await loadInvestigation(targetId);
     });
 
     const observer = new MutationObserver(() => {
