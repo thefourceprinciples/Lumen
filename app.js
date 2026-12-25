@@ -593,7 +593,7 @@ window.autoPlantCurrentWork = async function() {
   updateVitalsUI(latest);
   if (darkness > 0.15) {
     logLedger(`CIRCUIT BREAKER TRIPPED [${gateEval.sig}]: D(t)=${darkness.toFixed(3)} > 0.150. Quarantined from Almanac.`);
-    appendChat('lumen', `**HOMEOSTATIC CIRCUIT BREAKER TRIPPED [${gateEval.sig}] (D(t) = ${darkness.toFixed(3)} > 0.150)**\n\nThis output contains elevated unverified, underdetermined, or unanchored citation markers and has been **blocked from planting into The Farmer's Almanac** to prevent ledger pollution. Attach a verified Tier-A source via \`Parse File\` or refine the audit first.`, 'CUC // QUARANTINE GATE');
+    appendChat('lumen', `**HOMEOSTATIC CIRCUIT BREAKER TRIPPED [${gateEval.sig}] (D(t) = ${darkness.toFixed(3)} > 0.150)**\n\nThis output contains elevated unverified, underdetermined, or unanchored citation markers and has been **blocked from planting into The Farmer's Almanac** to prevent ledger pollution. Attach a source with reviewed provenance via \`Parse File\` or refine the audit first.`, 'CUC // QUARANTINE GATE');
     return;
   }
 
