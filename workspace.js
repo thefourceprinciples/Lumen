@@ -125,7 +125,7 @@
         </details>
         <details id="lumen-tools-details">
           <summary>All workstations, specialist tools and advanced controls</summary>
-          <p class="desk-note">All existing Lumen tools remain available here. Some instruments require a local Hoshi service or another connected workstation.</p>
+          <p class="desk-note">All existing Lumen tools remain available here. Some instruments require a local Hoshi or Lumen API service, or use their linked GitHub Actions runner. The Veyra Atelier dialog includes that runner link.</p>
           <div id="lumen-tools-content"></div>
         </details>
       </div>
