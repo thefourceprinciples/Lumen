@@ -1,0 +1,68 @@
+/* Simple Research Desk presentation. Advanced controls remain available below. */
+body { height: auto; min-height: 100vh; overflow: auto; }
+header { min-height: 52px; padding: 8px 18px; justify-content: flex-start; }
+header .controls-group, #status-badge { display: none !important; }
+header .brand { gap: 8px; }
+header .brand > div:first-child { font-size: 1.05rem; }
+main { display: block; overflow: visible; padding: 12px 18px 24px; }
+main > .panel-left, main > #avatar-stage { display: none !important; }
+main > .panel-right { width: 100%; min-height: 52vh; max-height: none; overflow: visible; padding: 16px; }
+#chat-log { min-height: 260px; max-height: 56vh; }
+#lumen-research-desk { width: min(1440px, calc(100% - 36px)); margin: 16px auto 0; color: var(--text-main); }
+.desk-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; padding: 20px 22px; border: 1px solid var(--border-glow); border-radius: 14px 14px 0 0; background: linear-gradient(115deg, rgba(52,211,153,.10), rgba(13,27,21,.88)); }
+.desk-eyebrow { color: var(--accent); font: 700 .68rem var(--font-mono); letter-spacing: .14em; margin-bottom: 7px; }
+.desk-heading h1 { font-size: clamp(1.35rem, 3vw, 2rem); letter-spacing: -.025em; margin-bottom: 6px; }
+.desk-intro { color: #b8c9c0; font-size: .9rem; max-width: 680px; line-height: 1.45; }
+.desk-mode { min-width: 230px; max-width: 300px; padding: 12px 14px; border: 1px solid var(--border-glow); border-radius: 10px; background: rgba(0,0,0,.24); display: grid; gap: 5px; }
+.desk-mode span, .desk-source span, .desk-save span, .desk-load { color: var(--accent); font: 700 .65rem var(--font-mono); letter-spacing: .08em; }
+.desk-mode strong { font-size: .86rem; }
+.desk-mode small, .desk-source small, .desk-save small { color: #9fb2a8; font-size: .72rem; line-height: 1.4; }
+.desk-fields { display: grid; grid-template-columns: minmax(220px, .8fr) minmax(320px, 1.6fr); gap: 14px; padding: 16px 22px; border: 1px solid var(--border-glow); border-top: 0; background: var(--bg-panel); }
+.desk-fields label, .desk-role { display: grid; gap: 6px; color: #d6e5dc; font-size: .76rem; font-weight: 600; }
+.desk-fields input, .desk-fields textarea, .desk-role select, .desk-load select { width: 100%; background: rgba(0,0,0,.3); border: 1px solid rgba(52,211,153,.32); color: var(--text-main); border-radius: 7px; padding: 9px 10px; font: .86rem var(--font-ui); }
+.desk-fields textarea { min-height: 62px; resize: vertical; }
+.desk-controls { display: flex; align-items: end; justify-content: space-between; gap: 16px; padding: 14px 22px; border: 1px solid var(--border-glow); border-top: 0; background: rgba(13,27,21,.94); }
+.desk-role { min-width: 230px; }
+.desk-role select { font-size: .78rem; }
+.desk-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.desk-actions button { min-height: 38px; padding: 8px 13px; font: 600 .78rem var(--font-ui); }
+.desk-actions .desk-primary { background: var(--accent); color: #07100c; border-color: var(--accent); }
+.desk-status-row { display: grid; grid-template-columns: 1fr 1fr minmax(220px, .8fr); gap: 12px; padding: 14px 22px; border: 1px solid var(--border-glow); border-top: 0; border-radius: 0 0 14px 14px; background: rgba(0,0,0,.18); }
+.desk-source, .desk-save { min-width: 0; display: grid; align-content: start; gap: 4px; }
+.desk-source strong, .desk-save strong { font-size: .8rem; overflow-wrap: anywhere; }
+#lumen-save-status[data-kind="success"] { color: #6ee7b7; }
+#lumen-save-status[data-kind="warning"] { color: #fbbf24; }
+#lumen-save-status[data-kind="error"] { color: #fb7185; }
+.desk-load { display: grid; gap: 6px; }
+.desk-load select { font-size: .76rem; font-weight: 400; }
+.desk-disclosure { display: grid; gap: 8px; margin-top: 12px; }
+.desk-disclosure details { border: 1px solid rgba(52,211,153,.24); border-radius: 9px; background: rgba(13,27,21,.7); }
+.desk-disclosure summary { cursor: pointer; padding: 11px 14px; color: var(--accent); font: 700 .75rem var(--font-mono); }
+#lumen-system-content, #lumen-tools-content { padding: 10px 14px 14px; }
+#lumen-system-content .panel-left { display: flex !important; width: 100%; max-height: none; }
+#lumen-system-content #avatar-stage { display: block !important; height: 360px; min-height: 280px; }
+#lumen-system-content .rune-sig-pill { display: inline-block; margin: 8px 0; }
+.desk-note { color: #9fb2a8; font-size: .76rem; padding: 0 14px 10px; }
+#lumen-tools-content .tool-strip, #lumen-tools-content .curator-bar, #lumen-tools-content .scholar-bar { display: flex !important; margin: 8px 0; }
+#lumen-tools-content .scholar-bar, #lumen-tools-content .curator-bar { display: flex !important; }
+#lumen-tools-content .tool-strip button { display: inline-block !important; }
+#lumen-tools-content .tool-strip input[type="file"] { display: none; }
+@media (max-width: 900px) {
+  .desk-heading { flex-direction: column; }
+  .desk-mode { max-width: none; width: 100%; }
+  .desk-fields { grid-template-columns: 1fr; }
+  .desk-controls { align-items: stretch; flex-direction: column; }
+  .desk-role { width: 100%; }
+  .desk-status-row { grid-template-columns: 1fr 1fr; }
+  .desk-load { grid-column: 1 / -1; }
+}
+@media (max-width: 560px) {
+  #lumen-research-desk { width: calc(100% - 20px); margin-top: 10px; }
+  .desk-heading, .desk-fields, .desk-controls, .desk-status-row { padding-left: 13px; padding-right: 13px; }
+  .desk-status-row { grid-template-columns: 1fr; }
+  .desk-load { grid-column: auto; }
+  main { padding: 10px; }
+  main > .panel-right { padding: 12px; }
+  .desk-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .desk-actions button { white-space: normal; }
+}
