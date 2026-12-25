@@ -1,0 +1,107 @@
+import { test, expect } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  // Lumen's UI is tested without external services or remote providers.
+  // The browser archive remains real IndexedDB in a fresh isolated context.
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.protocol === 'http:' && url.hostname === '127.0.0.1' && url.port === '4173') {
+      return route.continue();
+    }
+    return route.abort();
+  });
+});
+
+test('observatory boots with its original visual structure and all ten archetypes', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+
+  await page.goto('/');
+  await expect(page.locator('#avatar-stage')).toBeAttached();
+  await expect(page.locator('#lumen-research-desk')).toBeVisible();
+  await expect(page.locator('#lumen-destination-nav button')).toHaveCount(5);
+  await expect(page.locator('#persona-select option')).toHaveCount(10);
+  await expect(page.locator('.panel-left')).toBeAttached();
+  await expect(page.locator('.panel-right')).toBeAttached();
+
+  expect(pageErrors).toEqual([]);
+});
+
+test('local Knowledge Search finds archive records, preserves quarantine labels, and renders hostile text literally', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#lumen-research-desk')).toBeVisible();
+
+  const writeResults = await page.evaluate(async () => {
+    const checkpoint = await window.LumenArchiveDB.putRecord(
+      'INVESTIGATION_e2e-quartz',
+      'investigation_checkpoint',
+      {
+        id: 'e2e-quartz',
+        title: 'Quartz field investigation',
+        question: 'How does quartz behave in coastal pools?',
+        role: 'base',
+        updatedAt: new Date().toISOString(),
+        conversation: [],
+        chatHistory: [],
+        events: [],
+        status: 'LOCAL_CHECKPOINT'
+      }
+    );
+    const source = await window.LumenArchiveDB.putRecord(
+      'SOURCE_e2e-hostile',
+      'investigation_source',
+      {
+        id: 'SOURCE_e2e-hostile',
+        name: 'quartz-hostile-source.md',
+        text: 'Quartz notes <img id="lumen-xss-proof" src=x onerror="window.__lumenXss = true">',
+        sha256: 'a'.repeat(64),
+        size: 80
+      }
+    );
+    return { checkpoint, source };
+  });
+  expect(writeResults.checkpoint).toBeTruthy();
+  expect(writeResults.source).toBeTruthy();
+
+  await page.getByRole('button', { name: /Knowledge/ }).click();
+  const dialog = page.locator('#lumen-knowledge-search');
+  await expect(dialog).toBeVisible();
+  await page.locator('#lks-query').fill('quartz');
+  await page.getByRole('button', { name: 'Search archive' }).click();
+
+  await expect(dialog.getByText('Quartz field investigation')).toBeVisible();
+  await expect(dialog.getByText('QUARANTINED · NOT AVAILABLE TO MODEL CONTEXT')).toBeVisible();
+  await expect(dialog.locator('#lumen-xss-proof')).toHaveCount(0);
+  expect(await page.evaluate(() => window.__lumenXss === true)).toBe(false);
+
+  await dialog.getByRole('button', { name: 'Open investigation' }).click();
+  await expect(page.locator('#lumen-investigation-title')).toHaveValue('Quartz field investigation');
+});
+
+test('destination navigation opens the existing Research, Workbench, and Governance capabilities', async ({ page }) => {
+  await page.goto('/');
+
+  await page.getByRole('button', { name: /Research/ }).click();
+  await expect(page.locator('#lumen-investigation-question')).toBeFocused();
+
+  await page.getByRole('button', { name: /Workbench/ }).click();
+  expect(await page.evaluate(() => window.LUMEN_STATE.allToolsOpen)).toBe(true);
+
+  await page.getByRole('button', { name: /Governance/ }).click();
+  await expect(page.locator('#provenance-modal')).toBeVisible();
+});
+
+test('the destination strip remains usable on a narrow viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+
+  const nav = page.locator('#lumen-destination-nav');
+  await expect(nav).toBeVisible();
+  await expect(nav.locator('button')).toHaveCount(5);
+  const dimensions = await nav.evaluate(element => ({
+    width: element.clientWidth,
+    scrollWidth: element.scrollWidth
+  }));
+  expect(dimensions.width).toBeGreaterThan(0);
+  expect(dimensions.scrollWidth).toBeGreaterThanOrEqual(dimensions.width);
+});
