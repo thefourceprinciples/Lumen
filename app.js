@@ -940,7 +940,7 @@ window.handleFileUpload = function(event) {
       } else {
         const ocpNote = ocpPromotedCount > 0 ? `\n- **OCP Shadow Test:** ${ocpPromotedCount} quarantined chunk(s) verified within bounded orbit and promoted to $I_V = 1$.` : '';
         logLedger(`Loaded source file as untrusted input: ${file.name} (${state.attachedContext.length} chars) [ᛡ → ᛥ → ᛪ | D_int=${ivStatus.lastDInt.toFixed(3)} | SHA256:${sha.slice(0, 12)}${ventNotice}].`);
-        appendChat('lumen', `Attached \\`${file.name}\\` as **untrusted working input**. A SHA-256 digest identifies the file; it does not verify its claims.\\n- **Working excerpt:** \\`${state.attachedContext.length}\\` characters\\n- **Full source:** retained separately by the Research Desk when local archive storage is available\\n- **SHA-256:** \\`${sha.slice(0, 24)}...\\`${ocpNote}`, 'FILE // SOURCE ATTACHED');
+        appendChat('lumen', `Attached ${file.name} as untrusted working input. A SHA-256 digest identifies the file; it does not verify its claims.\n- Working excerpt: ${state.attachedContext.length} characters\n- Full source: retained separately by the Research Desk when local archive storage is available\n- SHA-256: ${sha.slice(0, 24)}...${ocpNote}`, 'FILE // SOURCE ATTACHED');
       }
        } catch (err) {
    logLedger(`Parse File error on ${file.name}: ${err.message}`);
