@@ -6,7 +6,7 @@
   const MAX_ENTRY_CHARS = 500000;
   const MAX_TOTAL_CHARS = 8000000;
   const MAX_RESULTS = 40;
-  const SENSITIVE_KEYS = /(?:api.?key|access.?token|password|secret|credential|authorization)/i;
+  const SENSITIVE_KEYS = /(?:api.?key|token|password|secret|credential|authorization)/i;
 
   function flattenText(value, budget, depth = 0, seen = new WeakSet()) {
     if (budget.remaining <= 0 || depth > 7 || value === null || value === undefined) return;
