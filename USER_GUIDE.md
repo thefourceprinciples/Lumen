@@ -157,7 +157,7 @@ Lumen's interface (`index.html`, `app.js`, `avatar3d.js`) is divided into four s
 
 ### 5.4 Right Panel: Gardener & Steward Console
 * **3-Pass Synthesis Pipeline (`Run Steward Synthesis`):** Runs the active archetype's 3 progressive analytical passes, saving the full report to working memory (`state.latestDossier`).
-* **Action Strip:** `Continue Thought`, `CAS Field Card`, `Plant to Almanac`, `Farmer's Almanac`, `Export Δ-Ledger (.md)`, `Demo Ops Audit`, `Parse File` (locks `O = 1.00` Tier-A witness), and `View Dossier / Book`.
+* **Action Strip:** `Continue Thought`, `CAS Field Card`, `Plant to Almanac`, `Farmer's Almanac`, `Export Δ-Ledger (.md)`, `Demo Ops Audit`, `Parse File` (can set the ingestion-integrity indicator after configured import checks Tier-A witness), and `View Dossier / Book`.
 * **Multi-Workstation Agent Stacks (Available in Garden Curator Mode):**
   * `Stack: CAD & Shop Audit` — Chains **Lab Engineer (`2`) → Pedagogue-Mentor (`8`)**.
   * `Stack: County Brownfield` — Chains **Garden Curator (`0`) → Detective (`1`) → Advocate (`5`) → Lab Engineer (`2`) → Strategist (`7`)**.
