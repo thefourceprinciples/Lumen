@@ -152,7 +152,13 @@
     $('lumen-investigation-list').addEventListener('change', async event => {
       const targetId = event.target.value;
       if (!targetId || targetId === activeId) return;
-      await saveCheckpoint('Checkpoint before switching investigations', true);
+      const saved = await saveCheckpoint('Checkpoint before switching investigations', true);
+      if (!saved) {
+        const select = $('lumen-investigation-list');
+        if (select) select.value = activeId || '';
+        setStatus('Could not switch investigations because the current work was not checkpointed. Your current session remains open.', 'error');
+        return;
+      }
       await loadInvestigation(targetId);
     });
 
@@ -256,7 +262,7 @@
   }
 
   async function saveCheckpoint(reason = 'Checkpoint', quiet = false) {
-    if (isRestoring) return;
+    if (isRestoring) return false;
     try {
       if (!activeId) activeId = makeId();
       const now = new Date().toISOString();
@@ -265,7 +271,7 @@
       const role = $('persona-select')?.value || 'base';
       const records = await getRecords();
       const previous = records.find(record => record.id === STORE_PREFIX + activeId)?.data || {};
-      const events = Array.isArray(previous.events) ? previous.events : [];
+      const events = Array.isArray(previous.events) ? previous.events.slice() : [];
       events.push({ at: now, event: reason, latestResponse: state.latestDossier || '' });
       const checkpoint = {
         id: activeId, title, question, role, updatedAt: now,
@@ -283,11 +289,12 @@
       await refreshInvestigationList();
       setStatus('Saved in this browser · ' + new Date(now).toLocaleString(), 'success');
       if (!quiet) setStatus('Checkpoint saved in this browser. Download a backup to move it elsewhere.', 'success');
+      return true;
     } catch (error) {
       setStatus('Checkpoint not saved: ' + error.message, 'error');
+      return false;
     }
   }
-
   async function refreshInvestigationList() {
     const select = $('lumen-investigation-list');
     if (!select) return;
@@ -351,7 +358,11 @@
   }
 
   async function startNewInvestigation() {
-    await saveCheckpoint('Checkpoint before starting a new investigation', true);
+    const saved = await saveCheckpoint('Checkpoint before starting a new investigation', true);
+    if (!saved) {
+      setStatus('Could not start a new investigation because the current work was not checkpointed. Your current session remains open.', 'error');
+      return;
+    }
     isRestoring = true;
     activeId = makeId();
     activeSource = null;
