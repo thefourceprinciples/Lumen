@@ -198,6 +198,9 @@
       if (!activeSource || detail.filename !== activeSource.name || detail.sha256 !== activeSource.sha256) return;
       activeSource.sanitizedText = String(detail.sanitizedText || '');
       activeSource.quarantined = Boolean(detail.quarantined);
+      state.attachedFullText = activeSource.sanitizedText;
+      state.attachedQuarantined = activeSource.quarantined;
+      state.attachedContext = selectRelevantContext($('lumen-investigation-question')?.value || '', state.attachedFullText);
       try {
         await putRecord(activeSource.id, 'investigation_source', activeSource);
         await saveCheckpoint('Source parsed and safety-reviewed', true);
