@@ -1016,9 +1016,10 @@
     st.almanac = st.almanac.map(seed => {
       if (!seed || typeof seed !== 'object') return seed;
       const next = { ...seed };
-      if (next.provenance_class === 'WITNESS_PRIMARY' && !next.ratification_record) {
+      if (next.provenance_class === 'WITNESS_PRIMARY') {
         next.legacy_provenance_claim = next.provenance_class;
         next.legacy_ratification_claim = Boolean(next.ratified_by_steward);
+        next.legacy_ratification_record_claim = Boolean(next.ratification_record);
         next.provenance_class = 'SYNTHESIS_DERIVED';
         next.ratified_by_steward = false;
         next.evidence_status = 'REVIEW_REQUIRED';
