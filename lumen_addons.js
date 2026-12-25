@@ -1038,6 +1038,7 @@
       catch (error) { console.warn('Legacy provenance migration could not be persisted:', error); }
     }
   }
+  window.LumenProvenanceMigration = { run: migrateLegacyProvenanceRecords };
   migrateLegacyProvenanceRecords();
 
   const prevAutoPlantForProv = window.autoPlantCurrentWork;
@@ -1705,6 +1706,7 @@
       const almRec = records.find(r => r.id === 'ALMANAC_MASTER');
       if (almRec && Array.isArray(almRec.data) && almRec.data.length > (st.almanac?.length || 0)) {
         st.almanac = almRec.data;
+        window.LumenProvenanceMigration?.run?.();
         if (typeof renderAlmanacTable === 'function') renderAlmanacTable();
       }
       const bookRec = records.find(r => r.id === 'SCHOLAR_MONOGRAPH_ACTIVE');
