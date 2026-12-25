@@ -221,7 +221,7 @@
           originalUpload.call(this, event);
           updateSourceLabel();
           await saveCheckpoint('Source imported');
-          setStatus('Full source saved in this browser. Lumen selects relevant excerpts for each question; the complete file remains archived locally.', 'success');
+          setStatus('Full source saved in this browser. Lumen selects keyword-matched excerpts for each question; the complete file remains archived locally.', 'success');
         }).catch(error => setStatus('Import failed: ' + error.message, 'error'));
         return;
       };
@@ -261,6 +261,7 @@
         sourceId: activeSource?.id || previous.sourceId || null,
         sourceName: activeSource?.name || previous.sourceName || null,
         sourceSha256: activeSource?.sha256 || previous.sourceSha256 || null,
+        sourceQuarantined: Boolean(state.attachedQuarantined),
         conversation: collectConversation(),
         chatHistory: Array.isArray(state.chatHistory) ? state.chatHistory.slice(-4) : [],
         events: events.slice(-80),
@@ -325,6 +326,7 @@
       state.attachedFullText = activeSource?.text || '';
       state.attachedFilename = activeSource?.name || '';
       state.attachedHash = activeSource?.sha256 || '';
+      state.attachedQuarantined = Boolean(data.sourceQuarantined);
       state.attachedContext = selectRelevantContext(data.question || '', state.attachedFullText);
       updateSourceLabel();
       localStorage.setItem('LUMEN_ACTIVE_INVESTIGATION', activeId);
