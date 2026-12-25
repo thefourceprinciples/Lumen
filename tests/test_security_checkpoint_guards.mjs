@@ -287,11 +287,12 @@ test("browser storage adapter recovers from malformed JSON and rejects invalid s
 });
 
 test("browser storage adapter remains usable in volatile mode when localStorage is unavailable", () => {
+  const backing = new Map([["LUMEN_TEST", "stale-persisted-value"]]);
   const context = {
     window: { localStorage: {
-      getItem: () => { throw new Error("blocked"); },
-      setItem: () => { throw new Error("blocked"); },
-      removeItem: () => { throw new Error("blocked"); }
+      getItem: key => backing.get(key) ?? null,
+      setItem: () => { throw new Error("quota exceeded"); },
+      removeItem: key => backing.delete(key)
     } }
   };
   vm.runInNewContext(storageSource, context);
@@ -313,4 +314,8 @@ test("application startup uses validated storage reads rather than unguarded JSO
   assert.ok(indexHtml.includes('<script src="./storage.js?v=1"></script>'));
   assert.ok(workspace.includes("window.LumenStorage.get('LUMEN_ACTIVE_INVESTIGATION')"));
   assert.ok(addon.includes("window.LumenStorage.get('HOSHI_LUMEN_HANDOFF_PAYLOAD')"));
+  const startupIndex = app.indexOf("saveBookState();\nupdateVitalsUI();");
+  const warningIndex = app.indexOf("LUMEN_STORAGE.getWarnings().forEach", startupIndex);
+  assert.ok(startupIndex >= 0 && warningIndex > startupIndex);
+  assert.ok(!app.includes("localStorage."));
 });
