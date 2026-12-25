@@ -622,15 +622,22 @@ window.autoPlantCurrentWork = async function() {
   localStorage.setItem('LUMEN_ALMANAC_SEEDS', JSON.stringify(state.almanac));
 
   const cmdText = `Plant ${frId} | ${title} | ${arch.bed} | ${invariant} [${gateEval.sig} | SHA256:${contentHash.slice(0, 12)}]`;
+  let hoshiSynced = false;
+  let hoshiFailure = 'Local Hoshi service is unavailable';
   try {
-    await fetch(['http', '://', '127', '.', '0', '.', '0', '.', '1', ':5001/api/command'].join(''),{
+    const response = await fetch('http://127.0.0.1:5001/api/command', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: cmdText })
+      body: JSON.stringify({ text: cmdText }),
+      signal: AbortSignal.timeout(1800)
     });
-  } catch (_) {}
+    if (!response.ok) throw new Error('Hoshi returned HTTP ' + response.status);
+    hoshiSynced = true;
+  } catch (error) {
+    hoshiFailure = error.message || hoshiFailure;
+  }
 
-  logLedger(`Auto-planted ${frId} (${record.almanac_shelfmark}) [${gateEval.sig} | SHA256:${contentHash.slice(0, 10)}].`);
-  appendChat('lumen', `Auto-cataloged into The Farmer's Almanac:\n- **Shelfmark:** \`${record.almanac_shelfmark}\`\n- **Title:** ${title}\n- **3-Rune Seal:** \`${gateEval.sig}\`\n- **SHA-256 Digest:** \`${contentHash.slice(0, 24)}...\`\n- **Epistemic Gate:** \`${tier}\`\n- **Invariant:** ${invariant}`, "FARMER'S ALMANAC // AUTO-PLANTED");
+  logLedger(`Saved ${frId} to this browser's Almanac [${gateEval.sig} | SHA256:${contentHash.slice(0, 10)}]. Hoshi sync: ${hoshiSynced ? 'confirmed' : 'not confirmed'}.`);
+  appendChat('lumen', `Saved to this browser's Almanac:\n- **Shelfmark:** \`${record.almanac_shelfmark}\`\n- **Title:** ${title}\n- **SHA-256:** \`${contentHash.slice(0, 24)}...\` (identity digest, not factual verification)\n- **Epistemic label:** \`${tier}\`\n- **Hoshi sync:** ${hoshiSynced ? '**Confirmed by local Hoshi API**' : '**Not confirmed** — ${hoshiFailure}'}\n- **Storage:** Browser-local; not a shared archive unless Hoshi confirms the write.`, "FARMER'S ALMANAC // SAVE RESULT");
 };
 window.pushToGardenRepo = async function(customFilename) {
   if (state.attachedQuarantined) {
@@ -787,7 +794,7 @@ window.generateCasFieldCard = function() {
 
 window.openAlmanacViewer = async function() {
   document.getElementById('dossier-title').textContent = "THE FARMER'S ALMANAC // HOSHI SOURCE OF TRUTH";
-  let sourceLabel = 'LOCAL BROWSER ALMANAC (Synced with Lumen/docs + hoshi-engine/canon)';
+  let sourceLabel = 'LOCAL BROWSER CATALOG (read-only source index + browser-local entries)';
   let seeds = state.almanac;
   let recentMemories = [];
 
