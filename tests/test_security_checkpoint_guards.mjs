@@ -137,3 +137,13 @@ test("Fource-MD fields used by the CAD renderer cannot contain raw markup delimi
   assert.ok(addon.includes("part_name: safeCadLabel("));
   assert.ok(addon.includes("name: safeCadLabel(materials.name"));
 });
+
+test("observatory layout has tablet and mobile grid modes, including roam overrides", () => {
+  assert.ok(indexHtml.includes("@media (max-width: 1180px)"));
+  assert.ok(indexHtml.includes("@media (max-width: 760px)"));
+  assert.ok(indexHtml.includes("body.layout-roam main"));
+  assert.ok(indexHtml.includes("grid-template-columns: minmax(0, 1fr)"));
+  assert.ok(indexHtml.includes("main > #avatar-stage"));
+  assert.ok(indexHtml.includes("main > .panel-right"));
+  assert.ok(indexHtml.includes("main > .panel-left"));
+});
