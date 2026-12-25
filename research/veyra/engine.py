@@ -74,6 +74,18 @@ def validate(org):
                 reached.add(v); queue.append(v)
     if reached != set(nodes):
         errors.append("unsupported component")
+    # Each support assembly has a finite anchor load budget.
+    pending = set(nodes)
+    while pending:
+        start = min(pending); component = {start}; todo = [start]
+        while todo:
+            for v in support[todo.pop()]:
+                if v not in component:
+                    component.add(v); todo.append(v)
+        pending -= component
+        anchor_count = len(component & anchors)
+        if len(component) - anchor_count > 4 * anchor_count:
+            errors.append("anchor load capacity exceeded")
     return errors
 
 def _route(source, stores, graph, remaining, amount):
@@ -179,3 +191,11 @@ def evaluate(org, reference=(), cycles=1):
         "energy_acquired":sum(p["energy_acquired"] for p in phases),
         "nutrients_acquired":sum(p["nutrients_acquired"] for p in phases),
         "signature":sig,"phases":phases}
+
+def diversity(organisms):
+    """Fraction of distinct valid, cell-preserving structures in a batch."""
+    organisms = tuple(organisms)
+    if not organisms: return 0.0
+    if any(validate(o) for o in organisms):
+        raise ValueError("diversity requires valid organisms")
+    return len({signature(o) for o in organisms}) / len(organisms)
