@@ -189,23 +189,34 @@
     if (typeof originalUpload === 'function') {
       window.handleFileUpload = function(event) {
         const file = event.target.files?.[0];
-        const result = originalUpload.apply(this, arguments);
-        if (!file || file.name.toLowerCase().endsWith('.stl')) return result;
+        if (!file) return;
+        if (file.name.toLowerCase().endsWith('.stl')) return originalUpload.apply(this, arguments);
         file.text().then(async fullText => {
-          if (fullText.length > 120_000_000) {
-            setStatus('File exceeds the 120 MB browser archive limit. Use a smaller text export.', 'warning');
+          if (fullText.length > 120_000_000) throw new Error('File exceeds the 120 MB browser archive limit. Use a smaller text export.');
+          let backup = null;
+          try { backup = JSON.parse(fullText); } catch (_) {}
+          if (backup?.format === 'LUMEN_INVESTIGATION_BACKUP_V1' && backup.checkpoint?.id) {
+            if (backup.source?.id) await putRecord(backup.source.id, 'investigation_source', backup.source);
+            await putRecord(STORE_PREFIX + backup.checkpoint.id, 'investigation_checkpoint', backup.checkpoint);
+            await refreshInvestigationList();
+            await loadInvestigation(backup.checkpoint.id);
+            setStatus('Investigation backup imported and restored in this browser.', 'success');
+            event.target.value = '';
             return;
           }
           const sha256 = await digest(fullText);
           activeSource = { id: 'SOURCE_' + sha256, name: file.name, size: file.size, sha256, text: fullText, importedAt: new Date().toISOString() };
           state.attachedFullText = fullText;
           state.attachedFilename = file.name;
+          state.attachedHash = sha256;
+          state.attachedContext = selectRelevantContext($('lumen-investigation-question')?.value || '', fullText);
           await putRecord(activeSource.id, 'investigation_source', activeSource);
+          originalUpload.call(this, event);
           updateSourceLabel();
           await saveCheckpoint('Source imported');
-          setStatus('Full source saved in this browser. The model receives relevant excerpts, not the entire file at once.', 'success');
-        }).catch(error => setStatus('Source archive failed: ' + error.message, 'error'));
-        return result;
+          setStatus('Full source saved in this browser. Lumen selects relevant excerpts for each question; the complete file remains archived locally.', 'success');
+        }).catch(error => setStatus('Import failed: ' + error.message, 'error'));
+        return;
       };
     }
   }
