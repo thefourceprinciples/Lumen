@@ -1523,7 +1523,7 @@
         <text x="272" y="376" fill="#34d399" font-size="10">MATL: ${matName.slice(0, 34)}</text>
 
         <text x="542" y="338" fill="#94a3b8" font-size="9.5">PROVENANCE &amp; GATE SEAL</text>
-        <text x="542" y="356" fill="#34d399" font-size="11" font-weight="bold">${activeCad || latestFourceMdPacket ? 'WITNESS_PRIMARY (O=1.00)' : 'PROSPECTIVE DRAFT'}</text>
+        <text x="542" y="356" fill="#34d399" font-size="11" font-weight="bold">${activeCad || latestFourceMdPacket ? 'SOURCE ATTACHED · REVIEW REQUIRED' : 'PROSPECTIVE DRAFT'}</text>
         <text x="542" y="376" fill="#94a3b8" font-size="9.5">DATE: ${new Date().toISOString().slice(0, 10)}</text>
       </svg>
     `;
