@@ -28,6 +28,9 @@ jobs:
       - name: Run Layer B Node conformance tests
         run: node --test tests/test_layer_b_lumen.mjs
 
+      - name: Run security and checkpoint regression tests
+        run: node --test tests/test_security_checkpoint_guards.mjs
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
