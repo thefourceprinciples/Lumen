@@ -193,6 +193,19 @@
       await loadInvestigation(targetId);
     });
 
+    window.addEventListener('lumen:source-processed', async event => {
+      const detail = event.detail || {};
+      if (!activeSource || detail.filename !== activeSource.name || detail.sha256 !== activeSource.sha256) return;
+      activeSource.sanitizedText = String(detail.sanitizedText || '');
+      activeSource.quarantined = Boolean(detail.quarantined);
+      try {
+        await putRecord(activeSource.id, 'investigation_source', activeSource);
+        await saveCheckpoint('Source parsed and safety-reviewed', true);
+      } catch (error) {
+        setStatus('Could not update the source record: ' + error.message, 'error');
+      }
+    });
+
     const observer = new MutationObserver(() => {
       if (isRestoring) return;
       clearTimeout(saveTimer);
@@ -332,10 +345,10 @@
         });
       }
       activeSource = data.sourceId ? records.find(item => item.id === data.sourceId)?.data || null : null;
-      state.attachedFullText = activeSource?.text || '';
+      state.attachedFullText = activeSource?.sanitizedText ?? activeSource?.text ?? '';
       state.attachedFilename = activeSource?.name || '';
       state.attachedHash = activeSource?.sha256 || '';
-      state.attachedQuarantined = Boolean(data.sourceQuarantined);
+      state.attachedQuarantined = Boolean(data.sourceQuarantined || activeSource?.quarantined);
       state.attachedContext = selectRelevantContext(data.question || '', state.attachedFullText);
       updateSourceLabel();
       try { localStorage.setItem('LUMEN_ACTIVE_INVESTIGATION', activeId); } catch (_) {}
