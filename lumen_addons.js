@@ -551,68 +551,7 @@
     };
   }
   // 2. Dynamic Archetype Console Profiles (Tailored Headers, Descriptors & Action Decks)
-  const ARCHETYPE_PROFILES = {
-    base: {
-      title: '0. GARDEN CURATOR // STEWARD ROUTER',
-      subtitle: 'Decomposes multi-domain goals, ranks priorities via C = O·E·H·X, and routes tasks across workstations 1–9.',
-      welcome: 'Steward Router active. Enter a multi-part goal below, or launch a cross-workstation stack to coordinate specialized audits.',
-      primaryButtons: new Array('Run Steward Synthesis (3-Pass)', 'Continue Thought', 'CAS Field Card', 'Plant to Almanac', "Farmer's Almanac")
-    },
-    detective: {
-      title: '1. DETECTIVE // CHRONOVISOR FORENSICS',
-      subtitle: 'Audits historical & archival claims against Tier-1 physical constraints; flags missing records [MISSING WITNESS — UNDERDETERMINED].',
-      welcome: 'Chronovisor Forensics ready. Enter an event, text, or timeline to audit primary witnesses against material constraints.',
-      primaryButtons: new Array('Run Chronovisor Advanced Sweep (3-Pass)', 'Parse File', 'Continue Thought', 'CAS Field Card', 'Plant to Almanac')
-    },
-    engineer: {
-      title: '2. LAB ENGINEER // SYSTEMS, CAD & CONSERVATION',
-      subtitle: 'Evaluates mechanical tolerances, physics coupling, and double-entry conservation (CUSUM) across physical and simulated rigs.',
-      welcome: 'Lab Engineering Bench active. Run a 3-pass R&D print audit, check physical conservation residuals, or replay a CUSUM leak sequence.',
-      primaryButtons: new Array('Run Lab R&D / Print Audit (3-Pass)', 'Synthesize 3D CAD', 'Machinist Packet', 'Parse File', 'Continue Thought')
-    },
-    oracle: {
-      title: '3. ORACLE // COMPARATIVE & SYMBOLIC SYNTHESIS',
-      subtitle: 'Maps structural invariants across philosophical and textual traditions (tagged [HERMENEUTIC SYNTHESIS — TIER S]).',
-      welcome: 'Comparative Observatory ready. Enter motifs, traditions, or conceptual systems to map structural isomorphisms.',
-      primaryButtons: new Array('Run Oracle Synthesis (3-Pass)', 'Continue Thought', 'CAS Field Card', 'Plant to Almanac')
-    },
-    apothecary: {
-      title: '4. APOTHECARY-SHAMAN // GENETICS & BIO-LATTICE',
-      subtitle: 'Contrasts peer-reviewed biomedical literature against traditional records and bridges live Bio-Lattice (CUC-32) tissue telemetry.',
-      welcome: 'Bio-Coherence & Pharmacognosy console active. Run a 3-pass inquiry, parse a study file, or launch the live Bio-Lattice CUC-32 bench.',
-      primaryButtons: new Array('Run Bio-Coherence Inquiry (3-Pass)', 'Continue Thought', 'Bio-Lattice (CUC-32)', 'Parse File', 'CAS Field Card')
-    },
-    advocate: {
-      title: '5. ADVOCATE-COUNSEL // CONTRACT & REGULATORY AUDIT',
-      subtitle: 'Audits commercial clauses and Federal → State → Municipal compliance hierarchies without fabricating citations.',
-      welcome: 'Jurisprudence & Compliance console active. Upload an agreement via Parse File or load the Sample Ops Audit to test clause risk.',
-      primaryButtons: new Array('Run Jurisprudence Audit (3-Pass)', 'Continue Thought', 'Demo Ops Audit', 'Parse File', 'CAS Field Card')
-    },
-    architect: {
-      title: '6. ARCHITECT-ARTISAN // DESIGN & SYSTEM SPEC',
-      subtitle: 'Generates constraint-driven spatial, UI, acoustic, and narrative specifications with strict internal continuity.',
-      welcome: 'Design & Architecture Atelier ready. Specify a space, interface, or worldbuilding constraint set to draft a coherent production spec.',
-      primaryButtons: new Array('Run Worldbuild & Design Spec (3-Pass)', 'Continue Thought', 'CAS Field Card', 'Plant to Almanac')
-    },
-    strategist: {
-      title: '7. STRATEGIST-ECONOMIST // SYSTEMS & GAME THEORY',
-      subtitle: 'Models multi-party incentives, L1 consensus payoffs, phase cost (λ), and non-extractive execution roadmaps.',
-      welcome: 'Systems & Game Theory console active. Model incentives below or open the Commit-Reveal Game Arena to test payoff stability.',
-      primaryButtons: new Array('Run Systems & Game Theory Sim (3-Pass)', 'Continue Thought', 'CAS Field Card', 'Plant to Almanac', 'Export Δ-Ledger (.md)')
-    },
-    pedagogue: {
-      title: '8. PEDAGOGUE-MENTOR // COGNITIVE SCAFFOLDING',
-      subtitle: 'Decomposes complex math, engineering specs, or codebases into progressive first-principles operator guides.',
-      welcome: 'Cognitive Scaffolding Mentor ready. Enter a complex concept or paste a spec to generate a clear, progressive learning path.',
-      primaryButtons: new Array('Run Cognitive Curriculum (3-Pass)', 'Continue Thought', 'CAS Field Card', 'Plant to Almanac')
-    },
-    scholar: {
-      title: '9. SCHOLAR-AUTHOR // LONG-FORM MONOGRAPH ENGINE',
-      subtitle: 'Outlines 16-section treatises and drafts 1,500+ word chapters anchored by a rolling Continuity Bible.',
-      welcome: 'Monograph Compiler active. Enter your thesis below and click Generate Master Tome Blueprint to begin multi-chapter drafting.',
-      primaryButtons: new Array('Generate Master Tome Blueprint', 'Continue Thought', 'Parse File', 'CAS Field Card', 'Export Δ-Ledger (.md)')
-    }
-  };
+  const ARCHETYPE_PROFILES = window.LUMEN_ARCHETYPE_MANIFEST.profiles;
 
   function applyArchetypeWorkspace(personaKey) {
     const profile = ARCHETYPE_PROFILES[personaKey] || ARCHETYPE_PROFILES.base;

@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const app = fs.readFileSync(path.join(root, "app.js"), "utf8");
+const manifestSource = fs.readFileSync(path.join(root, "archetype-manifest.js"), "utf8");
 const workspace = fs.readFileSync(path.join(root, "workspace.js"), "utf8");
 const addon = fs.readFileSync(path.join(root, "lumen_addons.js"), "utf8");
 const indexHtml = fs.readFileSync(path.join(root, "index.html"), "utf8");
@@ -211,4 +212,31 @@ test("inline browser scripts in index.html remain syntactically valid", () => {
     if (!source) continue;
     assert.doesNotThrow(() => new vm.Script(source));
   }
+});
+test("one canonical manifest defines exactly the ten existing Lumen archetypes", () => {
+  const context = { window: {} };
+  vm.runInNewContext(manifestSource, context);
+  const manifest = context.window.LUMEN_ARCHETYPE_MANIFEST;
+  const keys = ["base", "detective", "engineer", "oracle", "apothecary", "advocate", "architect", "strategist", "pedagogue", "scholar"];
+  assert.equal(manifest.version, "1.0.0");
+  assert.deepEqual(Object.keys(manifest.engine), keys);
+  assert.deepEqual(Object.keys(manifest.profiles), keys);
+  assert.deepEqual(Object.keys(manifest.labels), keys);
+  for (const key of keys) {
+    assert.ok(manifest.engine[key].prompt);
+    assert.ok(Array.isArray(manifest.engine[key].passes));
+    assert.ok(manifest.profiles[key].title);
+    assert.ok(manifest.profiles[key].subtitle);
+    assert.ok(Array.isArray(manifest.profiles[key].primaryButtons));
+  }
+});
+
+test("application routing, workstation profiles, and selector labels consume the canonical manifest", () => {
+  assert.ok(app.includes("window.LUMEN_ARCHETYPE_MANIFEST"));
+  assert.ok(app.includes("const ARCHETYPES = ARCHETYPE_MANIFEST.engine"));
+  assert.ok(app.includes("personaSelect.replaceChildren(options)"));
+  assert.ok(!app.includes("const ARCHETYPES = {"));
+  assert.ok(addon.includes("const ARCHETYPE_PROFILES = window.LUMEN_ARCHETYPE_MANIFEST.profiles"));
+  assert.ok(!addon.includes("const ARCHETYPE_PROFILES = {"));
+  assert.ok(indexHtml.indexOf('<script src="./archetype-manifest.js"></script>') < indexHtml.indexOf('<script src="./app.js?v=329">'));
 });
