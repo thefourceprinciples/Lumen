@@ -1025,7 +1025,9 @@
         next.evidence_status = 'REVIEW_REQUIRED';
         changed = true;
       }
-      if (/^(CANONICAL|VERIFIED)\s*\//i.test(String(next.gate || ''))) {
+      const recordNumber = Number(String(next.framework_id || '').replace(/^FR-/, ''));
+      const isReservedCoreRegistryRecord = Number.isInteger(recordNumber) && recordNumber >= 1 && recordNumber <= 6;
+      if (!isReservedCoreRegistryRecord && /^(CANONICAL|VERIFIED)\s*\//i.test(String(next.gate || ''))) {
         next.legacy_gate_claim = next.gate;
         next.gate = 'PROSPECTIVE // BENCH-PENDING';
         next.evidence_status = 'REVIEW_REQUIRED';
