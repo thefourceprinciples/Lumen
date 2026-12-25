@@ -47,6 +47,15 @@ class VeyraTests(unittest.TestCase):
         org=Organism((Node("a","anchor",(3,0)),),())
         self.assertFalse(evaluate(org)["valid"])
         with self.assertRaises(ValueError): simulate(seeds()["Sunweft"],0)
+    def test_load_limit(self):
+        nodes=(Node("a","anchor",(0,0)),)+tuple(Node(str(i),"storage",(0,0)) for i in range(5))
+        org=Organism(nodes,tuple(("a",str(i),"support") for i in range(5)))
+        self.assertIn("anchor load capacity exceeded",validate(org))
+    def test_diversity(self):
+        from research.veyra.engine import diversity
+        org=seeds()["Sunweft"]
+        self.assertEqual(diversity([org,org]),0.5)
+        self.assertEqual(diversity([]),0.)
     def test_nutrients(self):
         p=simulate(seeds()["Siltbell"])["phases"]
         self.assertGreater(sum(x["nutrients_acquired"] for x in p),0)
