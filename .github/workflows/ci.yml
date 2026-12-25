@@ -20,7 +20,7 @@ jobs:
           node-version: "20"
 
       - name: Check JavaScript syntax
-        run: node --check app.js lumen_addons.js avatar3d.js cad_sync_bridge.js
+        run: node --check app.js lumen_addons.js avatar3d.js cad_sync_bridge.js workspace.js
 
       - name: Run Layer B Node conformance tests
         run: node --test tests/test_layer_b_lumen.mjs
