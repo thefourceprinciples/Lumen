@@ -63,7 +63,28 @@ Lumen acts as the central routing console and SHA-256 provenance verifier across
 
 ---
 
-## Quickstart: Browser & Offline Local Stack
+## Start Here: Research Desk
+
+The live browser interface now opens with a simple Research Desk. The ten archetypes and existing engineering, verification, CAD, Veyra, manuscript, provenance, and workstation tools remain available under **All workstations, specialist tools and advanced controls**.
+
+1. Enter an investigation name and its central question.
+2. Choose **Garden Curator (Steward)** to coordinate the work, or select a specialist from the role selector.
+3. Choose **Import research file** to load a text, Markdown, JSON, or CSV file directly from your device. You do not need to attach it to a ChatGPT conversation.
+4. Choose **Ask Lumen to work**. Lumen selects relevant excerpts from the imported source; the complete text is retained separately in the browser archive.
+5. Choose **Save checkpoint** or **Download backup**. A downloaded `.lumen.json` backup can be imported into Lumen on another device using the same import button.
+
+**Important storage and model distinctions**
+
+- Browser investigation checkpoints and imported source files are stored in this browser's IndexedDB. They are not yet a shared Hoshi/cloud archive and may not follow you to another device. Download backups for portability.
+- The browser sends bounded, relevant excerpts to the model; it does not place an arbitrarily large file into one prompt. The full source remains available locally for later excerpt selection.
+- The OpenAI API key configured for GitHub Actions is used by background workflow runs. It is separate from the browser chat's provider settings. The six-hour heartbeat is periodic, not continuous.
+- A SHA-256 digest identifies file bytes; it does not verify the truth of the file's contents. Imported material remains untrusted until reviewed.
+
+For the full set of advanced controls, open **All workstations, specialist tools and advanced controls** below the Research Desk.
+
+---
+
+## Advanced Quickstart: Browser & Offline Local Stack
 
 ### Option A: Instant Browser Verification (Zero Installation)
 1. Open **https://thefourceprinciples.github.io/Lumen/** (boots directly into `SPC Mode: ON`).
