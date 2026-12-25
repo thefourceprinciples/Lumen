@@ -284,6 +284,11 @@ test("browser storage adapter recovers from malformed JSON and rejects invalid s
   assert.deepEqual(storage.readJson("WRONG_SHAPE", [], Array.isArray), []);
   assert.deepEqual(Array.from(storage.readJson("VALID_ARRAY", [], Array.isArray), item => item.id), ["record-1"]);
   assert.equal(storage.getWarnings().length, 2);
+  assert.equal(backing.get("BROKEN_JSON"), "{not-json");
+  const repaired = storage.set("BROKEN_JSON", "[]");
+  assert.equal(repaired.persisted, true);
+  assert.equal(backing.get("LUMEN_RECOVERY_BACKUP_V1_BROKEN_JSON"), "{not-json");
+  assert.equal(backing.get("BROKEN_JSON"), "[]");
 });
 
 test("browser storage adapter remains usable in volatile mode when localStorage is unavailable", () => {

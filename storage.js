@@ -6,6 +6,7 @@
 
   const volatile = new Map();
   const volatileOnly = new Set();
+  const quarantined = new Map();
   const warnings = [];
   const warningKeys = new Set();
 
@@ -43,7 +44,15 @@
     volatile.set(name, normalized);
     try {
       if (!root.localStorage) throw new Error('Browser storage is unavailable.');
+      if (quarantined.has(name)) {
+        const backupKey = 'LUMEN_RECOVERY_BACKUP_V1_' + name;
+        const existingBackup = root.localStorage.getItem(backupKey);
+        if (existingBackup === null) {
+          root.localStorage.setItem(backupKey, quarantined.get(name));
+        }
+      }
       root.localStorage.setItem(name, normalized);
+      quarantined.delete(name);
       volatileOnly.delete(name);
       return { ok: true, persisted: true };
     } catch (_) {
@@ -73,11 +82,13 @@
     try {
       value = JSON.parse(raw);
     } catch (_) {
-      warn(key, 'Saved data is malformed JSON; Lumen loaded a safe default without overwriting the original.');
+      quarantined.set(String(key), raw);
+      warn(key, 'Saved data is malformed JSON; Lumen loaded a safe default and will preserve the original before any replacement.');
       return fallback;
     }
     if (typeof validate === 'function' && !validate(value)) {
-      warn(key, 'Saved data has an unsupported structure; Lumen loaded a safe default without overwriting the original.');
+      quarantined.set(String(key), raw);
+      warn(key, 'Saved data has an unsupported structure; Lumen loaded a safe default and will preserve the original before any replacement.');
       return fallback;
     }
     return value;
