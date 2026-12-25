@@ -192,6 +192,7 @@ async function bootstrapAlmanacAndDocs(forceRefresh = false) {
   if (!state.almanac.length || forceRefresh) {
     const existingCustom = state.almanac.filter(s => parseInt(s.framework_id.replace('FR-', ''), 10) > 60);
     state.almanac = [...coreRepos, ...existingCustom];
+    window.LumenProvenanceMigration?.run?.();
   }
   if (state.docIndex.length >= 10 && !forceRefresh) return;
 
@@ -301,6 +302,7 @@ async function bootstrapAlmanacAndDocs(forceRefresh = false) {
     localStorage.setItem('LUMEN_DOC_INDEX_V1', JSON.stringify(indexed));
     const customSeeds = state.almanac.filter(s => parseInt(s.framework_id.replace('FR-', ''), 10) > 60);
     state.almanac = [...coreRepos, ...newSeeds, ...customSeeds];
+    window.LumenProvenanceMigration?.run?.();
     localStorage.setItem('LUMEN_ALMANAC_SEEDS', JSON.stringify(state.almanac));
     logLedger(`Auto-indexed ${indexed.length} hash-identified source documents (Lumen + Hoshi Vault).`);
   }
