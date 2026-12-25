@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Literal
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -31,6 +32,33 @@ app.add_middleware(
 )
 
 DB_PATH = os.environ.get("LUMEN_DB_PATH", "lumen_ledger.sqlite")
+
+# Runtime operations are local-only by default. Remote deployments must set a
+# dedicated bearer token; CORS is not an authentication boundary.
+_RUNTIME_PROTECTED_PATHS = {"/ledger", "/cycle", "/hardware/step", "/hardware/status"}
+
+
+@app.middleware("http")
+async def enforce_runtime_api_auth(request: Request, call_next):
+    if request.method == "OPTIONS" or request.url.path not in _RUNTIME_PROTECTED_PATHS:
+        return await call_next(request)
+
+    configured_token = os.environ.get("LUMEN_API_TOKEN")
+    client_host = request.client.host if request.client else ""
+    if configured_token:
+        supplied_token = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+        if not hmac.compare_digest(supplied_token, configured_token):
+            return JSONResponse(
+                status_code=401,
+                content={"detail": "Valid Lumen runtime bearer token required."},
+            )
+    elif client_host not in {"127.0.0.1", "::1"}:
+        return JSONResponse(
+            status_code=403,
+            content={"detail": "Runtime API is local-only until LUMEN_API_TOKEN is configured."},
+        )
+
+    return await call_next(request)
 GATE_LABELS = {
     0: "SAFE_NOMINAL",
     1: "THROTTLED_SLIDE",
@@ -121,9 +149,11 @@ async def parse_uploaded_file(request: Request) -> Dict[str, Any]:
 @app.get("/health")
 def health_check() -> Dict[str, Any]:
     ledger = LumenLedger(DB_PATH)
-    latest = ledger.latest()
+    ledger_valid = ledger.verify_parent_chain()
+    latest = ledger.latest() if ledger_valid else None
     return {
-        "status": "OK",
+        "status": "OK" if ledger_valid else "DEGRADED",
+        "ledger_integrity": "VERIFIED" if ledger_valid else "FAILED",
         "latest_delta_id": latest.delta_id if latest else None,
         "latest_coherence": round(latest.vitals.coherence_score, 4) if latest else None,
     }
@@ -132,15 +162,19 @@ def health_check() -> Dict[str, Any]:
 @app.get("/ledger")
 def get_recent_ledger(limit: int = 10) -> List[Dict[str, Any]]:
     ledger = LumenLedger(DB_PATH)
+    if not ledger.verify_parent_chain():
+        raise HTTPException(status_code=409, detail="Ledger integrity verification failed.")
     return [d.to_dict() for d in ledger.recent(limit=limit)]
 
 
 @app.post("/cycle")
 def execute_cycle(req: CycleRequest) -> Dict[str, Any]:
     ledger, kernel = _get_kernel()
+    ledger_valid = ledger.verify_parent_chain()
+    recent_deltas = ledger.recent(limit=5) if ledger_valid else []
     vitals = compute_vitals(
-        recent_deltas=ledger.recent(limit=5),
-        has_verified_input=True,
+        recent_deltas=recent_deltas,
+        has_verified_input=ledger_valid,
         tokens_used_ratio=req.tokens_used_ratio,
         consecutive_errors=req.consecutive_errors,
     )

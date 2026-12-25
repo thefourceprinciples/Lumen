@@ -135,10 +135,18 @@ class LumenKernel:
             resonance_stability=_safe_bounded_float(getattr(vitals, "resonance_stability", None), 0.0, 1.0, 0.0),
             phase_cost=_safe_bounded_float(getattr(vitals, "phase_cost", None), 0.0, 1.0e12, 0.0),
         )
-        combined_obstructions = list(audit_obstructions or []) + preflight_errors
+        # Verify provenance before reading historical records into trusted context
+        # or invoking the probabilistic cognitive backend.
+        parent_chain_ok = self.ledger.verify_parent_chain()
+        ledger_errors = [] if parent_chain_ok else [
+            "LEDGER_CHAIN_INVALID: refusing cognitive execution on an unverified history."
+        ]
+        combined_obstructions = (
+            list(audit_obstructions or []) + preflight_errors + ledger_errors
+        )
 
-        # 1. COMPOSE (x (x) y): Anchor with Core Spine + Relevant Canon + Ledger
-        history = self.ledger.recent(limit=5)
+        # 1. COMPOSE (x (x) y): only verified history may enter the context packet.
+        history = self.ledger.recent(limit=5) if parent_chain_ok else []
         parent_id = history[-1].delta_id if history else None
         context_packet = {
             "foundational_canon": self._select_relevant_canon(sensory_input),
@@ -198,7 +206,7 @@ class LumenKernel:
         audit = self.guard.verify_cycle(
             vitals=vitals,
             raw_output=raw_output,
-            parent_chain_ok=self.ledger.verify_parent_chain(),
+            parent_chain_ok=parent_chain_ok,
             darkness=darkness,
             obstructions=combined_obstructions,
         )
@@ -258,21 +266,27 @@ class LumenKernel:
             raw_sensors,
             noise_sigma=noise_sigma,
         )
-        recent_deltas = self.ledger.recent(limit=5)
+        ledger_valid = self.ledger.verify_parent_chain()
+        recent_deltas = self.ledger.recent(limit=5) if ledger_valid else []
+        hardware_obstructions = list(ingest_report.obstructions)
+        if not ledger_valid:
+            hardware_obstructions.append(
+                "LEDGER_CHAIN_INVALID: refusing hardware-cycle cognition on unverified history."
+            )
         vitals = compute_vitals(
             recent_deltas=recent_deltas,
-            has_verified_input=not ingest_report.obstructions,
-            consecutive_errors=1 if ingest_report.obstructions else 0,
+            has_verified_input=not hardware_obstructions,
+            consecutive_errors=1 if hardware_obstructions else 0,
         )
         sensor_context = (
             f"Hardware sensor consensus: {ingest_report.consensus_val:.8g}\n"
             f"Normalized sensors: {json.dumps(ingest_report.normalized_sensors, sort_keys=True)}\n"
-            f"Sensor obstructions: {json.dumps(ingest_report.obstructions, sort_keys=True)}"
+            f"Sensor obstructions: {json.dumps(hardware_obstructions, sort_keys=True)}"
         )
         cycle_report = self.step(
             sensory_input=sensor_context,
             vitals=vitals,
-            audit_obstructions=ingest_report.obstructions,
+            audit_obstructions=hardware_obstructions,
         )
         audit = cycle_report.audit
         stability_margin = audit.stability_margin if audit is not None else 0.0

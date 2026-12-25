@@ -47,6 +47,23 @@ def test_actuator_projection_obeys_shared_budget_and_channel_bounds():
     assert all(value >= 0.0 for value in command.dispatched_channels)
 
 
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"shared_budget": float("inf")},
+        {"shared_budget": float("nan")},
+        {"shared_budget": -0.1},
+        {"channel_max": float("inf")},
+        {"channel_max": [0.5, float("nan")]},
+        {"watchdog_timeout": float("inf")},
+        {"watchdog_timeout": -1.0},
+    ],
+)
+def test_actuator_rejects_invalid_physical_configuration(kwargs):
+    with pytest.raises(ValueError, match="finite nonnegative"):
+        HardwareActuatorDispatch(ToposGuard(), **kwargs)
+
+
 def test_dispatch_deenergizes_for_halt_and_watchdog_timeout():
     dispatcher = HardwareActuatorDispatch(
         ToposGuard(),
@@ -116,10 +133,13 @@ def test_mock_serial_bridge_transmits_json_and_halt_zeroes_channels(tmp_path):
 def test_hardware_api_reports_gate_and_kramers_telemetry(tmp_path, monkeypatch):
     monkeypatch.setattr(api_server, "DB_PATH", str(tmp_path / "hardware-api.sqlite"))
     monkeypatch.setattr(api_server, "HARDWARE_STATUS", dict(api_server.HARDWARE_STATUS))
+    monkeypatch.setenv("LUMEN_API_TOKEN", "runtime-test-token")
     client = TestClient(api_server.app)
+    auth = {"Authorization": "Bearer runtime-test-token"}
 
     response = client.post(
         "/hardware/step",
+        headers=auth,
         json={
             "sensors": {"left": 0.51, "right": 0.52, "center": 0.50},
             "raw_drive": [0.2, 0.2, 0.2],
@@ -131,7 +151,7 @@ def test_hardware_api_reports_gate_and_kramers_telemetry(tmp_path, monkeypatch):
     assert telemetry["gate_state"] in (0, 1, 2)
     assert "kramers_k" in telemetry
     assert "estimated_mtbf_s" in telemetry
-    assert client.get("/hardware/status").json() == telemetry
+    assert client.get("/hardware/status", headers=auth).json() == telemetry
     cors_response = client.options(
         "/hardware/step",
         headers={
@@ -152,6 +172,7 @@ def test_hardware_api_reports_gate_and_kramers_telemetry(tmp_path, monkeypatch):
 
     surge_response = client.post(
         "/hardware/step",
+        headers=auth,
         json={
             "sensors": {"left": 0.51, "right": 0.52, "center": 0.50},
             "raw_drive": [1.0, 1.0, 1.0],
@@ -165,6 +186,7 @@ def test_hardware_api_reports_gate_and_kramers_telemetry(tmp_path, monkeypatch):
 
     clipped_response = client.post(
         "/hardware/step",
+        headers=auth,
         json={
             "sensors": {"s0": 4095},
             "raw_drive": [0.2, 0.2],
@@ -175,3 +197,22 @@ def test_hardware_api_reports_gate_and_kramers_telemetry(tmp_path, monkeypatch):
     clipped_telemetry = clipped_response.json()
     assert clipped_telemetry["gate_state"] == 2
     assert clipped_telemetry["gate_label"] == "HALT_LOCKOUT"
+
+
+
+def test_runtime_api_rejects_missing_and_invalid_tokens(monkeypatch):
+    monkeypatch.setenv("LUMEN_API_TOKEN", "expected-token")
+    client = TestClient(api_server.app)
+
+    assert client.get("/ledger").status_code == 401
+    assert client.get("/ledger", headers={"Authorization": "Bearer wrong"}).status_code == 401
+    assert client.get("/ledger", headers={"Authorization": "Bearer expected-token"}).status_code == 200
+
+
+def test_runtime_api_is_local_only_without_token(monkeypatch):
+    monkeypatch.delenv("LUMEN_API_TOKEN", raising=False)
+    remote_client = TestClient(api_server.app, client=("203.0.113.10", 4321))
+    local_client = TestClient(api_server.app, client=("127.0.0.1", 4321))
+
+    assert remote_client.get("/ledger").status_code == 403
+    assert local_client.get("/ledger").status_code == 200

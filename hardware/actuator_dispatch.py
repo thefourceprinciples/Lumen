@@ -30,10 +30,31 @@ class HardwareActuatorDispatch:
         watchdog_timeout: float = 1.0,
     ) -> None:
         self.guard = guard
-        self.shared_budget = max(0.0, float(shared_budget))
-        self._channel_max = channel_max
-        self.watchdog_timeout = max(0.0, float(watchdog_timeout))
+        self.shared_budget = self._finite_nonnegative_config(shared_budget, "shared_budget")
+        if isinstance(channel_max, Sequence) and not isinstance(channel_max, (str, bytes)):
+            self._channel_max = tuple(
+                self._finite_nonnegative_config(value, "channel_max")
+                for value in channel_max
+            )
+        else:
+            self._channel_max = self._finite_nonnegative_config(channel_max, "channel_max")
+        self.watchdog_timeout = self._finite_nonnegative_config(
+            watchdog_timeout, "watchdog_timeout"
+        )
         self._last_heartbeat = time.monotonic()
+
+    @staticmethod
+    def _finite_nonnegative_config(value: Any, name: str) -> float:
+        """Reject invalid physical limits instead of silently weakening a safety bound."""
+        if isinstance(value, bool):
+            raise ValueError(f"{name} must be a finite nonnegative number.")
+        try:
+            numeric = float(value)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f"{name} must be a finite nonnegative number.") from exc
+        if not math.isfinite(numeric) or numeric < 0.0:
+            raise ValueError(f"{name} must be a finite nonnegative number.")
+        return numeric
 
     def heartbeat(self) -> None:
         self._last_heartbeat = time.monotonic()
@@ -103,11 +124,11 @@ class HardwareActuatorDispatch:
 
     def _maxima_for(self, channel_count: int) -> list[float]:
         if isinstance(self._channel_max, Sequence) and not isinstance(self._channel_max, (str, bytes)):
-            maxima = [max(0.0, float(value)) for value in self._channel_max]
+            maxima = list(self._channel_max)
             if len(maxima) != channel_count:
                 raise ValueError("channel_max must have one bound per drive channel.")
             return maxima
-        maximum = max(0.0, float(self._channel_max))
+        maximum = self._channel_max
         return [maximum] * channel_count
 
     @staticmethod
