@@ -42,10 +42,10 @@ Every reasoning pass, file ingestion, and archive write in Lumen is evaluated ag
 ### 2.1 Composite Coherence (`C`)
 $$C = O \cdot E \cdot H \cdot X$$
 
-* **O · Origin / Ingestion Integrity (`ᚪ Ordo`, `0.00–1.00`):** Measures the integrity of the received payload and its ingestion path. `O = 1.00` means the file was read, hashed, and passed the configured structural/safety checks. It does **not** authenticate the author, establish chain of custody before import, corroborate factual claims, or make an imported file a `WITNESS_PRIMARY` source. Those require separate evidence and review.
+* **O · Origin / Ingestion Integrity (`ᚪ Ordo`, `0.00–1.00`):** Measures the integrity of the received payload and its ingestion path. `O = 1.00` means the file was read and passed the configured structural/safety checks. A cryptographic SHA-256 digest is recorded only when Web Crypto is available; a digest alone does not authenticate the source. It does **not** authenticate the author, establish chain of custody before import, corroborate factual claims, or make an imported file a `WITNESS_PRIMARY` source. Those require separate evidence and review.
 * **E · Expression Fidelity (`ᚬ Energa`, `0.00–1.00`):** Measures structural precision, non-distortion, and bounded compute execution.
-* **H · Historical Continuity (`ᛯ Harmonia`, `0.00–1.00`):** Tracks cross-pass consistency and longitudinal alignment with prior verified records (`H ≥ 0.85` locks eigenmode resonance).
-* **X · Resonance Stability (`ᛡ Nexus`, `0.00–1.00`):** Enforces witness coupling between local state and verified external/canonical records.
+* **H · Historical Continuity (`ᛯ Harmonia`, `0.00–1.00`):** Tracks cross-pass consistency and longitudinal alignment with previously reviewed records (`H ≥ 0.85` locks eigenmode resonance).
+* **X · Resonance Stability (`ᛡ Nexus`, `0.00–1.00`):** Tracks coupling between local state and referenced external/canonical records.
 
 **Product Gate Property:** Because `O`, `E`, `H`, and `X` multiply together, a `0.00` in any single factor collapses total coherence (`C = 0.000`), preventing low-coherence outputs from being treated as eligible for promotion without further review.
 
@@ -157,7 +157,7 @@ Lumen's interface (`index.html`, `app.js`, `avatar3d.js`) is divided into four s
 
 ### 5.4 Right Panel: Gardener & Steward Console
 * **3-Pass Synthesis Pipeline (`Run Steward Synthesis`):** Runs the active archetype's 3 progressive analytical passes, saving the full report to working memory (`state.latestDossier`).
-* **Action Strip:** `Continue Thought`, `CAS Field Card`, `Plant to Almanac`, `Farmer's Almanac`, `Export Δ-Ledger (.md)`, `Demo Ops Audit`, `Parse File` (can set the ingestion-integrity indicator after configured import checks Tier-A witness), and `View Dossier / Book`.
+* **Action Strip:** `Continue Thought`, `CAS Field Card`, `Plant to Almanac`, `Farmer's Almanac`, `Export Δ-Ledger (.md)`, `Demo Ops Audit`, `Parse File` (runs local ingestion checks and records source identity; it does not authenticate a Tier-A witness), and `View Dossier / Book`.
 * **Multi-Workstation Agent Stacks (Available in Garden Curator Mode):**
   * `Stack: CAD & Shop Audit` — Chains **Lab Engineer (`2`) → Pedagogue-Mentor (`8`)**.
   * `Stack: County Brownfield` — Chains **Garden Curator (`0`) → Detective (`1`) → Advocate (`5`) → Lab Engineer (`2`) → Strategist (`7`)**.
