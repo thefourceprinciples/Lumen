@@ -40,7 +40,7 @@
 
   function chunksFor(text) {
     const source = String(text || '');
-    const size = 2400;
+    const size = 1400;
     const chunks = [];
     for (let i = 0; i < source.length; i += size) {
       chunks.push({ start: i, text: source.slice(i, i + size) });
