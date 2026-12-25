@@ -1024,7 +1024,7 @@
         next.evidence_status = 'REVIEW_REQUIRED';
         changed = true;
       }
-      if (/^(CANONICAL|VERIFIED)\\s*\\/i.test(String(next.gate || ''))) {
+      if (/^(CANONICAL|VERIFIED)\s*\//i.test(String(next.gate || ''))) {
         next.legacy_gate_claim = next.gate;
         next.gate = 'PROSPECTIVE // BENCH-PENDING';
         next.evidence_status = 'REVIEW_REQUIRED';
@@ -1098,7 +1098,7 @@
         provenance: provTag,
         missingWarning: hasImportedSource
           ? 'An imported source is attached, but its origin and technical claims remain unverified. Confirm dimensions against controlled drawings or measurements.'
-          : 'Missing print/BOM dimensions — predicted initial screening envelope pre-filled below for confirmation.'
+          : 'Missing print/BOM dimensions — predicted initial screening envelope pre-filled below for confirmation.',
         fields: new Array(
           { id: 'prop-target', label: 'Assembly / Subsystem Target', value: query },
           { id: 'prop-materials', label: 'Candidate Material Pair (CIF-MS-000)', value: '316L Stainless Steel vs. Ti-6Al-4V (Galvanic & Thermal Check)' },
@@ -1115,7 +1115,7 @@
       provenance: provTag,
       missingWarning: hasImportedSource
         ? 'Imported source available for analysis; it remains unverified evidence until independently reviewed.'
-        : 'No source attached. Generated analysis remains synthesis-derived and requires evidence review.'
+        : 'No source attached. Generated analysis remains synthesis-derived and requires evidence review.',
       fields: new Array(
         { id: 'prop-target', label: 'Primary Inquiry Target', value: query },
         { id: 'prop-scope', label: 'Constraint & Scope Envelope', value: profile.subtitle },
