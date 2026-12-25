@@ -1681,9 +1681,6 @@ window.resetToposBridge = function() {
   state.attachedQuarantined = false;
   state.vitals.O = 0.96;
   updateVitalsUI();
-LUMEN_STORAGE.getWarnings().forEach(warning => {
-  logLedger('Storage warning [' + warning.key + ']: ' + warning.message);
-});
   logLedger('ToposGuard interface bridge re-coupled (I_V = 1.00) and quarantine context cleared.');
 };
 
@@ -1735,6 +1732,9 @@ loadPersonaCanon('base');
 bootstrapAlmanacAndDocs();
 saveBookState();
 updateVitalsUI();
+LUMEN_STORAGE.getWarnings().forEach(warning => {
+  logLedger('Storage warning [' + warning.key + ']: ' + warning.message);
+});
 
 // Atelier: explicit, bounded design review. Nothing is planted or committed.
 window.openVeyraAtelier = function() {
