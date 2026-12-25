@@ -5,6 +5,7 @@
   'use strict';
 
   const volatile = new Map();
+  const volatileOnly = new Set();
   const warnings = [];
   const warningKeys = new Set();
 
@@ -23,6 +24,7 @@
 
   function get(key) {
     const name = String(key);
+    if (volatileOnly.has(name) && volatile.has(name)) return volatile.get(name);
     try {
       const value = root.localStorage?.getItem(name);
       if (value !== null && value !== undefined) {
@@ -42,8 +44,10 @@
     try {
       if (!root.localStorage) throw new Error('Browser storage is unavailable.');
       root.localStorage.setItem(name, normalized);
+      volatileOnly.delete(name);
       return { ok: true, persisted: true };
     } catch (_) {
+      volatileOnly.add(name);
       warn(name, 'Could not persist this value; it remains available only for the current session.');
       return { ok: true, persisted: false };
     }
@@ -52,6 +56,7 @@
   function remove(key) {
     const name = String(key);
     volatile.delete(name);
+    volatileOnly.delete(name);
     try {
       root.localStorage?.removeItem(name);
       return { ok: true };
