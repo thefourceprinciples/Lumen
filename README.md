@@ -78,7 +78,7 @@ The live browser interface now opens with a simple Research Desk. The ten archet
 - Browser investigation checkpoints and imported source files are stored in this browser's IndexedDB. They are not yet a shared Hoshi/cloud archive and may not follow you to another device. Download backups for portability.
 - The browser sends bounded, relevant excerpts to the model; it does not place an arbitrarily large file into one prompt. The full source remains available locally for later excerpt selection.
 - The OpenAI API key configured for GitHub Actions is used by background workflow runs. It is separate from the browser chat's provider settings. The six-hour heartbeat is periodic, not continuous.
-- A SHA-256 digest identifies file bytes; it does not verify the truth of the file's contents. Imported material remains untrusted until reviewed.
+- A SHA-256 digest identifies file bytes; it does not authenticate authorship, establish pre-import chain of custody, or verify factual claims. A document retrieved from a canonical repository path is still a retrieved source, not automatically a primary witness or verified claim.
 
 For the full set of advanced controls, open **All workstations, specialist tools and advanced controls** below the Research Desk.
 

@@ -29,8 +29,8 @@ Standard AI interfaces are stateless prompt-to-text pipes: they accept unstructu
 
 **Lumen** solves these structural failures by operating as an **Epistemic Knowledge Operating System (KOS)** built on a **Neuro-Symbolic Information Architecture**:
 
-* **Sub-Symbolic Generation + Symbolic Governance:** Probabilistic language models (Ollama local models, Groq, OpenRouter, or keyless Open-Core) handle natural-language synthesis, while a **deterministic symbolic kernel** (`CUC v0.2` + `32-Rune State Machine` + `Tier A–Q Evidence Gates`) governs what is admissible, what gets quarantined, and what enters permanent memory.
-* **Deterministic Governance Over Raw Compute:** Lumen's engineering advantage is not massive parameter count; it is **mathematical and topological control** over how information moves from raw input (`Uruz ᚢ`) to verified canonical archive (`Othala ᛟ`).
+* **Sub-Symbolic Generation + Symbolic Governance:** Probabilistic language models (Ollama local models, Groq, OpenRouter, or keyless Open-Core) handle natural-language synthesis, while a **deterministic symbolic kernel** (`CUC v0.2` + `32-Rune State Machine` + `Tier A–Q Evidence Gates`) governs what passes structural checks, what gets quarantined, and what may be proposed for review.
+* **Deterministic Governance Over Raw Compute:** Lumen's engineering advantage is not massive parameter count; it is **mathematical and topological control** over how information moves from raw input (`Uruz ᚢ`) to reviewed canonical archive (`Othala ᛟ`).
 * **Zero-Dependency Portability:** The entire Lumen frontend runs inside a lightweight, single-page browser kernel (`index.html`, `app.js`, `avatar3d.js`) with native **Web Crypto SHA-256** hashing and **Three.js** holographic telemetry—capable of running 100% offline via local Ollama + Hoshi SQLite, or live in the cloud via GitHub Pages.
 
 ---
@@ -42,12 +42,12 @@ Every reasoning pass, file ingestion, and archive write in Lumen is evaluated ag
 ### 2.1 Composite Coherence (`C`)
 $$C = O \cdot E \cdot H \cdot X$$
 
-* **O · Origin Integrity (`ᚪ Ordo`, `0.00–1.00`):** Measures primary-source grounding and schema alignment. Attaching a verified local witness via **Parse File** locks `O = 1.00`.
+* **O · Origin / Ingestion Integrity (`ᚪ Ordo`, `0.00–1.00`):** Measures the integrity of the received payload and its ingestion path. `O = 1.00` means the file was read and passed the configured structural/safety checks. A cryptographic SHA-256 digest is recorded only when Web Crypto is available; a digest alone does not authenticate the source. It does **not** authenticate the author, establish chain of custody before import, corroborate factual claims, or make an imported file a `WITNESS_PRIMARY` source. Those require separate evidence and review.
 * **E · Expression Fidelity (`ᚬ Energa`, `0.00–1.00`):** Measures structural precision, non-distortion, and bounded compute execution.
-* **H · Historical Continuity (`ᛯ Harmonia`, `0.00–1.00`):** Tracks cross-pass consistency and longitudinal alignment with prior verified records (`H ≥ 0.85` locks eigenmode resonance).
-* **X · Resonance Stability (`ᛡ Nexus`, `0.00–1.00`):** Enforces witness coupling between local state and verified external/canonical records.
+* **H · Historical Continuity (`ᛯ Harmonia`, `0.00–1.00`):** Tracks cross-pass consistency and longitudinal alignment with previously reviewed records (`H ≥ 0.85` locks eigenmode resonance).
+* **X · Resonance Stability (`ᛡ Nexus`, `0.00–1.00`):** Tracks coupling between local state and referenced external/canonical records.
 
-**Product Gate Property:** Because `O`, `E`, `H`, and `X` multiply together, a `0.00` in any single factor collapses total coherence (`C = 0.000`), preventing ungrounded or structurally broken outputs from passing as verified canon.
+**Product Gate Property:** Because `O`, `E`, `H`, and `X` multiply together, a `0.00` in any single factor collapses total coherence (`C = 0.000`), preventing low-coherence outputs from being treated as eligible for promotion without further review.
 
 ### 2.2 Darkness Diagnostic (`D(t)`) & Propensity (`Q_CUC`)
 $$D(t) = \max\Big(0,\; 0.25(1 - C) + 0.25\lambda + 0.25 M_{\text{if}} + P_{\text{unverified}}\Big)$$
@@ -55,7 +55,7 @@ $$D(t) = \max\Big(0,\; 0.25(1 - C) + 0.25\lambda + 0.25 M_{\text{if}} + P_{\text
 $$Q_{\text{CUC}} = \frac{C \cdot e^{-D(t)}}{1 + \lambda}$$
 
 * **`D(t)` (Darkness Diagnostic / `ᛰ Tenebris`):** Quantifies entropy, phase cost ($\lambda$), interface mismatch ($M_{\text{if}}$), and unverified/fabricated citation markers ($P_{\text{unverified}}$).
-* **The `0.150` Circuit Breaker:** If `D(t) > 0.150`, Lumen's **Tenebris Breaker (`ᛰ`)** trips automatically—blocking the output from being planted into **The Farmer's Almanac** and quarantining it from permanent memory.
+* **The `0.150` Circuit Breaker:** If `D(t) > 0.150`, Lumen's **Tenebris Breaker (`ᛰ`)** trips automatically—blocking the output from being planted into **The Farmer's Almanac** as a candidate record and quarantining it from promotion.
 * **`Q_CUC` (Coherence Propensity):** Measures net actionable signal quality after discounting for darkness entropy and phase cost ($\lambda$).
 
 ### 2.3 Statistical Process Control (`SPC Mode`), CUSUM Drift & Blind-Spot Accounting
@@ -157,7 +157,7 @@ Lumen's interface (`index.html`, `app.js`, `avatar3d.js`) is divided into four s
 
 ### 5.4 Right Panel: Gardener & Steward Console
 * **3-Pass Synthesis Pipeline (`Run Steward Synthesis`):** Runs the active archetype's 3 progressive analytical passes, saving the full report to working memory (`state.latestDossier`).
-* **Action Strip:** `Continue Thought`, `CAS Field Card`, `Plant to Almanac`, `Farmer's Almanac`, `Export Δ-Ledger (.md)`, `Demo Ops Audit`, `Parse File` (locks `O = 1.00` Tier-A witness), and `View Dossier / Book`.
+* **Action Strip:** `Continue Thought`, `CAS Field Card`, `Plant to Almanac`, `Farmer's Almanac`, `Export Δ-Ledger (.md)`, `Demo Ops Audit`, `Parse File` (runs local ingestion checks and records source identity; it does not authenticate a Tier-A witness), and `View Dossier / Book`.
 * **Multi-Workstation Agent Stacks (Available in Garden Curator Mode):**
   * `Stack: CAD & Shop Audit` — Chains **Lab Engineer (`2`) → Pedagogue-Mentor (`8`)**.
   * `Stack: County Brownfield` — Chains **Garden Curator (`0`) → Detective (`1`) → Advocate (`5`) → Lab Engineer (`2`) → Strategist (`7`)**.
