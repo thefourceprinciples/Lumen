@@ -935,10 +935,12 @@
 
       function logToGardenGate(statusTag, detail) {
         const ledger = document.getElementById("ledger-display");
-        if (ledger) {
-          ledger.innerHTML += `<br/>[${statusTag}] ${detail}`;
-          ledger.scrollTop = ledger.scrollHeight;
-        }
+        if (!ledger) return;
+        const line = document.createElement("div");
+        line.className = "ledger-entry";
+        line.appendChild(document.createTextNode("[" + String(statusTag) + "] " + String(detail)));
+        ledger.appendChild(line);
+        ledger.scrollTop = ledger.scrollHeight;
       }
 
       async function verifyText(rawText, fileName = "Pasted Payload") {
