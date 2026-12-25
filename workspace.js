@@ -173,7 +173,7 @@
       try {
         await putRecord(activeSource.id, 'investigation_source', activeSource);
         await saveCheckpoint('Source parsed and safety-reviewed', true);
-        setStatus(activeSource.quarantined ? 'Source quarantined by the import guard. It is preserved locally but excluded from model context.' : 'Source import reviewed. Full text is saved locally; keyword-matched excerpts are available to Lumen.', activeSource.quarantined ? 'warning' : 'success');
+        setStatus(activeSource.quarantined ? 'Source quarantined by the import guard. It is preserved locally but excluded from model context.' : 'Import checks passed. The source is retained locally; its origin, authorship, and factual claims are not independently authenticated.', activeSource.quarantined ? 'warning' : 'success');
       } catch (error) {
         setStatus('Could not update the source record: ' + error.message, 'error');
       }
