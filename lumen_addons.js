@@ -1025,8 +1025,12 @@
         next.evidence_status = 'REVIEW_REQUIRED';
         changed = true;
       }
-      const recordNumber = Number(String(next.framework_id || '').replace(/^FR-/, ''));
-      const isReservedCoreRegistryRecord = Number.isInteger(recordNumber) && recordNumber >= 1 && recordNumber <= 6;
+      const canonicalCoreRegistry = {
+        'FR-001': 'Fource-CUC Core VM',
+        'FR-002': 'Hoshi Identity Engine',
+        'FR-003': 'Lumen Observatory'
+      };
+      const isReservedCoreRegistryRecord = canonicalCoreRegistry[next.framework_id] === next.name;
       if (!isReservedCoreRegistryRecord && /^(CANONICAL|VERIFIED)\s*\//i.test(String(next.gate || ''))) {
         next.legacy_gate_claim = next.gate;
         next.gate = 'PROSPECTIVE // BENCH-PENDING';
