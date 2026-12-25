@@ -481,13 +481,16 @@ window.saveApiKey = function() {
 };
 
 function logLedger(entry) {
-  if (state.porchMode && !entry.startsWith('Porch')) return;
+  if (state.porchMode && !String(entry).startsWith('Porch')) return;
   const box = document.getElementById('ledger-display');
+  if (!box) return;
   const ts = new Date().toISOString().slice(11, 19);
-  box.innerHTML += '<br/>[' + ts + '] ' + entry;
+  const line = document.createElement('div');
+  line.className = 'ledger-entry';
+  line.appendChild(document.createTextNode('[' + ts + '] ' + String(entry)));
+  box.appendChild(line);
   box.scrollTop = box.scrollHeight;
 }
-
 function escapeHTML(str) {
   return String(str)
     .replace(/&/g, '&amp;')
@@ -546,8 +549,16 @@ function appendChat(sender, text, meta, extraClass) {
   const log = document.getElementById('chat-log');
   const div = document.createElement('div');
   div.className = 'msg ' + sender + (extraClass ? ' ' + extraClass : '');
-  const formatted = sender === 'lumen' ? formatLumenMarkdown(text) : escapeHTML(text);
-  div.innerHTML = '<div class="msg-meta">' + meta + '</div>' + formatted;
+  const metaNode = document.createElement('div');
+  metaNode.className = 'msg-meta';
+  metaNode.textContent = String(meta ?? '');
+  div.appendChild(metaNode);
+  if (sender === 'lumen') {
+    // The formatter escapes source text before emitting its small, fixed markup vocabulary.
+    div.insertAdjacentHTML('beforeend', formatLumenMarkdown(text));
+  } else {
+    div.appendChild(document.createTextNode(String(text ?? '')));
+  }
   log.appendChild(div);
   log.scrollTop = log.scrollHeight;
 }
