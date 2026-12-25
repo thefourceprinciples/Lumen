@@ -48,3 +48,14 @@ test("an attached source never automatically becomes a primary witness", () => {
   assert.ok(app.includes("tier: 'RETRIEVED // SOURCE-IDENTIFIED'"));
   assert.ok(!app.includes("tier: 'VERIFIED // DETERMINISTIC'"));
 });
+
+test("CAD blueprint SVG escapes untrusted text fields before markup insertion", () => {
+  const start = addon.indexOf("window.renderParametricCadBlueprint");
+  const end = addon.indexOf("const titleEl = document.getElementById('dossier-title')", start);
+  const blueprint = addon.slice(start, end);
+  assert.ok(blueprint.includes("const escapeXmlText = value =>"));
+  for (const field of ["viewTitle", "partId", "shapeType.toUpperCase()", "row3Value", "row4Value", "jobId", "partName", "matName", "hashStr"]) {
+    assert.ok(blueprint.includes("escapeXmlText(" + field));
+  }
+  assert.ok(blueprint.includes("ENGINEERING SCREENING CALLOUTS · NOT A CERTIFICATION"));
+});
