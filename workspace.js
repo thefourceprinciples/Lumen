@@ -103,7 +103,10 @@
     if (sourceSha256 !== null && (typeof sourceSha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(sourceSha256))) {
       return { ok: false, error: 'Checkpoint source digest is invalid.' };
     }
-    if (sourceId && sourceSha256 && sourceId !== 'SOURCE_' + sourceSha256.toLowerCase()) {
+    if (Boolean(sourceId) !== Boolean(sourceSha256)) {
+      return { ok: false, error: 'Checkpoint source identifier and digest must be supplied together.' };
+    }
+    if (sourceId && sourceId !== 'SOURCE_' + sourceSha256.toLowerCase()) {
       return { ok: false, error: 'Checkpoint source identifier and digest do not match.' };
     }
     if (sourceName !== null && (typeof sourceName !== 'string' || sourceName.length > 255)) {
@@ -303,13 +306,22 @@
       const detail = event.detail || {};
       if (!activeSource || detail.filename !== activeSource.name || detail.sha256 !== activeSource.sha256) return;
       activeSource.sanitizedText = String(detail.sanitizedText || '');
-      activeSource.quarantined = Boolean(detail.quarantined);
+      try {
+        activeSource.sanitizedSha256 = await digest(activeSource.sanitizedText);
+      } catch (_) {
+        activeSource.sanitizedSha256 = '';
+      }
+      activeSource.quarantined = Boolean(detail.quarantined || !activeSource.sanitizedText || !/^[a-f0-9]{64}$/i.test(activeSource.sanitizedSha256));
       state.attachedFullText = activeSource.sanitizedText;
       state.attachedQuarantined = activeSource.quarantined;
       state.attachedContext = selectRelevantContext($('lumen-investigation-question')?.value || '', state.attachedFullText);
       try {
         await putRecord(activeSource.id, 'investigation_source', activeSource);
-        await saveCheckpoint('Source parsed and safety-reviewed', true);
+        const checkpointSaved = await saveCheckpoint('Source parsed and safety-reviewed', true);
+        if (!checkpointSaved) {
+          setStatus('Source checks completed, but the investigation checkpoint could not be saved. Export the source before continuing.', 'error');
+          return;
+        }
         setStatus(activeSource.quarantined ? 'Source quarantined by the import guard. It is preserved locally but excluded from model context.' : 'Import checks passed. The source is retained locally; its origin, authorship, and factual claims are not independently authenticated.', activeSource.quarantined ? 'warning' : 'success');
       } catch (error) {
         setStatus('Could not update the source record: ' + error.message, 'error');
@@ -489,12 +501,21 @@
       if (!validation.ok) throw new Error('Saved checkpoint rejected: ' + validation.error);
       const data = validation.value;
       const nextSource = data.sourceId ? records.find(item => item.id === data.sourceId)?.data || null : null;
-      const hasSafetyReviewedSource = Boolean(
+      let hasSafetyReviewedSource = Boolean(
         nextSource &&
         nextSource.quarantined === false &&
         typeof nextSource.sanitizedText === 'string' &&
-        nextSource.sanitizedText.length > 0
+        nextSource.sanitizedText.length > 0 &&
+        typeof nextSource.sanitizedSha256 === 'string' &&
+        /^[a-f0-9]{64}$/i.test(nextSource.sanitizedSha256)
       );
+      if (hasSafetyReviewedSource) {
+        try {
+          hasSafetyReviewedSource = await digest(nextSource.sanitizedText) === nextSource.sanitizedSha256.toLowerCase();
+        } catch (_) {
+          hasSafetyReviewedSource = false;
+        }
+      }
 
       isRestoring = true;
       activeId = data.id;
@@ -580,18 +601,19 @@
       const source = validation.value.sourceId
         ? records.find(record => record.id === validation.value.sourceId)?.data || null
         : null;
+      if (validation.value.sourceId && !source) throw new Error('The checkpoint references a missing source record. Export is paused to avoid creating an incomplete backup.');
       const checkpointForBackup = {
         ...validation.value,
-        sourceQuarantined: Boolean(source)
+        sourceQuarantined: Boolean(validation.value.sourceId)
       };
-      const sourceForBackup = source ? {
-        ...source,
-        sanitizedText: '',
-        sanitizedSha256: '',
-        quarantined: true,
-        provenance_class: 'SYNTHESIS_DERIVED',
-        evidence_status: 'REVIEW_REQUIRED'
-      } : null;
+      let sourceForBackup = null;
+      if (source) {
+        const sourceValidation = validateBackupSource(source, checkpointForBackup);
+        if (!sourceValidation.ok) throw new Error('Source cannot be exported: ' + sourceValidation.error);
+        const sourceHash = await digest(source.text);
+        if (sourceHash !== source.sha256) throw new Error('Source record digest mismatch. Export is paused.');
+        sourceForBackup = sourceValidation.value;
+      }
       const checkpointHash = await digest(JSON.stringify(checkpointForBackup));
       const payload = {
         format: 'LUMEN_INVESTIGATION_BACKUP_V1',
