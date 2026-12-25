@@ -42,5 +42,9 @@ test("an attached source never automatically becomes a primary witness", () => {
   assert.ok(addon.includes("provenance_class: 'SYNTHESIS_DERIVED'"));
   assert.ok(addon.includes("ratified_by_steward: false"));
   assert.ok(addon.includes("legacy_provenance_claim"));
+  assert.ok(addon.includes("if (next.provenance_class === 'WITNESS_PRIMARY')"));
+  assert.ok(addon.includes("legacy_ratification_record_claim"));
   assert.ok(!addon.includes("const hasWitness = Boolean("));
+  assert.ok(app.includes("tier: 'RETRIEVED // SOURCE-IDENTIFIED'"));
+  assert.ok(!app.includes("tier: 'VERIFIED // DETERMINISTIC'"));
 });
