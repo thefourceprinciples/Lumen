@@ -29,8 +29,8 @@ Standard AI interfaces are stateless prompt-to-text pipes: they accept unstructu
 
 **Lumen** solves these structural failures by operating as an **Epistemic Knowledge Operating System (KOS)** built on a **Neuro-Symbolic Information Architecture**:
 
-* **Sub-Symbolic Generation + Symbolic Governance:** Probabilistic language models (Ollama local models, Groq, OpenRouter, or keyless Open-Core) handle natural-language synthesis, while a **deterministic symbolic kernel** (`CUC v0.2` + `32-Rune State Machine` + `Tier A–Q Evidence Gates`) governs what is admissible, what gets quarantined, and what enters permanent memory.
-* **Deterministic Governance Over Raw Compute:** Lumen's engineering advantage is not massive parameter count; it is **mathematical and topological control** over how information moves from raw input (`Uruz ᚢ`) to verified canonical archive (`Othala ᛟ`).
+* **Sub-Symbolic Generation + Symbolic Governance:** Probabilistic language models (Ollama local models, Groq, OpenRouter, or keyless Open-Core) handle natural-language synthesis, while a **deterministic symbolic kernel** (`CUC v0.2` + `32-Rune State Machine` + `Tier A–Q Evidence Gates`) governs what passes structural checks, what gets quarantined, and what may be proposed for review.
+* **Deterministic Governance Over Raw Compute:** Lumen's engineering advantage is not massive parameter count; it is **mathematical and topological control** over how information moves from raw input (`Uruz ᚢ`) to reviewed canonical archive (`Othala ᛟ`).
 * **Zero-Dependency Portability:** The entire Lumen frontend runs inside a lightweight, single-page browser kernel (`index.html`, `app.js`, `avatar3d.js`) with native **Web Crypto SHA-256** hashing and **Three.js** holographic telemetry—capable of running 100% offline via local Ollama + Hoshi SQLite, or live in the cloud via GitHub Pages.
 
 ---
@@ -42,7 +42,7 @@ Every reasoning pass, file ingestion, and archive write in Lumen is evaluated ag
 ### 2.1 Composite Coherence (`C`)
 $$C = O \cdot E \cdot H \cdot X$$
 
-* **O · Origin Integrity (`ᚪ Ordo`, `0.00–1.00`):** Measures primary-source grounding and schema alignment. Attaching a verified local witness via **Parse File** locks `O = 1.00`.
+* **O · Origin / Ingestion Integrity (`ᚪ Ordo`, `0.00–1.00`):** Measures the integrity of the received payload and its ingestion path. `O = 1.00` means the file was read, hashed, and passed the configured structural/safety checks. It does **not** authenticate the author, establish chain of custody before import, corroborate factual claims, or make an imported file a `WITNESS_PRIMARY` source. Those require separate evidence and review.
 * **E · Expression Fidelity (`ᚬ Energa`, `0.00–1.00`):** Measures structural precision, non-distortion, and bounded compute execution.
 * **H · Historical Continuity (`ᛯ Harmonia`, `0.00–1.00`):** Tracks cross-pass consistency and longitudinal alignment with prior verified records (`H ≥ 0.85` locks eigenmode resonance).
 * **X · Resonance Stability (`ᛡ Nexus`, `0.00–1.00`):** Enforces witness coupling between local state and verified external/canonical records.
