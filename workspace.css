@@ -46,7 +46,6 @@ main > .panel-right { width: 100%; min-height: 52vh; max-height: none; overflow:
 #lumen-tools-content .tool-strip, #lumen-tools-content .curator-bar, #lumen-tools-content .scholar-bar { display: flex !important; margin: 8px 0; }
 #lumen-tools-content .scholar-bar, #lumen-tools-content .curator-bar { display: flex !important; }
 #lumen-tools-content .tool-strip button { display: inline-block !important; }
-#lumen-tools-content .tool-strip input[type="file"] { display: none; }
 @media (max-width: 900px) {
   .desk-heading { flex-direction: column; }
   .desk-mode { max-width: none; width: 100%; }
@@ -66,3 +65,6 @@ main > .panel-right { width: 100%; min-height: 52vh; max-height: none; overflow:
   .desk-actions { display: grid; grid-template-columns: 1fr 1fr; }
   .desk-actions button { white-space: normal; }
 }
+
+.desk-header-controls { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px; margin: 8px 0; border: 1px solid rgba(52,211,153,.22); border-radius: 8px; }
+.desk-header-controls .controls-group { display: flex; flex-wrap: wrap; gap: 6px; }
