@@ -243,6 +243,9 @@
           state.attachedHash = sha256;
           state.attachedContext = selectRelevantContext($('lumen-investigation-question')?.value || '', fullText);
           await putRecord(activeSource.id, 'investigation_source', activeSource);
+          state.attachedQuarantined = true;
+          state.attachedFullText = '';
+          state.attachedContext = 'Source import is still being checked; it is not available to the model yet.';
           originalUpload.call(this, event);
           updateSourceLabel();
           await saveCheckpoint('Source imported');
