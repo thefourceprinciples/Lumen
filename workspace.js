@@ -204,6 +204,7 @@
       try {
         await putRecord(activeSource.id, 'investigation_source', activeSource);
         await saveCheckpoint('Source parsed and safety-reviewed', true);
+        setStatus(activeSource.quarantined ? 'Source quarantined by the import guard. It is preserved locally but excluded from model context.' : 'Source import reviewed. Full text is saved locally; keyword-matched excerpts are available to Lumen.', activeSource.quarantined ? 'warning' : 'success');
       } catch (error) {
         setStatus('Could not update the source record: ' + error.message, 'error');
       }
@@ -249,7 +250,7 @@
           originalUpload.call(this, event);
           updateSourceLabel();
           await saveCheckpoint('Source imported');
-          setStatus('Full source saved in this browser. Lumen selects keyword-matched excerpts for each question; the complete file remains archived locally.', 'success');
+          setStatus('Full source saved in this browser. Lumen will use it only after guarded import processing completes.', 'info');
         }).catch(error => setStatus('Import failed: ' + error.message, 'error'));
         return;
       };
