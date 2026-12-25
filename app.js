@@ -184,9 +184,9 @@ async function bootstrapAlmanacAndDocs(forceRefresh = false) {
     { framework_id: 'FR-001', name: 'Fource-CUC Core VM', bed: 'CORE', status: 'tree', almanac_shelfmark: 'ALMANAC::ZONE-000::CORE::FR-001', one_line_invariant: 'Coherence Under Constraint (C = O*E*H*X) algebraic virtual machine.', return_phrase: 'Return to Fource-CUC Core.', gate: 'CANONICAL // CORE AXIOM' },
     { framework_id: 'FR-002', name: 'Hoshi Identity Engine', bed: 'CORE', status: 'tree', almanac_shelfmark: 'ALMANAC::ZONE-000::CORE::FR-002', one_line_invariant: 'Local-first SQLite state router, contamination gate, and Almanac truth vault.', return_phrase: 'Return to Hoshi Engine.', gate: 'CANONICAL // CORE AXIOM' },
     { framework_id: 'FR-003', name: 'Lumen Observatory', bed: 'CORE', status: 'tree', almanac_shelfmark: 'ALMANAC::ZONE-000::CORE::FR-003', one_line_invariant: '3D WebGL Garden Curator, Porch sanctuary, and 10-archetype KOS console.', return_phrase: 'Return to Lumen.', gate: 'CANONICAL // CORE AXIOM' },
-    { framework_id: 'FR-004', name: 'HTE Resonance Observatory', bed: 'TOOLS', status: 'fruiting', almanac_shelfmark: 'ALMANAC::ZONE-100::TOOLS::FR-004', one_line_invariant: '119-element harmonic coordinate wheel and WebAudio resonance workbench.', return_phrase: 'Return to HTE Lab.', gate: 'VERIFIED // DETERMINISTIC' },
-    { framework_id: 'FR-005', name: 'Fource-MD Kernel', bed: 'TOOLS', status: 'fruiting', almanac_shelfmark: 'ALMANAC::ZONE-100::TOOLS::FR-005', one_line_invariant: '18-domain mechanical engineering and CAD tolerance verification kernel.', return_phrase: 'Return to Fource-MD.', gate: 'VERIFIED // DETERMINISTIC' },
-    { framework_id: 'FR-006', name: 'Aero-Scale-Diag', bed: 'TOOLS', status: 'fruiting', almanac_shelfmark: 'ALMANAC::ZONE-100::TOOLS::FR-006', one_line_invariant: 'CFD Reynolds scale, Kolmogorov dissipation, and boundary-layer diagnostic.', return_phrase: 'Return to Aero-Diag.', gate: 'VERIFIED // DETERMINISTIC' }
+    { framework_id: 'FR-004', name: 'HTE Resonance Observatory', bed: 'TOOLS', status: 'fruiting', almanac_shelfmark: 'ALMANAC::ZONE-100::TOOLS::FR-004', one_line_invariant: '119-element harmonic coordinate wheel and WebAudio resonance workbench.', return_phrase: 'Return to HTE Lab.', gate: 'RETRIEVED // SOURCE-IDENTIFIED' },
+    { framework_id: 'FR-005', name: 'Fource-MD Kernel', bed: 'TOOLS', status: 'fruiting', almanac_shelfmark: 'ALMANAC::ZONE-100::TOOLS::FR-005', one_line_invariant: '18-domain mechanical engineering and CAD tolerance verification kernel.', return_phrase: 'Return to Fource-MD.', gate: 'RETRIEVED // SOURCE-IDENTIFIED' },
+    { framework_id: 'FR-006', name: 'Aero-Scale-Diag', bed: 'TOOLS', status: 'fruiting', almanac_shelfmark: 'ALMANAC::ZONE-100::TOOLS::FR-006', one_line_invariant: 'CFD Reynolds scale, Kolmogorov dissipation, and boundary-layer diagnostic.', return_phrase: 'Return to Aero-Diag.', gate: 'RETRIEVED // SOURCE-IDENTIFIED' }
   ];
 
   if (!state.almanac.length || forceRefresh) {
@@ -247,16 +247,16 @@ async function bootstrapAlmanacAndDocs(forceRefresh = false) {
           const frId = 'FR-' + String(7 + newSeeds.length).padStart(3, '0');
 
           indexed.push({
-            file: 'hoshi-engine/canon/' + cf.name, title: cTitle, tier: 'VERIFIED // DETERMINISTIC', sha256: cSha,
+            file: 'hoshi-engine/canon/' + cf.name, title: cTitle, tier: 'RETRIEVED // SOURCE-IDENTIFIED', sha256: cSha,
             keywords: (cf.name + ' ' + cTitle + ' ' + cTxt.slice(0, 600)).toLowerCase(),
-            excerpt: `[hoshi-engine/canon/${cf.name} | VERIFIED TIER-A | SHA256:${cSha.slice(0, 12)}]\n${cTxt.slice(0, 1800)}`
+            excerpt: `[hoshi-engine/canon/${cf.name} | RETRIEVED SOURCE | SHA256:${cSha.slice(0, 12)}]\n${cTxt.slice(0, 1800)}`
           });
           newSeeds.push({
-            framework_id: frId, name: ('TIER-A: ' + cTitle).slice(0, 64),
+            framework_id: frId, name: ('HOSHI CANON CANDIDATE: ' + cTitle).slice(0, 64),
             bed: 'CHRONOVISOR', status: 'fruiting',
             almanac_shelfmark: `ALMANAC::ZONE-200::CHRONOVISOR::${frId}`,
-            one_line_invariant: `Hoshi Sleep Cycle verified Tier-A anchor for ${cTitle}.`, sha256: cSha,
-            return_phrase: `Return to ${cTitle}.`, gate: 'VERIFIED // DETERMINISTIC'
+            one_line_invariant: `Retrieved from hoshi-engine/canon; digest identifies the retrieved bytes. Claims require independent review.`, sha256: cSha,
+            return_phrase: `Return to ${cTitle}.`, gate: 'RETRIEVED // SOURCE-IDENTIFIED'
           });
         } catch (_) {}
       }
@@ -276,7 +276,7 @@ async function bootstrapAlmanacAndDocs(forceRefresh = false) {
         indexed.push({
           file: 'hoshi-engine/mae/' + me.id,
           title: me.title,
-          tier: 'VERIFIED // DETERMINISTIC',
+          tier: 'RETRIEVED // SOURCE-IDENTIFIED',
           sha256: mSha,
           keywords: (me.title + ' ' + me.default_formula + ' ' + me.invariant).toLowerCase(),
           excerpt: `[${me.id} | Formula: ${me.default_formula} | SHA256:${mSha.slice(0, 12)}]\n${me.invariant}\n${(me.metrology_metrics || []).join('\n')}`
@@ -290,7 +290,7 @@ async function bootstrapAlmanacAndDocs(forceRefresh = false) {
           one_line_invariant: me.invariant,
           sha256: mSha,
           return_phrase: `Return to ${me.default_formula}.`,
-          gate: 'VERIFIED // DETERMINISTIC'
+          gate: 'RETRIEVED // SOURCE-IDENTIFIED'
         });
       }
     }
@@ -857,7 +857,7 @@ window.handleFileUpload = function(event) {
         logLedger(`Rendered 3D CAD mesh ${file.name} (${dims.widthMm.toFixed(1)}x${dims.depthMm.toFixed(1)}x${dims.heightMm.toFixed(1)} mm) [SHA256:${sha.slice(0, 12)}].`);
         appendChat(
           'lumen',
-          `Morphed center holographic stage into **3D CAD Part \`${file.name}\`**.\n- **Measured Envelope:** \`${dims.widthMm.toFixed(2)} × ${dims.depthMm.toFixed(2)} × ${dims.heightMm.toFixed(2)} mm\`\n- **Origin Integrity (O):** \`1.00\` (Locked)\n- **SHA-256 Digest:** \`${sha.slice(0, 24)}...\`\n- **Stage Controls:** Drag to orbit, scroll to zoom, toggle **Wireframe / Solid Alloy** in the stage HUD, or click **Return to Lumen** anytime.`,
+          `Morphed center holographic stage into **3D CAD Part \`${file.name}\`**.\n- **Measured Envelope:** \`${dims.widthMm.toFixed(2)} × ${dims.depthMm.toFixed(2)} × ${dims.heightMm.toFixed(2)} mm\`\n- **Origin / ingestion integrity (O):** \`1.00\` (parser and digest checks passed; source origin and factual claims remain unverified)\n- **SHA-256 Digest:** \`${sha.slice(0, 24)}...\`\n- **Stage Controls:** Drag to orbit, scroll to zoom, toggle **Wireframe / Solid Alloy** in the stage HUD, or click **Return to Lumen** anytime.`,
           'LAB ENGINEER // 3D CAD STAGE'
         );
       } catch (err) {
