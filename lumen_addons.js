@@ -1681,11 +1681,17 @@
     const DB_NAME = 'LumenGardenArchiveV1';
     const STORE_NAME = 'capsules_and_witnesses';
     let dbPromise = null;
+    let lastStorageError = null;
+    let lastSuccessAt = null;
 
     function openDB() {
       if (dbPromise) return dbPromise;
       dbPromise = new Promise((resolve, reject) => {
-        if (!('indexedDB' in window)) return reject(new Error('IndexedDB unavailable'));
+        if (!('indexedDB' in window)) {
+          dbPromise = null;
+          reject(new Error('IndexedDB unavailable in this browser context.'));
+          return;
+        }
         const req = indexedDB.open(DB_NAME, 1);
         req.onupgradeneeded = () => {
           const db = req.result;
@@ -1693,87 +1699,193 @@
             db.createObjectStore(STORE_NAME, { keyPath: 'id' });
           }
         };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          const db = req.result;
+          db.onversionchange = () => {
+            db.close();
+            dbPromise = null;
+          };
+          lastStorageError = null;
+          resolve(db);
+        };
+        req.onerror = () => {
+          const error = req.error || new Error('IndexedDB could not be opened.');
+          lastStorageError = error;
+          dbPromise = null;
+          reject(error);
+        };
+        req.onblocked = () => {
+          lastStorageError = new Error('IndexedDB upgrade is blocked by another open tab.');
+        };
       });
       return dbPromise;
     }
 
     async function putRecord(id, kind, data) {
-      try {
-        const db = await openDB();
-        return await new Promise((resolve, reject) => {
-          const tx = db.transaction(STORE_NAME, 'readwrite');
+      const db = await openDB();
+      return await new Promise((resolve, reject) => {
+        let tx;
+        try {
+          tx = db.transaction(STORE_NAME, 'readwrite');
           tx.objectStore(STORE_NAME).put({
             id: String(id),
             kind: String(kind),
             updated_at: new Date().toISOString(),
             data
           });
-          tx.oncomplete = () => resolve(true);
-          tx.onerror = () => reject(tx.error);
-        });
-      } catch (_) {
-        return false;
-      }
+        } catch (error) {
+          lastStorageError = error;
+          reject(error);
+          return;
+        }
+        tx.oncomplete = () => {
+          lastStorageError = null;
+          lastSuccessAt = new Date().toISOString();
+          resolve(true);
+        };
+        tx.onerror = () => {
+          const error = tx.error || new Error('IndexedDB write transaction failed.');
+          lastStorageError = error;
+          reject(error);
+        };
+        tx.onabort = () => {
+          const error = tx.error || new Error('IndexedDB write transaction was aborted.');
+          lastStorageError = error;
+          reject(error);
+        };
+      });
     }
 
     async function getAllRecords() {
-      try {
-        const db = await openDB();
-        return await new Promise((resolve, reject) => {
-          const tx = db.transaction(STORE_NAME, 'readonly');
+      const db = await openDB();
+      return await new Promise((resolve, reject) => {
+        let tx;
+        let settled = false;
+        const fail = error => {
+          if (settled) return;
+          settled = true;
+          lastStorageError = error || new Error('IndexedDB read transaction failed.');
+          reject(lastStorageError);
+        };
+        try {
+          tx = db.transaction(STORE_NAME, 'readonly');
           const req = tx.objectStore(STORE_NAME).getAll();
-          req.onsuccess = () => resolve(req.result || new Array());
-          req.onerror = () => reject(req.error);
-        });
-      } catch (_) {
-        return new Array();
-      }
+          req.onsuccess = () => {
+            if (settled) return;
+            settled = true;
+            lastStorageError = null;
+            lastSuccessAt = new Date().toISOString();
+            resolve(Array.isArray(req.result) ? req.result : []);
+          };
+          req.onerror = () => fail(req.error);
+          tx.onerror = () => fail(tx.error);
+          tx.onabort = () => fail(tx.error);
+        } catch (error) {
+          fail(error);
+        }
+      });
     }
 
     async function syncStateToIndexedDB() {
       const st = window.LUMEN_STATE || {};
-      if (Array.isArray(st.almanac)) {
-        await putRecord('ALMANAC_MASTER', 'almanac', st.almanac);
-      }
-      if (st.book?.fullText) {
-        await putRecord('SCHOLAR_MONOGRAPH_ACTIVE', 'monograph', st.book);
-      }
+      const writes = [];
+      if (Array.isArray(st.almanac)) writes.push(['ALMANAC_MASTER', 'almanac', st.almanac]);
+      if (st.book?.fullText) writes.push(['SCHOLAR_MONOGRAPH_ACTIVE', 'monograph', st.book]);
       if (st.attachedContext && st.attachedHash) {
-        await putRecord(`WITNESS_${st.attachedHash.slice(0, 16)}`, 'witness', {
+        writes.push([`WITNESS_${st.attachedHash.slice(0, 16)}`, 'source_reference', {
           hash: st.attachedHash,
-          text: st.attachedContext
-        });
+          text: st.attachedContext,
+          provenance_class: 'SYNTHESIS_DERIVED',
+          evidence_status: 'REVIEW_REQUIRED'
+        }]);
       }
+      const failures = [];
+      let written = 0;
+      for (const [id, kind, data] of writes) {
+        try {
+          await putRecord(id, kind, data);
+          written++;
+        } catch (error) {
+          failures.push({ id, message: error.message || 'Storage write failed.' });
+        }
+      }
+      if (failures.length) lastStorageError = new Error(failures.map(item => item.id + ': ' + item.message).join('; '));
+      else {
+        lastStorageError = null;
+        if (!written) lastSuccessAt = new Date().toISOString();
+      }
+      return {
+        ok: failures.length === 0,
+        written,
+        failures,
+        error: lastStorageError?.message || null
+      };
     }
 
     async function hydrateFromIndexedDB() {
-      const records = await getAllRecords();
-      const st = window.LUMEN_STATE;
-      if (!st || !records.length) return;
-      const almRec = records.find(r => r.id === 'ALMANAC_MASTER');
-      if (almRec && Array.isArray(almRec.data) && almRec.data.length > (st.almanac?.length || 0)) {
-        st.almanac = almRec.data;
-        window.LumenProvenanceMigration?.run?.();
-        if (typeof renderAlmanacTable === 'function') renderAlmanacTable();
-      }
-      const bookRec = records.find(r => r.id === 'SCHOLAR_MONOGRAPH_ACTIVE');
-      if (bookRec && bookRec.data?.fullText && (!st.book?.fullText || bookRec.data.fullText.length > st.book.fullText.length)) {
-        st.book = bookRec.data;
+      try {
+        const records = await getAllRecords();
+        const st = window.LUMEN_STATE;
+        if (!st) return { ok: false, records: records.length, error: 'Lumen state is unavailable.' };
+        if (!records.length) {
+          window.LUMEN_ARCHIVE_HEALTH = { status: 'READY_EMPTY', records: 0, checkedAt: new Date().toISOString() };
+          return { ok: true, records: 0 };
+        }
+        const almRec = records.find(r => r.id === 'ALMANAC_MASTER');
+        if (almRec && Array.isArray(almRec.data) && almRec.data.length > (st.almanac?.length || 0)) {
+          st.almanac = almRec.data;
+          window.LumenProvenanceMigration?.run?.();
+          if (typeof renderAlmanacTable === 'function') renderAlmanacTable();
+        }
+        const bookRec = records.find(r => r.id === 'SCHOLAR_MONOGRAPH_ACTIVE');
+        if (bookRec && bookRec.data?.fullText && (!st.book?.fullText || bookRec.data.fullText.length > st.book.fullText.length)) {
+          st.book = bookRec.data;
+        }
+        window.LUMEN_ARCHIVE_HEALTH = { status: 'READY', records: records.length, checkedAt: new Date().toISOString() };
+        return { ok: true, records: records.length };
+      } catch (error) {
+        lastStorageError = error;
+        window.LUMEN_ARCHIVE_HEALTH = {
+          status: 'UNAVAILABLE',
+          error: error.message || 'IndexedDB read failed.',
+          checkedAt: new Date().toISOString()
+        };
+        const status = document.getElementById('lumen-save-status');
+        if (status) {
+          status.textContent = 'Local archive unavailable: ' + (error.message || 'IndexedDB read failed.');
+          status.dataset.kind = 'error';
+        }
+        return { ok: false, records: null, error: error.message || 'IndexedDB read failed.' };
       }
     }
 
-    return { putRecord, getAllRecords, syncStateToIndexedDB, hydrateFromIndexedDB };
+    function getStatus() {
+      return {
+        available: Boolean(dbPromise),
+        lastError: lastStorageError?.message || null,
+        lastSuccessAt
+      };
+    }
+
+    return { putRecord, getAllRecords, syncStateToIndexedDB, hydrateFromIndexedDB, getStatus };
   })();
 
   window.LumenArchiveDB = LumenArchiveDB;
   setTimeout(() => {
     LumenArchiveDB.hydrateFromIndexedDB();
   }, 400);
-  setInterval(() => {
-    if (!document.hidden) LumenArchiveDB.syncStateToIndexedDB();
+  setInterval(async () => {
+    if (document.hidden) return;
+    const result = await LumenArchiveDB.syncStateToIndexedDB();
+    if (!result.ok) {
+      const status = document.getElementById('lumen-save-status');
+      if (status) {
+        status.textContent = 'Local archive sync incomplete: ' + (result.error || 'one or more records could not be written.');
+        status.dataset.kind = 'error';
+      }
+    }
   }, 8000);
+
   // Live Chronovisor (UCMS Forensics) BroadcastChannel Bridge & Detective-Only Left HUD Card
   function setupChronovisorBridge() {
     const leftPanel = document.querySelector('.panel-left');
@@ -1842,21 +1954,26 @@
 
   // Archive Storage Capacity & IndexedDB Health Audit
   window.auditGardenStorageCapacity = async function() {
-    await LumenArchiveDB.syncStateToIndexedDB();
-    const records = await LumenArchiveDB.getAllRecords();
-    let estUsage = 'N/A';
-    let estQuota = 'N/A';
-    if (navigator.storage?.estimate) {
-      const est = await navigator.storage.estimate();
-      estUsage = `${((est.usage || 0) / (1024 * 1024)).toFixed(2)} MB`;
-      estQuota = `${((est.quota || 0) / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+    try {
+      const sync = await LumenArchiveDB.syncStateToIndexedDB();
+      if (!sync.ok) throw new Error(sync.error || 'One or more local archive writes failed.');
+      const records = await LumenArchiveDB.getAllRecords();
+      let estUsage = 'N/A';
+      let estQuota = 'N/A';
+      if (navigator.storage?.estimate) {
+        const est = await navigator.storage.estimate();
+        estUsage = `${((est.usage || 0) / (1024 * 1024)).toFixed(2)} MB`;
+        estQuota = `${((est.quota || 0) / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+      }
+      const seedCount = window.LUMEN_STATE?.almanac?.length || 0;
+      window.appendChat?.(
+        'lumen',
+        `### GARDEN ARCHIVE STORAGE // INDEXEDDB TELEMETRY\n- **Active Database:** \`LumenGardenArchiveV1\` (${records.length} persisted records · ${seedCount} Almanac entries)\n- **Browser Quota Used:** **${estUsage}** of **${estQuota}** available\n- **Provenance Policy:** imported records remain source references or synthesis-derived until independently reviewed.`,
+        'STORAGE // INDEXEDDB VERIFIED'
+      );
+    } catch (error) {
+      window.appendChat?.('lumen', '**Archive storage audit failed:** ' + String(error.message || error), 'STORAGE // ERROR');
     }
-    const seedCount = window.LUMEN_STATE?.almanac?.length || 0;
-    window.appendChat?.(
-      'lumen',
-      `### GARDEN ARCHIVE STORAGE // INDEXEDDB TELEMETRY\n- **Active Database:** \`LumenGardenArchiveV1\` (${records.length} persisted stores · ${seedCount} Almanac entries)\n- **Browser Quota Used:** **${estUsage}** of **${estQuota}** available\n- **Provenance Policy:** \`WITNESS_PRIMARY\` & \`SYNTHESIS_DERIVED\` classes enforced with SHA-256 deduplication.`,
-      'STORAGE // INDEXEDDB VERIFIED'
-    );
   };
 
   function mountMilestone3Controls() {
