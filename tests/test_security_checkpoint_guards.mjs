@@ -88,3 +88,27 @@ test("CAD blueprint SVG escapes untrusted text fields before markup insertion", 
   assert.ok(blueprint.includes("ENGINEERING SCREENING CALLOUTS · NOT A CERTIFICATION"));
   assert.ok(!blueprint.includes("WITNESS_PRIMARY (O=1.00)"));
 });
+test("IndexedDB read failures are not represented as an empty archive", () => {
+  const start = addon.indexOf("async function getAllRecords()");
+  const end = addon.indexOf("async function syncStateToIndexedDB()", start);
+  const reader = addon.slice(start, end);
+  assert.ok(reader.includes("reject(lastStorageError)"));
+  assert.ok(!reader.includes("catch (_)"));
+  assert.ok(!reader.includes("return new Array()"));
+});
+
+test("archive synchronization reports individual write failures", () => {
+  const start = addon.indexOf("async function syncStateToIndexedDB()");
+  const end = addon.indexOf("async function hydrateFromIndexedDB()", start);
+  const sync = addon.slice(start, end);
+  assert.ok(sync.includes("const failures = []"));
+  assert.ok(sync.includes("ok: failures.length === 0"));
+});
+
+test("archive hydration exposes an unavailable state instead of silently skipping", () => {
+  const start = addon.indexOf("async function hydrateFromIndexedDB()");
+  const end = addon.indexOf("function getStatus()", start);
+  const hydrate = addon.slice(start, end);
+  assert.ok(hydrate.includes("status: 'UNAVAILABLE'"));
+  assert.ok(hydrate.includes("return { ok: false"));
+});
