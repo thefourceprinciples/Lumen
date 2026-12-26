@@ -2349,22 +2349,6 @@
       }
     };
 
-    const spcBtn = document.createElement('button');
-    spcBtn.id = 'btn-spc-mode';
-    spcBtn.textContent = 'SPC Mode: OFF';
-    let spcOn = false;
-    spcBtn.onclick = () => {
-      spcOn = !spcOn;
-      spcBtn.textContent = spcOn ? 'SPC Mode: ON' : 'SPC Mode: OFF';
-      spcBtn.classList.toggle('active', spcOn);
-      const sigPill = document.getElementById('header-rune-sig');
-      if (sigPill) sigPill.style.display = spcOn ? 'none' : '';
-      document.querySelectorAll('.vital-glyph').forEach(g => (g.style.display = spcOn ? 'none' : ''));
-      const h2s = document.querySelectorAll('h2 span:first-child');
-      if (h2s.item(0)) h2s.item(0).textContent = spcOn ? 'SPC SYSTEM TELEMETRY & MARGINS' : 'CUC v0.2 Homeostatic Vitals';
-      if (h2s.item(1)) h2s.item(1).textContent = spcOn ? 'RAW TELEMETRY STREAM' : 'BrailleStream Field';
-    };
-
     const moreBtn = document.createElement('button');
     moreBtn.id = 'btn-toggle-more-tools';
     moreBtn.textContent = 'More Tools [+]';
@@ -2375,10 +2359,7 @@
       applyArchetypeWorkspace(window.LUMEN_STATE?.persona || 'base');
     };
 
-    strip.append(bioBtn, diagBtn, expBtn, impBtn, impInput, physBtn, resetCusumBtn, replayBtn, spcBtn, moreBtn);
-    if (new URLSearchParams(window.location.search).get('spc') !== '0') {
-      spcBtn.click();
-    }
+    strip.append(bioBtn, diagBtn, expBtn, impBtn, impInput, physBtn, resetCusumBtn, replayBtn, moreBtn);
 
     document.addEventListener('click', e => {
       const label = e.target?.tagName === 'BUTTON' ? e.target.textContent.trim() : '';
