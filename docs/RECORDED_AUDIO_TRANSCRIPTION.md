@@ -1,10 +1,19 @@
 # Lumen Recorded Audio Transcription Contract
 
-**Status:** Initial server-side transcription adapter. Browser recording UI is a separate follow-on step.
+**Status:** Provider-neutral dispatch contract with one implemented adapter: OpenAI.
 
 ## Scope
 
 The runtime accepts one completed, user-recorded audio clip for transcription. The caller must obtain explicit consent before submission. The endpoint returns unverified text; it does not send that text to the chat, write the ledger, create evidence records, promote claims, or actuate hardware.
+
+## Provider interface
+
+- AudioTranscriptionProvider defines the server-side adapter contract: provider name, model disclosure, configuration check, and transcription.
+- LUMEN_AUDIO_PROVIDER selects the active adapter; it defaults to openai.
+- GET /audio/config discloses the selected provider, model, configuration state, and registered provider names without returning credentials.
+- The registry currently contains only OpenAI. This is an interface seam, not a claim that other providers are implemented or tested.
+- An unknown provider, mismatched request provider, or unconfigured adapter fails closed. There is no automatic provider fallback.
+- OpenAI uses LUMEN_AUDIO_MODEL and the server-side OPENAI_API_KEY.
 
 ## Bounds and accepted formats
 
@@ -12,9 +21,7 @@ The runtime accepts one completed, user-recorded audio clip for transcription. T
 - Supported containers: WebM, MP4/M4A, Ogg, WAV, MP3, and FLAC.
 - The declared media type must match the container signature.
 - SHA-256 is computed over the exact submitted bytes and compared with the caller's digest.
-- The configured model is read from `LUMEN_AUDIO_MODEL`; the provider credential is `OPENAI_API_KEY`.
-- Provider disclosure is available through protected `GET /audio/config`.
-- Submission uses protected `POST /audio/transcribe`, requires strict boolean consent, and returns `TRANSCRIBED_UNVERIFIED`.
+- Submission uses protected POST /audio/transcribe, requires strict boolean consent, and returns TRANSCRIBED_UNVERIFIED.
 
 ## Privacy and authority
 
@@ -27,6 +34,6 @@ The runtime accepts one completed, user-recorded audio clip for transcription. T
 7. Hashes establish byte identity, not speaker identity, authenticity, or truth.
 8. The endpoint has no ledger, kernel, or actuator access.
 
-## Future browser integration
+## Adding another provider
 
-The browser UI may capture audio from the explicitly selected microphone with MediaRecorder, enforce a short duration and size bound, stop capture before submission, and offer discard or explicit provider submission. Browser/OS permissions remain authoritative. Native desktop/mobile adapters can implement the same conceptual contract behind platform-specific permission APIs.
+A future adapter must implement the protocol, be explicitly registered, disclose its model/configuration accurately, and have mocked unit and API tests for errors, empty transcripts, and credential isolation. Do not add an adapter until its API behavior and data-handling policy have been reviewed. Provider selection must remain explicit; no silent fallback is permitted.
