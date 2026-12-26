@@ -32,7 +32,8 @@ jobs:
           done
 
       - name: Run Layer B Node conformance tests
-        run: node --test tests/test_layer_b_lumen.mjs
+        run: |
+          node --test tests/test_layer_b_lumen.mjs
           node --test tests/test_cad_spec_contract.mjs
 
       - name: Run security and checkpoint regression tests
