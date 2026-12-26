@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Literal
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 
 from core.schema import ConstraintSet
 from core.ledger import LumenLedger
@@ -247,7 +247,7 @@ class VisionRequest(BaseModel):
     image_base64: str = Field(..., min_length=1, max_length=4 * ((MAX_IMAGE_BYTES + 2) // 3))
     image_sha256: str = Field(..., pattern=r"^[a-f0-9]{64}$")
     question: str = Field(default="", max_length=1000)
-    consent: bool = False
+    consent: StrictBool = False
     provider: Literal["openai"]
 
 
