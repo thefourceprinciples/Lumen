@@ -1,5 +1,7 @@
 from __future__ import annotations
 import math
+import base64
+import binascii
 import hmac
 import os
 import tempfile
@@ -8,12 +10,13 @@ from typing import Any, Dict, List, Literal
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictBool
 
 from core.schema import ConstraintSet
 from core.ledger import LumenLedger
 from core.kernel import LumenKernel
 from core.model_provider import build_model_cognizer
+from core.vision_observation import interpret_openai, MAX_IMAGE_BYTES
 from core.vitals_evaluator import compute_vitals
 from hardware.actuator_dispatch import HardwareActuatorDispatch
 from core.file_ingest import IngestError, MAX_UPLOAD_BYTES, process_file_path
@@ -36,7 +39,7 @@ DB_PATH = os.environ.get("LUMEN_DB_PATH", "lumen_ledger.sqlite")
 
 # Runtime operations are local-only by default. Remote deployments must set a
 # dedicated bearer token; CORS is not an authentication boundary.
-_RUNTIME_PROTECTED_PATHS = {"/ledger", "/cycle", "/hardware/step", "/hardware/status", "/atelier/veyra/example", "/atelier/veyra/evaluate"}
+_RUNTIME_PROTECTED_PATHS = {"/ledger", "/cycle", "/vision/interpret", "/hardware/step", "/hardware/status", "/atelier/veyra/example", "/atelier/veyra/evaluate"}
 
 
 @app.middleware("http")
@@ -238,3 +241,32 @@ def evaluate_veyra_design(design: Dict[str, Any]) -> Dict[str, Any]:
         return run_veyra_design(design)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+class VisionRequest(BaseModel):
+    image_base64: str = Field(..., min_length=1, max_length=4 * ((MAX_IMAGE_BYTES + 2) // 3))
+    image_sha256: str = Field(..., pattern=r"^[a-f0-9]{64}$")
+    question: str = Field(default="", max_length=1000)
+    consent: StrictBool = False
+    provider: Literal["openai"]
+
+
+@app.post("/vision/interpret")
+def interpret_vision(req: VisionRequest) -> Dict[str, Any]:
+    """Explicit single-image submission; never invokes the kernel or ledger."""
+    import hashlib
+    if not req.consent:
+        raise HTTPException(status_code=400, detail="Explicit image submission consent required.")
+    try:
+        image = base64.b64decode(req.image_base64, validate=True)
+    except (ValueError, binascii.Error) as exc:
+        raise HTTPException(status_code=422, detail="Invalid image encoding.") from exc
+    if not hmac.compare_digest(hashlib.sha256(image).hexdigest(), req.image_sha256):
+        raise HTTPException(status_code=422, detail="Image digest mismatch.")
+    try:
+        return interpret_openai(image, req.question)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Invalid or unsupported image.") from exc
+    except Exception as exc:
+        # Provider errors may contain sensitive request or credential information.
+        raise HTTPException(status_code=503, detail="Vision provider unavailable or request failed.") from exc
