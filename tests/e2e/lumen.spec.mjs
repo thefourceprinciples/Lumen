@@ -19,6 +19,14 @@ test('observatory boots with its original visual structure and all ten archetype
   await page.goto('/');
   await expect(page.locator('#avatar-stage')).toBeAttached();
   await expect(page.locator('#lumen-research-desk')).toBeVisible();
+  await expect(page.locator('#lumen-research-desk')).toContainText('Steward Console');
+  await expect(page.locator('#lumen-desk-output #chat-log')).toBeVisible();
+  await expect(page.locator('.panel-right .input-row')).toHaveCount(0);
+  await expect(page.locator('.panel-right .tool-strip')).toHaveCount(0);
+  await expect(page.locator('.panel-right .curator-bar')).toHaveCount(0);
+  await expect(page.locator('.panel-right .scholar-bar')).toHaveCount(0);
+  await expect(page.locator('#prompt-input')).toBeHidden();
+  await expect(page.locator('#lumen-investigation-question')).toBeVisible();
   await expect(page.locator('#lumen-destination-nav button')).toHaveCount(5);
   await expect(page.locator('#persona-select option')).toHaveCount(10);
   await expect(page.locator('.panel-left')).toBeAttached();
@@ -33,7 +41,7 @@ test('SPC toggle is absent and CAD Workbench opens with a bounded sample request
 
   await page.goto('/');
   await expect(page.locator('#btn-spc-mode')).toHaveCount(0);
-  await page.locator('#btn-open-cad-workbench').click();
+  await page.locator('#lumen-open-cad').click();
 
   const dialog = page.locator('#lumen-cad-workbench');
   await expect(dialog).toBeVisible();
