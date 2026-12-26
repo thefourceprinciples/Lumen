@@ -22,9 +22,11 @@ test('observatory boots with its original visual structure and all ten archetype
   await expect(page.locator('#lumen-research-desk')).toContainText('Steward Console');
   await expect(page.locator('#lumen-desk-output #chat-log')).toBeVisible();
   await expect(page.locator('.panel-right .input-row')).toHaveCount(0);
-  await expect(page.locator('.panel-right .tool-strip')).toHaveCount(0);
-  await expect(page.locator('.panel-right .curator-bar')).toHaveCount(0);
-  await expect(page.locator('.panel-right .scholar-bar')).toHaveCount(0);
+  await expect(page.locator('.panel-right > .tool-strip')).toHaveCount(0);
+  await expect(page.locator('#lumen-advanced-tools .tool-strip')).toHaveCount(1);
+  await expect(page.locator('#lumen-advanced-tools .curator-bar')).toHaveCount(1);
+  await expect(page.locator('#lumen-advanced-tools .scholar-bar')).toHaveCount(1);
+  await expect(page.locator('.desk-advanced-tools')).not.toHaveAttribute('open', '');
   await expect(page.locator('#prompt-input')).toBeHidden();
   await expect(page.locator('#btn-open-cad-workbench')).toHaveCount(0);
   await expect(page.locator('#lumen-open-cad')).toHaveCount(1);
