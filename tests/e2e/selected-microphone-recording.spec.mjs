@@ -13,7 +13,7 @@ test('selected microphone recording is bounded, reviewable, explicitly submitted
   await page.route('http://127.0.0.1:5001/audio/config', route => route.fulfill({
     status: 200,
     contentType: 'application/json',
-    body: JSON.stringify({ provider: 'openai', configured: true, model: 'e2e-audio-model' })
+    body: JSON.stringify({ provider: 'openai', configured: true, model: 'e2e-audio-model', available_providers: ['openai'] })
   }));
   await page.route('http://127.0.0.1:5001/audio/transcribe', async route => {
     transcriptionRequests += 1;
