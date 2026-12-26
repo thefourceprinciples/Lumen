@@ -4,7 +4,9 @@ from unittest.mock import patch
 
 import pytest
 
-from core.audio_transcription import transcribe_openai, validate_audio
+from core.audio_transcription import (
+    get_audio_provider_config, transcribe_openai, transcribe_with_provider, validate_audio,
+)
 from api.server import app
 from fastapi.testclient import TestClient
 
@@ -72,7 +74,7 @@ def _payload(audio=WEBM, media_type="audio/webm", consent=True):
 def test_audio_route_requires_consent_and_matching_digest(monkeypatch):
     monkeypatch.delenv("LUMEN_API_TOKEN", raising=False)
     client = TestClient(app, client=("127.0.0.1", 1234))
-    with patch("api.server.transcribe_openai") as provider:
+    with patch("api.server.transcribe_with_provider") as provider:
         payload = _payload(consent=False)
         assert client.post("/audio/transcribe", json=payload).status_code == 400
         payload = _payload()
@@ -103,6 +105,31 @@ def test_audio_config_discloses_provider_without_credentials(monkeypatch):
     response = client.get("/audio/config")
     assert response.status_code == 200
     assert response.json() == {
-        "provider": "openai", "model": "test-model", "configured": True
+        "provider": "openai", "model": "test-model", "configured": True,
+        "available_providers": ["openai"],
     }
     assert "secret-never-return" not in response.text
+
+
+def test_provider_dispatch_is_explicit_and_fails_closed(monkeypatch):
+    monkeypatch.setenv("LUMEN_AUDIO_PROVIDER", "openai")
+    monkeypatch.setenv("LUMEN_AUDIO_MODEL", "test-model")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    with pytest.raises(ValueError, match="does not match runtime configuration"):
+        transcribe_with_provider(WEBM, "audio/webm", provider="other")
+    monkeypatch.setenv("LUMEN_AUDIO_PROVIDER", "unregistered")
+    config = get_audio_provider_config()
+    assert config == {
+        "provider": "unregistered", "model": "", "configured": False,
+        "available_providers": ["openai"],
+    }
+    with pytest.raises(ValueError, match="Unsupported transcription provider"):
+        transcribe_with_provider(WEBM, "audio/webm", provider="unregistered")
+
+
+def test_provider_dispatch_requires_provider_credentials(monkeypatch):
+    monkeypatch.setenv("LUMEN_AUDIO_PROVIDER", "openai")
+    monkeypatch.setenv("LUMEN_AUDIO_MODEL", "test-model")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    with pytest.raises(RuntimeError, match="not configured"):
+        transcribe_with_provider(WEBM, "audio/webm", provider="openai")
