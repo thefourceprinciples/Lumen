@@ -323,14 +323,15 @@
     recordingBusy = true;
     button("record-submit").disabled = true;
     try {
-      const configResponse = await fetch(visionUrl + "/audio/config", { redirect: "error" });
+      const token = window.prompt("Lumen runtime bearer token (leave blank for local-only runtime):", "");
+      if (token === null) return;
+      const headers = token ? { Authorization: "Bearer " + token } : {};
+      const configResponse = await fetch(visionUrl + "/audio/config", { headers, redirect: "error" });
       if (!configResponse.ok) throw Error("Transcription configuration unavailable.");
       const config = await configResponse.json();
       if (config.provider !== "openai" || !config.configured ||
           typeof config.model !== "string" || !config.model)
         throw Error("Transcription provider is not configured on the local runtime.");
-      const token = window.prompt("Lumen runtime bearer token (leave blank for local-only runtime):", "");
-      if (token === null) return;
       if (!window.confirm("Submit this " + recordingBlob.size + "-byte recording to OpenAI (" +
           config.model + ") through the Lumen runtime for transcription?")) return;
       const bytes = await recordingBlob.arrayBuffer();
@@ -344,8 +345,7 @@
       });
       const response = await fetch(visionUrl + "/audio/transcribe", {
         method: "POST", redirect: "error",
-        headers: { ...(token ? { Authorization: "Bearer " + token } : {}),
-          "Content-Type": "application/json" },
+        headers: { ...headers, "Content-Type": "application/json" },
         body: JSON.stringify({ audio_base64: encoded, audio_sha256: hex,
           media_type: acceptedType, consent: true, provider: "openai" })
       });
