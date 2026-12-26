@@ -58,7 +58,7 @@
         status.textContent = 'Enter a design request first.';
         return;
       }
-      if (typeof root.queryModel !== 'function' || !root.LUMEN_ARCHETYPE_MANIFEST?.engineer?.prompt) {
+      if (typeof root.queryModel !== 'function' || !root.LUMEN_ARCHETYPE_MANIFEST?.engine?.engineer?.prompt) {
         status.textContent = 'The engineering model route is unavailable.';
         return;
       }
@@ -77,7 +77,7 @@
       output.textContent = 'Waiting for structured proposal…';
       notes.textContent = 'Waiting for design notes…';
       try {
-        const system = root.LUMEN_ARCHETYPE_MANIFEST.engineer.prompt + '\n\n' +
+        const system = root.LUMEN_ARCHETYPE_MANIFEST.engine.engineer.prompt + '\n\n' +
           'CAD PROTOTYPE CONTRACT: Return exactly one JSON object and no markdown. ' +
           'This prototype supports only an extruded rectangular plate. Do not invent unsupported geometry. ' +
           'Required fields: shape="plate", part_id (lowercase identifier), part_file (simple .stl filename), ' +
