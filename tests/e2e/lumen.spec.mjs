@@ -48,7 +48,7 @@ test('CAD workbench validates a model proposal and renders the parametric mesh',
   await page.goto('/');
   await page.waitForFunction(() => Boolean(window.LumenCadStage?.buildParametricSpec));
 
-  await page.getByRole('button', { name: 'CAD Workbench' }).click();
+  await page.locator('#btn-open-cad-workbench').click();
   const dialog = page.locator('#lumen-cad-workbench');
   await expect(dialog).toBeVisible();
   await dialog.locator('#lumen-cad-request').fill('Create the standard test mounting plate.');
