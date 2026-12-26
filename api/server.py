@@ -17,6 +17,7 @@ from core.ledger import LumenLedger
 from core.kernel import LumenKernel
 from core.model_provider import build_model_cognizer
 from core.vision_observation import interpret_openai, MAX_IMAGE_BYTES
+from core.audio_transcription import transcribe_openai, MAX_AUDIO_BYTES
 from core.vitals_evaluator import compute_vitals
 from hardware.actuator_dispatch import HardwareActuatorDispatch
 from core.file_ingest import IngestError, MAX_UPLOAD_BYTES, process_file_path
@@ -39,7 +40,7 @@ DB_PATH = os.environ.get("LUMEN_DB_PATH", "lumen_ledger.sqlite")
 
 # Runtime operations are local-only by default. Remote deployments must set a
 # dedicated bearer token; CORS is not an authentication boundary.
-_RUNTIME_PROTECTED_PATHS = {"/ledger", "/cycle", "/vision/interpret", "/vision/config", "/hardware/step", "/hardware/status", "/atelier/veyra/example", "/atelier/veyra/evaluate"}
+_RUNTIME_PROTECTED_PATHS = {"/ledger", "/cycle", "/vision/interpret", "/vision/config", "/audio/transcribe", "/audio/config", "/hardware/step", "/hardware/status", "/atelier/veyra/example", "/atelier/veyra/evaluate"}
 
 
 @app.middleware("http")
@@ -278,3 +279,47 @@ def interpret_vision(req: VisionRequest) -> Dict[str, Any]:
     except Exception as exc:
         # Provider errors may contain sensitive request or credential information.
         raise HTTPException(status_code=503, detail="Vision provider unavailable or request failed.") from exc
+
+
+@app.get("/audio/config")
+def audio_config() -> Dict[str, Any]:
+    """Provider disclosure only; never return credentials."""
+    model = os.environ.get("LUMEN_AUDIO_MODEL", "").strip()
+    return {"provider": "openai", "model": model,
+            "configured": bool(model and os.environ.get("OPENAI_API_KEY"))}
+
+
+class AudioTranscriptionRequest(BaseModel):
+    audio_base64: str = Field(
+        ..., min_length=1, max_length=4 * ((MAX_AUDIO_BYTES + 2) // 3)
+    )
+    audio_sha256: str = Field(..., pattern=r"^[a-f0-9]{64}$")
+    media_type: Literal[
+        "audio/webm", "audio/mp4", "audio/ogg", "audio/wav",
+        "audio/mpeg", "audio/flac"
+    ]
+    consent: StrictBool = False
+    provider: Literal["openai"]
+
+
+@app.post("/audio/transcribe")
+def transcribe_audio(req: AudioTranscriptionRequest) -> Dict[str, Any]:
+    """Explicit bounded audio submission; never writes to the ledger."""
+    import hashlib
+    if not req.consent:
+        raise HTTPException(status_code=400, detail="Explicit audio submission consent required.")
+    try:
+        audio = base64.b64decode(req.audio_base64, validate=True)
+    except (ValueError, binascii.Error) as exc:
+        raise HTTPException(status_code=422, detail="Invalid audio encoding.") from exc
+    if len(audio) > MAX_AUDIO_BYTES:
+        raise HTTPException(status_code=413, detail="Audio exceeds the 10 MiB limit.")
+    if not hmac.compare_digest(hashlib.sha256(audio).hexdigest(), req.audio_sha256):
+        raise HTTPException(status_code=422, detail="Audio digest mismatch.")
+    try:
+        return transcribe_openai(audio, req.media_type)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Invalid or unsupported audio.") from exc
+    except Exception as exc:
+        # Provider errors may contain sensitive request or credential information.
+        raise HTTPException(status_code=503, detail="Transcription provider unavailable or request failed.") from exc
