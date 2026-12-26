@@ -19,6 +19,14 @@ test('observatory boots with its original visual structure and all ten archetype
   await page.goto('/');
   await expect(page.locator('#avatar-stage')).toBeAttached();
   await expect(page.locator('#lumen-research-desk')).toBeVisible();
+  await expect(page.locator('#lumen-research-desk')).toContainText('Steward Console');
+  await expect(page.locator('#lumen-desk-output #chat-log')).toBeVisible();
+  await expect(page.locator('.panel-right .input-row')).toHaveCount(0);
+  await expect(page.locator('.panel-right .tool-strip')).toHaveCount(0);
+  await expect(page.locator('.panel-right .curator-bar')).toHaveCount(0);
+  await expect(page.locator('.panel-right .scholar-bar')).toHaveCount(0);
+  await expect(page.locator('#prompt-input')).toBeHidden();
+  await expect(page.locator('#lumen-investigation-question')).toBeVisible();
   await expect(page.locator('#lumen-destination-nav button')).toHaveCount(5);
   await expect(page.locator('#persona-select option')).toHaveCount(10);
   await expect(page.locator('.panel-left')).toBeAttached();
@@ -33,7 +41,7 @@ test('SPC toggle is absent and CAD Workbench opens with a bounded sample request
 
   await page.goto('/');
   await expect(page.locator('#btn-spc-mode')).toHaveCount(0);
-  await page.getByRole('button', { name: 'CAD Workbench' }).click();
+  await page.locator('#lumen-open-cad').click();
 
   const dialog = page.locator('#lumen-cad-workbench');
   await expect(dialog).toBeVisible();
@@ -42,6 +50,50 @@ test('SPC toggle is absent and CAD Workbench opens with a bounded sample request
   await expect(dialog.locator('#lumen-cad-request')).toHaveValue(/100 mm wide, 80 mm deep, and 8 mm thick/);
 
   expect(pageErrors).toEqual([]);
+});
+
+test('CAD workbench validates a model proposal and renders the parametric mesh', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.LumenCadStage?.buildParametricSpec));
+
+  await page.locator('#btn-open-cad-workbench').click();
+  const dialog = page.locator('#lumen-cad-workbench');
+  await expect(dialog).toBeVisible();
+  await dialog.locator('#lumen-cad-request').fill('Create the standard test mounting plate.');
+
+  await page.evaluate(() => {
+    window.queryModel = async () => ({
+      engine: 'E2E MOCK MODEL',
+      reply: JSON.stringify({
+        shape: 'plate',
+        part_id: 'mounting_plate',
+        part_file: 'mounting_plate.stl',
+        width_mm: 100,
+        depth_mm: 80,
+        height_mm: 8,
+        center_bore_mm: 20,
+        holes: [
+          { x: -35, y: -25, dia_mm: 6 },
+          { x: 35, y: -25, dia_mm: 6 },
+          { x: -35, y: 25, dia_mm: 6 },
+          { x: 35, y: 25, dia_mm: 6 }
+        ],
+        design_notes: 'Symmetric mounting plate.',
+        manufacturing_notes: 'Prototype mesh only; review before manufacture.'
+      })
+    });
+  });
+
+  await dialog.getByRole('button', { name: 'Develop outputs + render' }).click();
+  await expect(dialog.locator('#lumen-cad-status')).toContainText('Proposal validated and rendered');
+  await expect(page.locator('#cad-hud-name')).toHaveText('mounting_plate.stl');
+  await expect(page.locator('#cad-hud-dims')).toContainText('100.00');
+  const renderState = await page.evaluate(() => ({
+    meshCount: window.LumenCadStage.group.children.length,
+    cadVisible: window.LumenCadStage.group.visible
+  }));
+  expect(renderState.meshCount).toBeGreaterThan(0);
+  expect(renderState.cadVisible).toBe(true);
 });
 
 test('local Knowledge Search finds archive records, preserves quarantine labels, and renders hostile text literally', async ({ page }) => {

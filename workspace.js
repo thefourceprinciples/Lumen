@@ -219,49 +219,70 @@
   function buildWorkspace() {
     const main = document.querySelector('main');
     const right = main.querySelector('.panel-right');
+    const legacyChat = right.querySelector('#chat-log');
+    const legacyPrompt = right.querySelector('#prompt-input');
+    const legacyFile = right.querySelector('#file-input');
 
     const workspace = document.createElement('section');
     workspace.id = 'lumen-research-desk';
     workspace.innerHTML = `
       <div class="desk-heading">
         <div>
-          <p class="desk-eyebrow">ᛡ LUMEN · ACTIVE INVESTIGATION</p>
-          <h3>Research Console</h3>
-          <p class="desk-intro">An instrument panel for the work in progress. The observatory remains in view.</p>
+          <p class="desk-eyebrow">LIVING KNOWLEDGE INSTITUTE · STEWARDSHIP</p>
+          <h3>Steward Console</h3>
+          <p class="desk-intro">One place to define work, invoke Lumen, inspect outputs, and preserve a recoverable checkpoint.</p>
         </div>
         <div class="desk-mode">
-          <span>ACTIVE ARCHETYPE</span>
-          <strong id="lumen-mode-label">Garden Curator · Steward</strong>
+          <span>ACTIVE WORKER</span>
+          <strong id="lumen-mode-label">Research Steward · Garden Curator</strong>
         </div>
       </div>
       <div class="desk-fields">
-        <label>INVESTIGATION
-          <input id="lumen-investigation-title" type="text" maxlength="160" placeholder="Name this line of inquiry">
+        <label>WORK ITEM
+          <input id="lumen-investigation-title" type="text" maxlength="160" placeholder="Name this task or investigation">
         </label>
-        <label>CENTRAL QUESTION / NEXT STEP
-          <textarea id="lumen-investigation-question" rows="2" placeholder="What are we trying to understand?"></textarea>
+        <label>REQUEST / NEXT STEP
+          <textarea id="lumen-investigation-question" rows="3" placeholder="Describe what you want Lumen to do. Include constraints and expected outputs."></textarea>
         </label>
       </div>
       <div class="desk-controls">
         <div class="desk-actions">
           <button type="button" id="lumen-import-source">Import source</button>
           <button type="button" id="lumen-search-archive">Search knowledge</button>
-          <button type="button" class="desk-primary" id="lumen-ask">Invoke Lumen</button>
+          <button type="button" id="lumen-open-cad">CAD Workbench</button>
+          <button type="button" class="desk-primary" id="lumen-ask">Run task</button>
           <button type="button" id="lumen-save">Checkpoint</button>
-          <button type="button" id="lumen-new">New inquiry</button>
-          <button type="button" id="lumen-backup">Export</button>
+          <button type="button" id="lumen-new">New task</button>
+          <button type="button" id="lumen-backup">Export backup</button>
         </div>
       </div>
       <div class="desk-status-row">
         <div class="desk-source"><span>SOURCE</span><strong id="lumen-source-label">No source imported</strong><small id="lumen-source-note">Text, Markdown, JSON or CSV.</small></div>
-        <div class="desk-save"><span>ARCHIVE STATE</span><strong id="lumen-save-status" data-kind="info">Not checkpointed</strong><small id="lumen-storage-note">Local browser checkpoint.</small></div>
-        <label class="desk-load">REOPEN
+        <div class="desk-save"><span>CHECKPOINT</span><strong id="lumen-save-status" data-kind="info">Not checkpointed</strong><small id="lumen-storage-note">Stored in this browser until exported.</small></div>
+        <label class="desk-load">REOPEN WORK
           <select id="lumen-investigation-list"><option value="">No saved investigations</option></select>
         </label>
       </div>
+      <section class="desk-output">
+        <div class="desk-output-heading">
+          <strong>WORK OUTPUT &amp; CONVERSATION</strong>
+          <span>Proposals remain unapproved until reviewed.</span>
+        </div>
+        <div id="lumen-desk-output"></div>
+      </section>
     `;
 
-    right.insertAdjacentElement('afterbegin', workspace);
+    right.replaceChildren(workspace);
+    const outputMount = $('lumen-desk-output');
+    if (legacyChat) outputMount.appendChild(legacyChat);
+    if (legacyPrompt) {
+      legacyPrompt.hidden = true;
+      legacyPrompt.setAttribute('aria-hidden', 'true');
+      legacyPrompt.tabIndex = -1;
+      legacyPrompt.style.display = 'none';
+      workspace.appendChild(legacyPrompt);
+    }
+    if (legacyFile) workspace.appendChild(legacyFile);
     const roleControl = $('persona-select');
     const updateModeLabel = () => {
       const selected = roleControl?.selectedOptions?.[0]?.textContent?.trim();
@@ -272,6 +293,10 @@
     const title = right?.querySelector('h2');
     if (title) title.textContent = 'Lumen conversation';
 
+    $('lumen-open-cad').addEventListener('click', () => {
+      if (typeof window.openCadWorkbench === 'function') window.openCadWorkbench();
+      else setStatus('CAD Workbench is not available in this build.', 'error');
+    });
     $('lumen-import-source').addEventListener('click', () => {
       const input = $('file-input');
       if (input) { input.value = ''; input.click(); }

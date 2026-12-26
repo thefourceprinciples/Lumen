@@ -1,10 +1,13 @@
 /* Research Desk styling is intentionally additive: the original Lumen
    observatory grid, avatar stage, telemetry, header and tool bars remain intact. */
 #lumen-research-desk {
-  flex: 0 0 auto;
-  max-height: 43%;
-  overflow-y: auto;
-  margin: 0 0 10px;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
   padding: 10px;
   border: 1px solid var(--border-glow);
   border-radius: 10px;
@@ -44,4 +47,48 @@
 @media (max-width:760px) {
   #lumen-research-desk { max-height:46%; }
   .desk-actions button { flex:1 1 auto; }
+}
+
+#lumen-research-desk .desk-output {
+  display:flex;
+  flex:1 1 auto;
+  flex-direction:column;
+  min-height:180px;
+  overflow:hidden;
+  border-top:1px solid rgba(52,211,153,.18);
+  padding-top:8px;
+}
+#lumen-research-desk .desk-output-heading {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:6px;
+  color:var(--accent);
+  font:700 .59rem var(--font-mono);
+  letter-spacing:.07em;
+  padding-bottom:7px;
+}
+#lumen-research-desk .desk-output-heading span {
+  color:#849c90;
+  font:400 .58rem var(--font-ui);
+  letter-spacing:0;
+}
+#lumen-desk-output {
+  display:flex;
+  flex:1 1 auto;
+  min-height:0;
+  overflow:hidden;
+}
+#lumen-desk-output #chat-log {
+  flex:1 1 auto;
+  min-height:0;
+  overflow-y:auto;
+  padding:2px 5px 2px 0;
+}
+#lumen-research-desk .desk-actions button { flex:0 1 auto; }
+#lumen-research-desk #lumen-investigation-question { min-height:68px; height:68px; }
+@media(max-width:760px) {
+  #lumen-research-desk { min-height:620px; }
+  #lumen-research-desk .desk-actions button { flex:1 1 calc(50% - 5px); }
 }

@@ -1,6 +1,6 @@
 # Lumen Steward Interface and Continuity Model
 
-**Status:** Proposed interface architecture, not yet implemented or adopted as institutional policy.  
+**Status:** Adopted target interface model; implementation is staged. This document describes the intended operating model, not a claim that every capability is already implemented.  
 **Purpose:** Make the Living Knowledge Institute operable and intelligible to its human steward without dependence on any single AI model, provider, or conversational history.
 
 ## 1. Design principle
@@ -112,7 +112,13 @@ The initial CAD experiment is intentionally narrow: one extruded rectangular pla
 
 This is not native parametric CAD, STEP/IGES, a validated engineering analysis, a tolerance drawing, a material certification, or manufacturing authorization. Those capabilities require separate engineering work and review.
 
-## 9. Acceptance criteria for the steward interface
+## 9. Gradually developed operating procedures
+
+Maintain the procedure register in `docs/OPERATING_PROCEDURES_REGISTER.md`. Each procedure advances through explicit states: `PLANNED`, `DRAFT`, `IMPLEMENTED_UNVERIFIED`, `VERIFIED`, or `RETIRED`. A procedure is not `VERIFIED` until its steps have been exercised and evidence is linked. Keep the steps human-readable and usable without an AI.
+
+The first implementation priority is continuity: map browser-local records, establish portable checkpoints and tested restore, then establish the authenticated Hoshi–Lumen exchange. Do not treat a browser-local IndexedDB record or a successful export as a shared institutional archive.
+
+## 10. Acceptance criteria for the steward interface
 
 The design is not complete until a human steward who did not build the software can:
 
