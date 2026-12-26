@@ -55,6 +55,7 @@
   function stopCamera() {
     cameraRequest++;
     invalidateVision();
+    canvas.width = 0; canvas.height = 0; canvas.hidden = true;
     if (stream) stream.getTracks().forEach(t => t.stop());
     stream = null; video.srcObject = null; video.hidden = true;
     button("camera").disabled = !navigator.mediaDevices?.getUserMedia;
@@ -156,7 +157,7 @@
       if (data.status !== "INTERPRETED_UNVERIFIED" || data.image_sha256 !== hex ||
           data.provider !== config.provider || data.model !== config.model)
         throw Error("Unexpected vision response.");
-      result.textContent = "UNVERIFIED interpretation\\nSHA-256: " + hex + "\\n" + data.interpretation;
+      result.textContent = "UNVERIFIED interpretation\nSHA-256: " + hex + "\n" + data.interpretation;
       say("Interpretation received. Not verified evidence.");
     } catch (e) {
       if (version === captureVersion) say("Vision unavailable: " + e.message);
