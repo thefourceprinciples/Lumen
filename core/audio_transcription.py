@@ -12,7 +12,7 @@ from typing import Protocol
 
 MAX_AUDIO_BYTES = 10 * 1024 * 1024
 AUDIO_TYPES = {
-    "audio/webm": ("webm", lambda data: data.startswith(b"\\x1a\\x45\\xdf\\xa3")),
+    "audio/webm": ("webm", lambda data: data.startswith(b"\x1a\x45\xdf\xa3")),
     "audio/mp4": ("mp4", lambda data: len(data) >= 8 and data[4:8] == b"ftyp"),
     "audio/ogg": ("ogg", lambda data: data.startswith(b"OggS")),
     "audio/wav": ("wav", lambda data: data.startswith(b"RIFF") and data[8:12] == b"WAVE"),
