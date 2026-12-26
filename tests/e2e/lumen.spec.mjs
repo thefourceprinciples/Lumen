@@ -27,6 +27,24 @@ test('observatory boots with its original visual structure and all ten archetype
   expect(pageErrors).toEqual([]);
 });
 
+test('SPC toggle is absent and CAD Workbench opens with a bounded sample request', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+
+  await page.goto('/');
+  await expect(page.locator('#btn-spc-mode')).toHaveCount(0);
+  await page.getByRole('button', { name: 'CAD Workbench' }).click();
+
+  const dialog = page.locator('#lumen-cad-workbench');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: /CAD Workbench/ })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Load sample request' }).click();
+  await expect(dialog.locator('#lumen-cad-request')).toContainText('');
+  await expect(dialog.locator('#lumen-cad-request')).toHaveValue(/100 mm wide, 80 mm deep, and 8 mm thick/);
+
+  expect(pageErrors).toEqual([]);
+});
+
 test('local Knowledge Search finds archive records, preserves quarantine labels, and renders hostile text literally', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#lumen-research-desk')).toBeVisible();
