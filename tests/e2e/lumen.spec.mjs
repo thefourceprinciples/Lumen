@@ -39,7 +39,6 @@ test('SPC toggle is absent and CAD Workbench opens with a bounded sample request
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('heading', { name: /CAD Workbench/ })).toBeVisible();
   await dialog.getByRole('button', { name: 'Load sample request' }).click();
-  await expect(dialog.locator('#lumen-cad-request')).toContainText('');
   await expect(dialog.locator('#lumen-cad-request')).toHaveValue(/100 mm wide, 80 mm deep, and 8 mm thick/);
 
   expect(pageErrors).toEqual([]);
