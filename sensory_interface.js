@@ -182,6 +182,12 @@
       button("mic-test").textContent = "Stop microphone test";
       await refreshDevices();
       const track = micStream.getAudioTracks()[0];
+      if (track) track.addEventListener("ended", () => {
+        if (micStream && micStream.getAudioTracks().includes(track)) {
+          stopMic();
+          say("Microphone disconnected.");
+        }
+      });
       const settings = track?.getSettings ? track.getSettings() : {};
       say("Microphone stream active locally" +
         (settings.sampleRate ? " · " + settings.sampleRate + " Hz" : "") +
