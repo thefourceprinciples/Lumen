@@ -39,7 +39,7 @@ DB_PATH = os.environ.get("LUMEN_DB_PATH", "lumen_ledger.sqlite")
 
 # Runtime operations are local-only by default. Remote deployments must set a
 # dedicated bearer token; CORS is not an authentication boundary.
-_RUNTIME_PROTECTED_PATHS = {"/ledger", "/cycle", "/vision/interpret", "/hardware/step", "/hardware/status", "/atelier/veyra/example", "/atelier/veyra/evaluate"}
+_RUNTIME_PROTECTED_PATHS = {"/ledger", "/cycle", "/vision/interpret", "/vision/config", "/hardware/step", "/hardware/status", "/atelier/veyra/example", "/atelier/veyra/evaluate"}
 
 
 @app.middleware("http")
@@ -241,6 +241,14 @@ def evaluate_veyra_design(design: Dict[str, Any]) -> Dict[str, Any]:
         return run_veyra_design(design)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/vision/config")
+def vision_config() -> Dict[str, Any]:
+    """Provider disclosure only; never return credentials."""
+    model = os.environ.get("LUMEN_VISION_MODEL", "").strip()
+    return {"provider": "openai", "model": model,
+            "configured": bool(model and os.environ.get("OPENAI_API_KEY"))}
 
 
 class VisionRequest(BaseModel):

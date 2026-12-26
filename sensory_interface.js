@@ -18,7 +18,10 @@
     <p data-status role="status" aria-live="polite">Sensors off.</p>
     <video playsinline muted hidden style="width:100%;max-height:180px"></video>
     <canvas hidden style="width:100%;max-height:180px"></canvas>
-    <p>Camera preview and capture stay in this page; no image analysis or upload in v1.</p>
+    <p>Captures stay local unless you explicitly submit one for interpretation.</p>
+    <label>Vision question (optional)<textarea data-question maxlength="1000" rows="2" style="width:100%"></textarea></label>
+    <button type="button" data-action="interpret" disabled>Review &amp; submit still</button>
+    <pre data-result style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></pre>
   </details>`;
   document.body.appendChild(panel);
   const q = s => panel.querySelector(s);
@@ -26,6 +29,14 @@
   const button = a => q('[data-action="' + a + '"]');
   const say = s => { status.textContent = s; };
   let recognition = null, stream = null, utterance = null, cameraRequest = 0;
+  let captureVersion = 0, visionBusy = false;
+  const result = q("[data-result]");
+  const visionUrl = "http://127.0.0.1:5001";
+  function invalidateVision() {
+    captureVersion++;
+    button("interpret").disabled = true;
+    result.textContent = "";
+  }
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   const synth = window.speechSynthesis;
   button("listen").disabled = !Recognition;
@@ -43,6 +54,8 @@
   }
   function stopCamera() {
     cameraRequest++;
+    invalidateVision();
+    canvas.width = 0; canvas.height = 0; canvas.hidden = true;
     if (stream) stream.getTracks().forEach(t => t.stop());
     stream = null; video.srcObject = null; video.hidden = true;
     button("camera").disabled = !navigator.mediaDevices?.getUserMedia;
@@ -95,10 +108,63 @@
     canvas.width = video.videoWidth; canvas.height = video.videoHeight;
     const ctx = canvas.getContext("2d");
     if (!ctx) { say("Capture unavailable."); return; }
-    ctx.drawImage(video, 0, 0); canvas.hidden = false; say("Preview captured locally.");
+    invalidateVision();
+    ctx.drawImage(video, 0, 0); canvas.hidden = false;
+    button("interpret").disabled = visionBusy; say("Preview captured locally.");
   };
   button("clear").onclick = () => {
+    invalidateVision();
     canvas.width = 0; canvas.height = 0; canvas.hidden = true; say("Captured preview cleared.");
+  };
+  button("interpret").onclick = async () => {
+    if (visionBusy || canvas.hidden || !canvas.width) return;
+    const version = captureVersion;
+    visionBusy = true; button("interpret").disabled = true;
+    const question = q("[data-question]").value.trim();
+    try {
+      const token = window.prompt("Lumen runtime bearer token (leave blank for local-only runtime):", "");
+      if (token === null) return;
+      const headers = token ? { Authorization: "Bearer " + token } : {};
+      const configResponse = await fetch(visionUrl + "/vision/config", { headers, redirect: "error" });
+      if (!configResponse.ok) throw Error("Runtime configuration unavailable.");
+      const config = await configResponse.json();
+      if (config.provider !== "openai" || !config.configured || typeof config.model !== "string")
+        throw Error("Vision provider is not configured.");
+      if (version !== captureVersion || document.hidden) return;
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+      if (!blob || blob.size > 4194304 || canvas.width * canvas.height > 4000000)
+        throw Error("Still exceeds PNG limits. Use a lower camera resolution.");
+      const bytes = await blob.arrayBuffer();
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      const hex = Array.from(new Uint8Array(digest), x => x.toString(16).padStart(2, "0")).join("");
+      const encoded = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(",")[1]);
+        reader.onerror = reject; reader.readAsDataURL(blob);
+      });
+      if (version !== captureVersion || document.hidden) return;
+      if (!window.confirm("Send this captured image and question to OpenAI (" + config.model +
+          ") through the local Lumen runtime for unverified interpretation?")) return;
+      const response = await fetch(visionUrl + "/vision/interpret", {
+        method: "POST", redirect: "error",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ image_base64: encoded, image_sha256: hex, question,
+          consent: true, provider: "openai" })
+      });
+      if (!response.ok) throw Error("Vision request failed (HTTP " + response.status + ").");
+      const data = await response.json();
+      if (version !== captureVersion || document.hidden) return;
+      if (data.status !== "INTERPRETED_UNVERIFIED" || data.image_sha256 !== hex ||
+          data.provider !== config.provider || data.model !== config.model)
+        throw Error("Unexpected vision response.");
+      result.textContent = "UNVERIFIED interpretation\nSHA-256: " + hex + "\n" + data.interpretation;
+      say("Interpretation received. Not verified evidence.");
+    } catch (e) {
+      if (version === captureVersion) say("Vision unavailable: " + e.message);
+    } finally {
+      visionBusy = false;
+      button("interpret").disabled = canvas.hidden || !canvas.width;
+    }
   };
   button("speak").onclick = () => {
     if (!synth || !window.SpeechSynthesisUtterance) return;
