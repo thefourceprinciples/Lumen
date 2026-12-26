@@ -125,6 +125,5 @@ def transcribe_openai(audio: bytes, media_type: str, *, client=None,
     adapter = OpenAITranscriptionProvider(client=client)
     if model is not None:
         # Explicit model injection is limited to this compatibility helper.
-        original = adapter.model_name
         adapter.model_name = lambda: model
     return adapter.transcribe(audio, media_type)
