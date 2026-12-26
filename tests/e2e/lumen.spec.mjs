@@ -166,7 +166,7 @@ test('destination navigation opens the existing Research, Workbench, and Governa
   await page.getByRole('button', { name: /Research/ }).click();
   await expect(page.locator('#lumen-investigation-question')).toBeFocused();
 
-  await page.getByRole('button', { name: /Workbench/ }).click();
+  await page.locator('[data-lumen-destination="workbench"]').click();
   expect(await page.evaluate(() => window.LUMEN_STATE.allToolsOpen)).toBe(true);
 
   await page.getByRole('button', { name: /Governance/ }).click();
