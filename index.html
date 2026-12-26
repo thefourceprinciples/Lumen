@@ -460,6 +460,7 @@
     <button type="button" data-lumen-destination="knowledge">ᛟ Knowledge</button>
     <button type="button" data-lumen-destination="research">ᚠ Research</button>
     <button type="button" data-lumen-destination="workbench">ᚱ Workbench</button>
+    <button type="button" id="btn-open-cad-workbench" aria-label="CAD Workbench" onclick="window.openCadWorkbench && window.openCadWorkbench()">CAD Workbench</button>
     <button type="button" data-lumen-destination="governance">ᚷ Governance</button>
   </nav>
   <main>
@@ -537,7 +538,6 @@
         <button onclick="openAlmanacViewer()">Farmer's Almanac</button>
         <button onclick="exportSessionLog()">Export Δ-Ledger (.md)</button>
         <button onclick="loadSampleOpsAudit()">Demo Ops Audit</button>
-        <button type="button" id="btn-open-cad-workbench" onclick="window.openCadWorkbench && window.openCadWorkbench()">CAD Workbench</button>
       <button type="button" id="btn-parse-file" onclick="const fi=document.getElementById('file-input'); if(fi){fi.value=''; fi.click();}">Parse File</button>
         <input type="file" id="file-input" accept=".txt,.md,.json,.csv,.stl,text/plain,text/markdown,application/json,model/stl,application/sla" style="position:fixed;left:-9999px;width:1px;height:1px;opacity:0;" onchange="window.handleFileUpload && window.handleFileUpload(event)" />
       </div>
