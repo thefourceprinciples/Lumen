@@ -33,7 +33,7 @@ test('SPC toggle is absent and CAD Workbench opens with a bounded sample request
 
   await page.goto('/');
   await expect(page.locator('#btn-spc-mode')).toHaveCount(0);
-  await page.getByRole('button', { name: 'CAD Workbench' }).click();
+  await page.locator('#btn-open-cad-workbench').click();
 
   const dialog = page.locator('#lumen-cad-workbench');
   await expect(dialog).toBeVisible();
