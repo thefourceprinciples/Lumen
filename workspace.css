@@ -45,7 +45,6 @@
 #lumen-save-status[data-kind="warning"] { color:#fbbf24; }
 #lumen-save-status[data-kind="error"] { color:#fb7185; }
 @media (max-width:760px) {
-  #lumen-research-desk { max-height:46%; }
   .desk-actions button { flex:1 1 auto; }
 }
 
