@@ -221,15 +221,17 @@
     if (recordingTimer) { clearTimeout(recordingTimer); recordingTimer = null; }
     if (recorder && recorder.state !== "inactive") {
       recorder.onstop = () => {
-        const activeRecorder = recorder;
         recorder = null;
         releaseRecordingStream();
         if (recordingDiscardRequested || recordingLimitExceeded) {
+          const wasDiscardRequested = recordingDiscardRequested;
+          const wasLimitExceeded = recordingLimitExceeded;
           recordingChunks = [];
           clearRecordingBlob();
           recordingDiscardRequested = false;
           recordingLimitExceeded = false;
-          setRecordingStatus(recordingDiscardRequested ? "Recording discarded." : "Recording discarded because the 10 MiB limit was exceeded.");
+          setRecordingStatus(wasLimitExceeded ? "Recording discarded because the 10 MiB limit was exceeded." :
+            (wasDiscardRequested ? "Recording discarded." : "Recording discarded."));
           return;
         }
         const blob = new Blob(recordingChunks, { type: recordingMime });
@@ -255,6 +257,7 @@
       releaseRecordingStream();
       if (recordingDiscardRequested || discard) { recordingChunks = []; clearRecordingBlob(); }
       recordingDiscardRequested = false;
+      recordingLimitExceeded = false;
     }
     button("record-start").disabled = false;
     button("record-stop").disabled = true;
