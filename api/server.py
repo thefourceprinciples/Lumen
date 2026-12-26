@@ -17,7 +17,9 @@ from core.ledger import LumenLedger
 from core.kernel import LumenKernel
 from core.model_provider import build_model_cognizer
 from core.vision_observation import interpret_openai, MAX_IMAGE_BYTES
-from core.audio_transcription import transcribe_openai, MAX_AUDIO_BYTES
+from core.audio_transcription import (
+    MAX_AUDIO_BYTES, get_audio_provider_config, transcribe_with_provider,
+)
 from core.vitals_evaluator import compute_vitals
 from hardware.actuator_dispatch import HardwareActuatorDispatch
 from core.file_ingest import IngestError, MAX_UPLOAD_BYTES, process_file_path
@@ -284,9 +286,7 @@ def interpret_vision(req: VisionRequest) -> Dict[str, Any]:
 @app.get("/audio/config")
 def audio_config() -> Dict[str, Any]:
     """Provider disclosure only; never return credentials."""
-    model = os.environ.get("LUMEN_AUDIO_MODEL", "").strip()
-    return {"provider": "openai", "model": model,
-            "configured": bool(model and os.environ.get("OPENAI_API_KEY"))}
+    return get_audio_provider_config()
 
 
 class AudioTranscriptionRequest(BaseModel):
@@ -299,7 +299,8 @@ class AudioTranscriptionRequest(BaseModel):
         "audio/mpeg", "audio/flac"
     ]
     consent: StrictBool = False
-    provider: Literal["openai"]
+    provider: str = Field(..., min_length=1, max_length=64,
+                          pattern=r"^[a-z][a-z0-9_-]*$")
 
 
 @app.post("/audio/transcribe")
@@ -317,7 +318,7 @@ def transcribe_audio(req: AudioTranscriptionRequest) -> Dict[str, Any]:
     if not hmac.compare_digest(hashlib.sha256(audio).hexdigest(), req.audio_sha256):
         raise HTTPException(status_code=422, detail="Audio digest mismatch.")
     try:
-        return transcribe_openai(audio, req.media_type)
+        return transcribe_with_provider(audio, req.media_type, provider=req.provider)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail="Invalid or unsupported audio.") from exc
     except Exception as exc:
