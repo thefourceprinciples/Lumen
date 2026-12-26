@@ -340,11 +340,14 @@
       const configResponse = await fetch(visionUrl + "/audio/config", { headers, redirect: "error" });
       if (!configResponse.ok) throw Error("Transcription configuration unavailable.");
       const config = await configResponse.json();
-      if (config.provider !== "openai" || !config.configured ||
-          typeof config.model !== "string" || !config.model)
-        throw Error("Transcription provider is not configured on the local runtime.");
-      if (!window.confirm("Submit this " + recordingBlob.size + "-byte recording to OpenAI (" +
-          config.model + ") through the Lumen runtime for transcription?")) return;
+      if (typeof config.provider !== "string" || !/^[a-z][a-z0-9_-]*$/.test(config.provider) ||
+          !config.configured || typeof config.model !== "string" || !config.model ||
+          !Array.isArray(config.available_providers) ||
+          !config.available_providers.includes(config.provider))
+        throw Error("The selected transcription provider is unsupported or not configured on the local runtime.");
+      if (!window.confirm("Submit this " + recordingBlob.size + "-byte recording to " +
+          config.provider + " (" + config.model +
+          ") through the Lumen runtime for transcription?")) return;
       const bytes = await recordingBlob.arrayBuffer();
       const hash = await crypto.subtle.digest("SHA-256", bytes);
       const hex = Array.from(new Uint8Array(hash), x => x.toString(16).padStart(2, "0")).join("");
@@ -358,7 +361,7 @@
         method: "POST", redirect: "error",
         headers: { ...headers, "Content-Type": "application/json" },
         body: JSON.stringify({ audio_base64: encoded, audio_sha256: hex,
-          media_type: acceptedType, consent: true, provider: "openai" })
+          media_type: acceptedType, consent: true, provider: config.provider })
       });
       if (!response.ok) throw Error("Transcription request failed (HTTP " + response.status + ").");
       const data = await response.json();
@@ -380,7 +383,7 @@
       recordingBusy = false;
     }
   };
-  audioConfigText.textContent = "Provider adapter: OpenAI · Runtime configuration is checked before submission · Audio is transmitted only after explicit confirmation.";
+  audioConfigText.textContent = "Provider adapter is selected by the local runtime · Availability is checked before submission · Audio is transmitted only after explicit confirmation.";
 
   button("mic-test").onclick = async () => {
     if (micStream) { stopMic(); say("Microphone test stopped."); return; }
