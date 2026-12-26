@@ -6,7 +6,11 @@
   panel.setAttribute("aria-label", "Lumen sensory interface");
   panel.style.cssText = "position:fixed;bottom:12px;right:12px;z-index:1000;max-width:min(390px,92vw);max-height:78vh;overflow:auto;background:#18202b;color:#fff;border:1px solid #64748b;border-radius:12px;padding:12px;font:14px/1.4 system-ui;box-shadow:0 4px 18px #0005";
   panel.innerHTML = `<details><summary style="cursor:pointer;font-weight:600">Lumen · Sensory console</summary>
-    <p>Microphone and camera are off until activated. Speech recognition may use a browser-operated online service. Do not dictate sensitive information.</p>
+    <p>Microphone and camera are off until activated. Speech recognition may use a browser-operated online service. Dictation uses the browser/OS default microphone; the selector below is for a separate local microphone test. Do not dictate sensitive information.</p>
+    <p data-capabilities>Checking host media capabilities…</p>
+    <label>Camera input<select data-camera-device style="width:100%"></select></label>
+    <label>Microphone input<select data-microphone-device style="width:100%"></select></label>
+    <button type="button" data-action="mic-test">Test microphone</button>
     <p>Voice text is placed in the prompt for review, never sent automatically.</p>
     <button type="button" data-action="listen">Start dictation</button>
     <button type="button" data-action="stop">Stop all</button>
@@ -38,7 +42,7 @@
   const status = q("[data-status]"), video = q("video"), canvas = q("canvas");
   const button = a => q('[data-action="' + a + '"]');
   const say = s => { status.textContent = s; };
-  let recognition = null, stream = null, utterance = null, cameraRequest = 0;
+  let recognition = null, stream = null, micStream = null, utterance = null, cameraRequest = 0;
   let captureVersion = 0, visionBusy = false;
   let primaryRecord = null, primaryRecordSha = null, derivedRecord = null, derivedRecordSha = null;
   const reviews = [];
@@ -103,6 +107,44 @@
     result.textContent = "";
     updateEvidence();
   }
+  const media = window.LumenMediaCapabilities;
+  const capabilities = media ? media.supported() : {};
+  const capabilityText = q("[data-capabilities]");
+  if (capabilityText) capabilityText.textContent = "Host: " +
+    (capabilities.secure_context ? "secure context" : "insecure context") +
+    " · Camera: " + (capabilities.camera ? "available" : "unavailable") +
+    " · Microphone: " + (capabilities.microphone ? "available" : "unavailable") +
+    " · Dictation: " + (capabilities.speech_recognition ? "available" : "unavailable") +
+    " · Speech output: " + (capabilities.speech_synthesis ? "available" : "unavailable");
+  async function refreshDevices() {
+    if (!media) return;
+    try {
+      const devices = await media.enumerate();
+      for (const [kind, selector, label] of [
+        ["videoinput", q("[data-camera-device]"), "Camera"],
+        ["audioinput", q("[data-microphone-device]"), "Microphone"]
+      ]) {
+        const selected = selector.value;
+        selector.replaceChildren();
+        const defaults = document.createElement("option");
+        defaults.value = "";
+        defaults.textContent = "System default " + label.toLowerCase();
+        selector.appendChild(defaults);
+        devices.filter(device => device.kind === kind).forEach((device, index) => {
+          const option = document.createElement("option");
+          option.value = device.device_id;
+          option.textContent = device.label || label + " " + (index + 1);
+          selector.appendChild(option);
+        });
+        if ([...selector.options].some(option => option.value === selected)) selector.value = selected;
+      }
+    } catch (error) {
+      say("Could not enumerate media devices: " + error.message);
+    }
+  }
+  refreshDevices();
+  if (navigator.mediaDevices?.addEventListener)
+    navigator.mediaDevices.addEventListener("devicechange", refreshDevices);
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   const synth = window.speechSynthesis;
   button("listen").disabled = !Recognition;
@@ -113,6 +155,8 @@
   button("revoke").disabled = true;
   if (!Recognition) say("Dictation unavailable in this browser.");
   function stopMic() {
+    if (micStream) { media?.stop(micStream); micStream = null; }
+    if (button("mic-test")) button("mic-test").textContent = "Test microphone";
     if (recognition) {
       const r = recognition; recognition = null;
       r.onresult = null; r.onend = null; r.onerror = null;
@@ -124,12 +168,35 @@
     cameraRequest++;
     invalidateVision();
     canvas.width = 0; canvas.height = 0; canvas.hidden = true;
-    if (stream) stream.getTracks().forEach(t => t.stop());
+    if (stream) (media ? media.stop(stream) : stream.getTracks().forEach(t => t.stop()));
     stream = null; video.srcObject = null; video.hidden = true;
     button("camera").disabled = !navigator.mediaDevices?.getUserMedia;
     button("capture").disabled = true;
   }
   function stopSpeech() { if (synth) synth.cancel(); utterance = null; }
+  button("mic-test").onclick = async () => {
+    if (micStream) { stopMic(); say("Microphone test stopped."); return; }
+    try {
+      micStream = media ? await media.openMicrophone(q("[data-microphone-device]").value) :
+        await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      button("mic-test").textContent = "Stop microphone test";
+      await refreshDevices();
+      const track = micStream.getAudioTracks()[0];
+      if (track) track.addEventListener("ended", () => {
+        if (micStream && micStream.getAudioTracks().includes(track)) {
+          stopMic();
+          say("Microphone disconnected.");
+        }
+      });
+      const settings = track?.getSettings ? track.getSettings() : {};
+      say("Microphone stream active locally" +
+        (settings.sampleRate ? " · " + settings.sampleRate + " Hz" : "") +
+        ". Not recorded or transmitted.");
+    } catch (error) {
+      stopMic();
+      say("Microphone unavailable: " + error.message);
+    }
+  };
   button("listen").onclick = () => {
     if (!Recognition || recognition) return;
     stopSpeech();
@@ -150,7 +217,7 @@
     };
     r.onerror = e => { if (recognition === r) { stopMic(); say("Dictation error: " + e.error); } };
     r.onend = () => { if (recognition === r) { stopMic(); say("Dictation ended. Review prompt."); } };
-    try { r.start(); button("listen").disabled = true; say("Microphone listening…"); }
+    try { r.start(); button("listen").disabled = true; say("Dictation listening through the browser/OS default microphone…"); }
     catch (e) { stopMic(); say("Could not start dictation: " + e.message); }
   };
   button("camera").onclick = async () => {
@@ -158,12 +225,12 @@
     const request = ++cameraRequest;
     button("camera").disabled = true;
     try {
-      const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      const s = media ? await media.openCamera(q("[data-camera-device]").value) : await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
       if (request !== cameraRequest) { s.getTracks().forEach(t => t.stop()); return; }
       stream = s; video.srcObject = s; video.hidden = false;
       await video.play();
       if (request !== cameraRequest) return;
-      button("capture").disabled = false; say("Camera active. Preview only.");
+      button("capture").disabled = false; await refreshDevices(); say("Camera active. Preview only.");
       s.getVideoTracks().forEach(t => t.addEventListener("ended", () => {
         if (stream === s) { stopCamera(); say("Camera ended."); }
       }));

@@ -14,7 +14,7 @@ test('visual evidence workflow captures, submits with explicit consent, reviews,
     }
   });
 
-  await context.grantPermissions(['camera']);
+  await context.grantPermissions(['camera', 'microphone']);
   await page.route('http://127.0.0.1:5001/vision/config', route => route.fulfill({
     status: 200,
     contentType: 'application/json',
@@ -42,6 +42,12 @@ test('visual evidence workflow captures, submits with explicit consent, reviews,
   await panel.locator('summary').click();
 
   await expect(panel.locator('[data-action="interpret"]')).toBeDisabled();
+  await expect(panel.locator('[data-camera-device] option').first()).toContainText('System default camera');
+  await expect(panel.locator('[data-microphone-device] option').first()).toContainText('System default microphone');
+  await panel.locator('[data-action="mic-test"]').click();
+  await expect(panel.locator('[data-status]')).toContainText('Microphone stream active locally');
+  await panel.locator('[data-action="mic-test"]').click();
+  await expect(panel.locator('[data-status]')).toContainText('Microphone test stopped.');
   await panel.locator('[data-action="camera"]').click();
   await expect(panel.locator('video')).toBeVisible();
   await expect.poll(() => panel.locator('video').evaluate(video => video.videoWidth)).toBeGreaterThan(0);
