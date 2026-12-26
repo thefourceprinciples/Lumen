@@ -17,7 +17,7 @@ No single stem-cell hierarchy is assumed. The selected studies include evidence 
 
 ### P-001 — Neutral competition and clonal drift in crypts
 
-**Reference:** Snippert H.J. et al. (2010). “Intestinal Crypt Homeostasis Results from Neutral Competition between Symmetrically Dividing Lgr5 Stem Cells.” *Cell* 143(<table>).
+**Reference:** Snippert H.J. et al. (2010). “Intestinal Crypt Homeostasis Results from Neutral Competition between Symmetrically Dividing Lgr5 Stem Cells.” *Cell* 143.
 DOI: https://doi.org/10.1016/j.cell.2010.09.016
 
 **Methods / evidence type:** Multicolor genetic lineage tracing and quantitative analysis of clonal dynamics in mouse intestinal crypts.
