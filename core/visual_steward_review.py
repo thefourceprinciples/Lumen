@@ -28,7 +28,8 @@ def validate_review(record, *, target_sha256):
     if record["target_sha256"] != target_sha256:
         raise ValueError("Review target mismatch.")
     _text(record["actor_id"], 200)
-    if record["decision"] not in DECISIONS:
+    decision = record["decision"]
+    if not isinstance(decision, str) or decision not in DECISIONS:
         raise ValueError("Invalid review decision.")
     _text(record["rationale"], 4000)
     _time(record["reviewed_at"])
@@ -48,7 +49,10 @@ def validate_revocation(record, *, prior_review, prior_review_sha256):
         raise ValueError("Invalid revocation type.")
     _digest(prior_review_sha256)
     _digest(record["prior_review_sha256"])
-    expected = review_digest(prior_review, target_sha256=prior_review["target_sha256"])
+    if not isinstance(prior_review, dict) or "target_sha256" not in prior_review:
+        raise ValueError("Invalid prior review record.")
+    expected = review_digest(
+        prior_review, target_sha256=prior_review["target_sha256"])
     if expected != prior_review_sha256 or record["prior_review_sha256"] != expected:
         raise ValueError("Prior review reference mismatch.")
     _text(record["actor_id"], 200)
