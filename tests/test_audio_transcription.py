@@ -86,7 +86,7 @@ def test_audio_route_requires_consent_and_matching_digest(monkeypatch):
 def test_audio_route_returns_transcript_and_sanitizes_provider_errors(monkeypatch):
     monkeypatch.delenv("LUMEN_API_TOKEN", raising=False)
     client = TestClient(app, client=("127.0.0.1", 1234))
-    with patch("api.server.transcribe_openai") as provider:
+    with patch("api.server.transcribe_with_provider") as provider:
         provider.return_value = {"status": "TRANSCRIBED_UNVERIFIED", "transcript": "hello"}
         response = client.post("/audio/transcribe", json=_payload())
         assert response.status_code == 200
@@ -99,6 +99,7 @@ def test_audio_route_returns_transcript_and_sanitizes_provider_errors(monkeypatc
 
 def test_audio_config_discloses_provider_without_credentials(monkeypatch):
     monkeypatch.delenv("LUMEN_API_TOKEN", raising=False)
+    monkeypatch.setenv("LUMEN_AUDIO_PROVIDER", "openai")
     monkeypatch.setenv("LUMEN_AUDIO_MODEL", "test-model")
     monkeypatch.setenv("OPENAI_API_KEY", "secret-never-return")
     client = TestClient(app, client=("127.0.0.1", 1234))
