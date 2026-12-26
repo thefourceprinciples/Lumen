@@ -31,13 +31,14 @@ def test_review_digest_stable_and_bound():
 
 @pytest.mark.parametrize("field,value", [
     ("actor_id", ""), ("decision", "REVOKE"), ("decision", []),
-    ("rationale", ""), ("reviewed_at", "tomorrow"),
-    ("policy_ref", ""), ("target_sha256", "bad"),
+    ("decision", {}), ("decision", None), ("rationale", ""),
+    ("reviewed_at", "tomorrow"), ("policy_ref", ""),
+    ("target_sha256", "bad"),
 ])
 def test_review_rejects_invalid(field, value):
     r = review()
     r[field] = value
-    with pytest.raises((ValueError, TypeError)):
+    with pytest.raises(ValueError):
         validate_review(r, target_sha256="a" * 64)
 
 
@@ -67,6 +68,15 @@ def test_revocation_rejects_wrong_prior_and_bad_reason():
     v["reason"] = ""
     with pytest.raises(ValueError):
         validate_revocation(v, prior_review=r, prior_review_sha256=digest)
+
+
+@pytest.mark.parametrize("prior_review", [None, [], {}, {"target_sha256": "bad"}])
+def test_revocation_rejects_malformed_prior_review(prior_review):
+    digest = "a" * 64
+    v = revocation(review(), digest)
+    with pytest.raises(ValueError):
+        validate_revocation(v, prior_review=prior_review,
+                            prior_review_sha256=digest)
 
 
 def test_revocation_rejects_unknown_fields():
