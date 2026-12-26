@@ -3,7 +3,7 @@
 **Mandate ID:** `LKI-INV-001`  
 **Title:** Conditions for Cooperative Integrity in Living Systems  
 **Version:** 0.1.0  
-**Status:** PROPOSED — AWAITING HUMAN AUTHORIZATION  
+**Status:** APPROVED FOR RESEARCH — HUMAN AUTHORIZATION RECORDED  
 **Record class:** Research mandate proposal; not an approved protocol  
 **Prepared:** 2026-12-25
 
@@ -86,7 +86,7 @@ These are comparison classes, not mutually exclusive universal theories.
 | WP-005 | Simulator capability audit | Traceable mapping of model variables to biological concepts, omissions, and testability |
 | WP-006 | Computational experiments | Reproducible runs, controls, sensitivity results, negative results, and limitations |
 
-WP-002 through WP-006 are **not authorized to begin as active research work** until this mandate is reviewed and approved. Preparatory discussion does not constitute approval.
+WP-002 through WP-006 are authorized to proceed within the scope and safeguards of this mandate. Any expansion into excluded activities requires a separate authorization.
 
 ## 8. Evidence and provenance rules
 
@@ -145,11 +145,9 @@ A finding of “no added value,” “insufficient evidence,” or “question r
 
 ## 13. Human authorization record
 
-**Decision:** PENDING  
-**Decision-maker:** PENDING  
-**Decision date:** PENDING  
-**Approved version / digest:** PENDING  
-**Conditions or amendments:** PENDING  
-**Review record:** PENDING
-
-Until this section is completed by the authorized human steward, this document remains a proposal and must not be represented as an approved research mandate.
+**Decision:** APPROVED FOR RESEARCH  
+**Decision-maker:** Human steward (explicit approval in ChatGPT conversation)  
+**Decision date:** 2026-12-25  
+**Approved version:** 0.1.0 (scope-limited; repository record pending merge)  
+**Conditions or amendments:** Approval is limited to literature/evidence review, operational definition work, model comparison, simulator audit, and bounded computational research as described above. No human/animal, clinical, or wet-lab work is authorized. No changes to simulator behavior are authorized by this approval.  
+**Review record:** User instruction “lets do it!” in response to the request to decide whether to approve, amend, hold, or reject the mandate. This records authorization to conduct the research, not approval of any future scientific conclusion or implementation.
