@@ -26,6 +26,9 @@ test('observatory boots with its original visual structure and all ten archetype
   await expect(page.locator('.panel-right .curator-bar')).toHaveCount(0);
   await expect(page.locator('.panel-right .scholar-bar')).toHaveCount(0);
   await expect(page.locator('#prompt-input')).toBeHidden();
+  await expect(page.locator('#btn-open-cad-workbench')).toHaveCount(0);
+  await expect(page.locator('#lumen-open-cad')).toHaveCount(1);
+  await expect(page.locator('.panel-right textarea:visible')).toHaveCount(1);
   await expect(page.locator('#lumen-investigation-question')).toBeVisible();
   await expect(page.locator('#lumen-destination-nav button')).toHaveCount(5);
   await expect(page.locator('#persona-select option')).toHaveCount(10);
@@ -56,7 +59,7 @@ test('CAD workbench validates a model proposal and renders the parametric mesh',
   await page.goto('/');
   await page.waitForFunction(() => Boolean(window.LumenCadStage?.buildParametricSpec));
 
-  await page.locator('#btn-open-cad-workbench').click();
+  await page.locator('#lumen-open-cad').click();
   const dialog = page.locator('#lumen-cad-workbench');
   await expect(dialog).toBeVisible();
   await dialog.locator('#lumen-cad-request').fill('Create the standard test mounting plate.');
