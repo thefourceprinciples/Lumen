@@ -11,7 +11,19 @@
     <label>Camera input<select data-camera-device style="width:100%"></select></label>
     <label>Microphone input<select data-microphone-device style="width:100%"></select></label>
     <button type="button" data-action="mic-test">Test microphone</button>
-    <p>Voice text is placed in the prompt for review, never sent automatically.</p>
+    <hr style="border-color:#64748b;margin:10px 0">
+    <h3 style="font-size:14px">Recorded dictation · selected microphone</h3>
+    <p>Recording stays in this page's memory until discarded or explicitly submitted. Maximum 60 seconds and 10 MiB. Submission sends audio to the configured transcription provider.</p>
+    <p data-audio-config>Checking transcription provider…</p>
+    <button type="button" data-action="record-start">Start recording</button>
+    <button type="button" data-action="record-stop" disabled>Stop recording</button>
+    <button type="button" data-action="record-discard" disabled>Discard recording</button>
+    <button type="button" data-action="record-submit" disabled>Submit audio for transcription</button>
+    <p data-recording-status role="status" aria-live="polite">No recording.</p>
+    <audio data-audio-preview controls hidden style="width:100%"></audio>
+    <pre data-transcript aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+    <p>Transcription is unverified. The returned text is placed in the prompt for your review, never sent automatically.</p>
+    <p>Voice text from browser-native speech recognition is a separate feature and may use the browser/OS default microphone.</p>
     <button type="button" data-action="listen">Start dictation</button>
     <button type="button" data-action="stop">Stop all</button>
     <button type="button" data-action="speak">Read latest Lumen reply</button>
@@ -43,6 +55,9 @@
   const button = a => q('[data-action="' + a + '"]');
   const say = s => { status.textContent = s; };
   let recognition = null, stream = null, micStream = null, utterance = null, cameraRequest = 0;
+  let recorder = null, recordingStream = null, recordingChunks = [], recordingBlob = null;
+  let recordingMime = "", recordingStartedAt = 0, recordingTimer = null, recordingUrl = null;
+  let recordingBusy = false;
   let captureVersion = 0, visionBusy = false;
   let primaryRecord = null, primaryRecordSha = null, derivedRecord = null, derivedRecordSha = null;
   const reviews = [];
@@ -50,6 +65,12 @@
   const evidence = q("[data-evidence]");
   const history = q("[data-history]");
   const visionUrl = "http://127.0.0.1:5001";
+  const audioPreview = q("[data-audio-preview]");
+  const recordingStatus = q("[data-recording-status]");
+  const transcriptOutput = q("[data-transcript]");
+  const audioConfigText = q("[data-audio-config]");
+  const MAX_RECORDING_MS = 60000;
+  const MAX_RECORDING_BYTES = 10 * 1024 * 1024;
 
   function canonical(value) {
     if (Array.isArray(value)) return value.map(canonical);
@@ -174,6 +195,182 @@
     button("capture").disabled = true;
   }
   function stopSpeech() { if (synth) synth.cancel(); utterance = null; }
+  function setRecordingStatus(message) {
+    if (recordingStatus) recordingStatus.textContent = message;
+  }
+  function releaseRecordingStream() {
+    if (recordingStream) {
+      if (media) media.stop(recordingStream);
+      else recordingStream.getTracks().forEach(track => track.stop());
+      recordingStream = null;
+    }
+  }
+  function clearRecordingBlob() {
+    recordingBlob = null;
+    recordingMime = "";
+    if (recordingUrl) URL.revokeObjectURL(recordingUrl);
+    recordingUrl = null;
+    audioPreview.removeAttribute("src");
+    audioPreview.hidden = true;
+    button("record-submit").disabled = true;
+    button("record-discard").disabled = true;
+  }
+  function stopRecording(discard = false) {
+    if (recordingTimer) { clearTimeout(recordingTimer); recordingTimer = null; }
+    if (recorder && recorder.state !== "inactive") {
+      recorder.onstop = () => {
+        const activeRecorder = recorder;
+        recorder = null;
+        releaseRecordingStream();
+        if (discard) {
+          recordingChunks = [];
+          clearRecordingBlob();
+          setRecordingStatus("Recording discarded.");
+          return;
+        }
+        const blob = new Blob(recordingChunks, { type: recordingMime });
+        recordingChunks = [];
+        if (!blob.size || blob.size > MAX_RECORDING_BYTES) {
+          clearRecordingBlob();
+          setRecordingStatus("Recording rejected: empty audio or size limit exceeded.");
+          return;
+        }
+        recordingBlob = blob;
+        recordingUrl = URL.createObjectURL(blob);
+        audioPreview.src = recordingUrl;
+        audioPreview.hidden = false;
+        button("record-discard").disabled = false;
+        button("record-submit").disabled = false;
+        const seconds = Math.max(1, Math.round((Date.now() - recordingStartedAt) / 1000));
+        setRecordingStatus("Recording ready for review · " + seconds + " seconds · " +
+          blob.size + " bytes · " + recordingMime + ". Not submitted.");
+      };
+      recorder.stop();
+    } else {
+      recorder = null;
+      releaseRecordingStream();
+      if (discard) { recordingChunks = []; clearRecordingBlob(); }
+    }
+    button("record-start").disabled = false;
+    button("record-stop").disabled = true;
+  }
+  function supportedRecordingType() {
+    if (!window.MediaRecorder) return "";
+    const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus", "audio/ogg"];
+    return candidates.find(type => MediaRecorder.isTypeSupported(type)) || "";
+  }
+  button("record-start").disabled = !media || !window.MediaRecorder || !capabilities.microphone;
+  button("record-stop").onclick = () => stopRecording(false);
+  button("record-discard").onclick = () => {
+    stopRecording(true);
+    setRecordingStatus("Recording discarded locally.");
+  };
+  button("record-start").onclick = async () => {
+    if (recorder || recordingBusy || !window.MediaRecorder) return;
+    const preferredType = supportedRecordingType();
+    if (!preferredType) { setRecordingStatus("This browser exposes no supported recording format."); return; }
+    recordingBusy = true;
+    button("record-start").disabled = true;
+    try {
+      recordingStream = media
+        ? await media.openMicrophone(q("[data-microphone-device]").value)
+        : await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      const options = preferredType ? { mimeType: preferredType } : {};
+      recorder = new MediaRecorder(recordingStream, options);
+      recordingChunks = [];
+      clearRecordingBlob();
+      recordingMime = preferredType.split(";")[0];
+      recorder.ondataavailable = event => {
+        if (!event.data || !event.data.size) return;
+        const currentSize = recordingChunks.reduce((sum, chunk) => sum + chunk.size, 0);
+        if (currentSize + event.data.size > MAX_RECORDING_BYTES) {
+          setRecordingStatus("10 MiB limit reached; stopping recording.");
+          stopRecording(false);
+          return;
+        }
+        recordingChunks.push(event.data);
+      };
+      recorder.onerror = () => {
+        stopRecording(true);
+        setRecordingStatus("Recording failed; captured audio discarded.");
+      };
+      recorder.start(500);
+      recordingStartedAt = Date.now();
+      button("record-stop").disabled = false;
+      setRecordingStatus("Recording from selected microphone. Maximum 60 seconds.");
+      recordingTimer = setTimeout(() => {
+        if (recorder && recorder.state === "recording") {
+          setRecordingStatus("60-second limit reached; finalizing recording.");
+          stopRecording(false);
+        }
+      }, MAX_RECORDING_MS);
+    } catch (error) {
+      releaseRecordingStream();
+      recorder = null;
+      button("record-start").disabled = false;
+      setRecordingStatus("Could not start recording: " + error.message);
+    } finally {
+      recordingBusy = false;
+    }
+  };
+  button("record-submit").onclick = async () => {
+    if (!recordingBlob || recordingBusy) return;
+    const mime = recordingMime.toLowerCase();
+    const acceptedType = mime.startsWith("audio/webm") ? "audio/webm" :
+      mime.startsWith("audio/mp4") ? "audio/mp4" :
+      mime.startsWith("audio/ogg") ? "audio/ogg" : "";
+    if (!acceptedType) { setRecordingStatus("The recorded format is not accepted by the transcription endpoint."); return; }
+    recordingBusy = true;
+    button("record-submit").disabled = true;
+    try {
+      const configResponse = await fetch(visionUrl + "/audio/config", { redirect: "error" });
+      if (!configResponse.ok) throw Error("Transcription configuration unavailable.");
+      const config = await configResponse.json();
+      if (config.provider !== "openai" || !config.configured ||
+          typeof config.model !== "string" || !config.model)
+        throw Error("Transcription provider is not configured on the local runtime.");
+      const token = window.prompt("Lumen runtime bearer token (leave blank for local-only runtime):", "");
+      if (token === null) return;
+      if (!window.confirm("Submit this " + recordingBlob.size + "-byte recording to OpenAI (" +
+          config.model + ") through the Lumen runtime for transcription?")) return;
+      const bytes = await recordingBlob.arrayBuffer();
+      const hash = await crypto.subtle.digest("SHA-256", bytes);
+      const hex = Array.from(new Uint8Array(hash), x => x.toString(16).padStart(2, "0")).join("");
+      const encoded = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(",")[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(recordingBlob);
+      });
+      const response = await fetch(visionUrl + "/audio/transcribe", {
+        method: "POST", redirect: "error",
+        headers: { ...(token ? { Authorization: "Bearer " + token } : {}),
+          "Content-Type": "application/json" },
+        body: JSON.stringify({ audio_base64: encoded, audio_sha256: hex,
+          media_type: acceptedType, consent: true, provider: "openai" })
+      });
+      if (!response.ok) throw Error("Transcription request failed (HTTP " + response.status + ").");
+      const data = await response.json();
+      if (data.status !== "TRANSCRIBED_UNVERIFIED" || data.audio_sha256 !== hex ||
+          data.provider !== config.provider || data.model !== config.model ||
+          typeof data.transcript !== "string" || !data.transcript.trim())
+        throw Error("Unexpected transcription response.");
+      transcriptOutput.textContent = "UNVERIFIED TRANSCRIPT · " + data.model + "\\n" + data.transcript;
+      const input = document.getElementById("prompt-input");
+      if (!input) throw Error("Prompt input unavailable; transcript remains displayed for copying.");
+      input.value += (input.value ? " " : "") + data.transcript.trim();
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      setRecordingStatus("Transcription complete. Text added to prompt for review; not sent.");
+      clearRecordingBlob();
+    } catch (error) {
+      setRecordingStatus("Transcription unavailable: " + error.message);
+      button("record-submit").disabled = !recordingBlob;
+    } finally {
+      recordingBusy = false;
+    }
+  };
+  audioConfigText.textContent = "Provider: OpenAI · Model configured on local runtime · Audio transmitted only after explicit confirmation.";
+
   button("mic-test").onclick = async () => {
     if (micStream) { stopMic(); say("Microphone test stopped."); return; }
     try {
@@ -383,10 +580,10 @@
     synth.speak(u); say("Reading latest reply.");
   };
   button("mute").onclick = () => { stopSpeech(); say("Speech stopped."); };
-  button("stop").onclick = () => { stopMic(); stopCamera(); stopSpeech(); say("All sensors stopped."); };
-  window.addEventListener("pagehide", () => { stopMic(); stopCamera(); stopSpeech(); });
+  button("stop").onclick = () => { stopRecording(true); stopMic(); stopCamera(); stopSpeech(); say("All sensors stopped."); };
+  window.addEventListener("pagehide", () => { stopRecording(true); stopMic(); stopCamera(); stopSpeech(); });
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) { stopMic(); stopCamera(); stopSpeech(); say("Sensors stopped while page is hidden."); }
+    if (document.hidden) { stopRecording(true); stopMic(); stopCamera(); stopSpeech(); say("Sensors stopped while page is hidden."); }
   });
   updateEvidence();
 })();
