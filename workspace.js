@@ -222,6 +222,9 @@
     const legacyChat = right.querySelector('#chat-log');
     const legacyPrompt = right.querySelector('#prompt-input');
     const legacyFile = right.querySelector('#file-input');
+    const legacyToolStrip = right.querySelector('.tool-strip');
+    const legacyStackBar = right.querySelector('#curator-stack-bar');
+    const legacyScholarBar = right.querySelector('#scholar-controls');
 
     const workspace = document.createElement('section');
     workspace.id = 'lumen-research-desk';
@@ -256,6 +259,10 @@
           <button type="button" id="lumen-backup">Export backup</button>
         </div>
       </div>
+      <details class="desk-advanced-tools">
+        <summary>Specialized tools &amp; manuscript controls</summary>
+        <div id="lumen-advanced-tools"></div>
+      </details>
       <div class="desk-status-row">
         <div class="desk-source"><span>SOURCE</span><strong id="lumen-source-label">No source imported</strong><small id="lumen-source-note">Text, Markdown, JSON or CSV.</small></div>
         <div class="desk-save"><span>CHECKPOINT</span><strong id="lumen-save-status" data-kind="info">Not checkpointed</strong><small id="lumen-storage-note">Stored in this browser until exported.</small></div>
@@ -275,6 +282,14 @@
     right.replaceChildren(workspace);
     const outputMount = $('lumen-desk-output');
     if (legacyChat) outputMount.appendChild(legacyChat);
+    const advancedTools = $('lumen-advanced-tools');
+    if (legacyToolStrip) {
+      legacyToolStrip.querySelector('#btn-pipeline')?.remove();
+      legacyToolStrip.querySelector('#btn-parse-file')?.remove();
+      advancedTools.appendChild(legacyToolStrip);
+    }
+    if (legacyStackBar) advancedTools.appendChild(legacyStackBar);
+    if (legacyScholarBar) advancedTools.appendChild(legacyScholarBar);
     if (legacyPrompt) {
       legacyPrompt.hidden = true;
       legacyPrompt.setAttribute('aria-hidden', 'true');
