@@ -486,62 +486,45 @@ window.LumenCadStage = (() => {
   }
 
   function buildParametricSpec(spec = {}) {
-    const shapeType = String(spec.shape || 'plate').toLowerCase();
-    const w = Math.max(5, Number(spec.width_mm) || 140);
-    const d = Math.max(5, Number(spec.depth_mm) || 140);
-    const h = Math.max(1, Number(spec.height_mm) || 20);
-    const boreDia = Math.max(0, Number(spec.center_bore_mm) || 0);
-    const pocketXy = Math.max(0, Number(spec.pocket_square_mm) || 0);
-    const holes = Array.isArray(spec.holes) ? spec.holes : [];
-
+    if (!window.LumenCadSpec?.validate) {
+      throw new Error('Fail-closed CAD specification validator is unavailable.');
+    }
+    const checked = window.LumenCadSpec.validate(spec);
+    if (!checked.ok) {
+      throw new Error('CAD specification rejected: ' + checked.errors.join(' '));
+    }
+    const value = checked.value;
+    const width = value.width_mm;
+    const depth = value.depth_mm;
+    const height = value.height_mm;
     const outer = new THREE.Shape();
-    if (shapeType === 'cylinder' || shapeType === 'spindle') {
-      const rOut = w / 2;
-      outer.absarc(0, 0, rOut, 0, Math.PI * 2, false);
-    } else {
-      const hw = w / 2, hd = d / 2;
-      outer.moveTo(-hw, -hd);
-      outer.lineTo(hw, -hd);
-      outer.lineTo(hw, hd);
-      outer.lineTo(-hw, hd);
-      outer.closePath();
+    const halfWidth = width / 2;
+    const halfDepth = depth / 2;
+    outer.moveTo(-halfWidth, -halfDepth);
+    outer.lineTo(halfWidth, -halfDepth);
+    outer.lineTo(halfWidth, halfDepth);
+    outer.lineTo(-halfWidth, halfDepth);
+    outer.closePath();
+
+    if (value.center_bore_mm > 0) {
+      const bore = new THREE.Path();
+      bore.absarc(0, 0, value.center_bore_mm / 2, 0, Math.PI * 2, true);
+      outer.holes.push(bore);
+    }
+    for (const hole of value.holes) {
+      const path = new THREE.Path();
+      path.absarc(hole.x, hole.y, hole.dia_mm / 2, 0, Math.PI * 2, true);
+      outer.holes.push(path);
     }
 
-    if (pocketXy > 0 && pocketXy < Math.min(w, d)) {
-      const hp = pocketXy / 2;
-      const pocketPath = new THREE.Path();
-      pocketPath.moveTo(-hp, -hp);
-      pocketPath.lineTo(-hp, hp);
-      pocketPath.lineTo(hp, hp);
-      pocketPath.lineTo(hp, -hp);
-      pocketPath.closePath();
-      outer.holes.push(pocketPath);
-    } else if (boreDia > 0 && boreDia < Math.min(w, d)) {
-      const borePath = new THREE.Path();
-      borePath.absarc(0, 0, boreDia / 2, 0, Math.PI * 2, true);
-      outer.holes.push(borePath);
-    }
-
-    for (const hole of holes) {
-      const hx = Number(hole.x) || 0;
-      const hy = Number(hole.y) || 0;
-      const hr = Math.max(0.5, (Number(hole.dia_mm) || 6) / 2);
-      if (Math.abs(hx) + hr < w / 2 && Math.abs(hy) + hr < d / 2) {
-        const hPath = new THREE.Path();
-        hPath.absarc(hx, hy, hr, 0, Math.PI * 2, true);
-        outer.holes.push(hPath);
-      }
-    }
-
-    const extrudeGeom = new THREE.ExtrudeGeometry(outer, {
-      depth: h,
+    const geometry = new THREE.ExtrudeGeometry(outer, {
+      depth: height,
       bevelEnabled: false,
       curveSegments: 48,
     });
-    const nonIndexed = extrudeGeom.index ? extrudeGeom.toNonIndexed() : extrudeGeom;
-    const partName = spec.part_file || `${String(spec.part_id || 'lumen_part').toLowerCase()}.stl`;
-    activeSpecMeta = { ...spec, part_file: partName, width_mm: w, depth_mm: d, height_mm: h, center_bore_mm: boreDia, pocket_square_mm: pocketXy };
-    return mountGeometry(nonIndexed, partName);
+    const nonIndexed = geometry.index ? geometry.toNonIndexed() : geometry;
+    activeSpecMeta = { ...value };
+    return mountGeometry(nonIndexed, value.part_file);
   }
 
   const origSetForm = window.setForm;
