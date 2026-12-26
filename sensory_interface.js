@@ -369,7 +369,7 @@
       recordingBusy = false;
     }
   };
-  audioConfigText.textContent = "Provider: OpenAI · Model configured on local runtime · Audio transmitted only after explicit confirmation.";
+  audioConfigText.textContent = "Provider adapter: OpenAI · Runtime configuration is checked before submission · Audio is transmitted only after explicit confirmation.";
 
   button("mic-test").onclick = async () => {
     if (micStream) { stopMic(); say("Microphone test stopped."); return; }
