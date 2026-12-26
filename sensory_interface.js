@@ -57,7 +57,7 @@
     return value;
   }
   async function digestRecord(record) {
-    const serialized = JSON.stringify(canonical(record)).replace(/[^\\x00-\\x7F]/g, ch => "\\\\u" + ch.charCodeAt(0).toString(16).padStart(4, "0"));
+    const serialized = JSON.stringify(canonical(record)).replace(/[^\x00-\x7F]/g, ch => "\\u" + ch.charCodeAt(0).toString(16).padStart(4, "0"));
     const bytes = new TextEncoder().encode(serialized);
     const hash = await crypto.subtle.digest("SHA-256", bytes);
     return Array.from(new Uint8Array(hash), x => x.toString(16).padStart(2, "0")).join("");
