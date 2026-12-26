@@ -534,6 +534,39 @@
     }
   }
 
+  // Display the latest gate result without changing authorization or validation.
+  function showCadDiagnostics(spec, validation) {
+    const panel = document.querySelector('.panel-right');
+    const chat = document.getElementById('chat-log');
+    if (!panel || !chat) return;
+    let box = document.getElementById('cad-gate-diagnostics');
+    if (!box) {
+      box = document.createElement('details');
+      box.id = 'cad-gate-diagnostics';
+      box.style.cssText = 'flex-shrink:0;border:1px solid var(--border-glow);border-radius:8px;padding:8px 12px;overflow-wrap:anywhere;font-size:.82rem;';
+      const summary = document.createElement('summary');
+      summary.style.cursor = 'pointer';
+      box.appendChild(summary);
+      const body = document.createElement('pre');
+      body.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;margin:8px 0 0;';
+      box.appendChild(body);
+      chat.before(box);
+    }
+    const summary = box.querySelector('summary');
+    const body = box.querySelector('pre');
+    const label = String(spec.part_id || 'CAD');
+    const reasons = validation.obstructions || [];
+    const signature = JSON.stringify([label, validation.passed, reasons]);
+    if (box.dataset.signature === signature) return;
+    box.dataset.signature = signature;
+    summary.textContent = 'CAD gate: ' + (validation.passed ? 'PASS' : 'HOLD') + ' — ' + label;
+    body.textContent = validation.passed
+      ? 'Bridge-rig constraint checks passed. This is not manufacturing approval.'
+      : reasons.map(o => (o.code || 'OBSTRUCTION') + ': ' + (o.reason || o.field || 'No reason supplied')).join('\\n');
+    box.style.color = validation.passed ? '#34d399' : '#fb7185';
+    box.open = !validation.passed;
+  }
+
   function updateStatus(spec, card, validation, presetKey) {
     const statusElement = document.getElementById('fource-md-status');
     if (!statusElement) return;
@@ -593,6 +626,7 @@
     const validation = validateRigSpec(spec, partId, presetKey);
 
     updateStatus(spec, card, validation, presetKey);
+    showCadDiagnostics(spec, validation);
 
     if (!validation.passed) {
       notifyToposGuard(validation.obstructions, spec);
