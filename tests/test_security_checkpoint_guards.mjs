@@ -513,3 +513,15 @@ test("destination navigation routes to existing capabilities and preserves their
   assert.ok(navigationSource.includes("root.LumenProvenanceHub"));
   assert.ok(navigationSource.includes("aria-current"));
 });
+
+
+test("Lumen Hoshi writes use an ephemeral bearer token for the GitHub Pages origin", () => {
+  assert.ok(app.includes("function getHoshiApiHeaders()"));
+  assert.ok(app.includes("window.location?.origin !== 'https://thefourceprinciples.github.io'"));
+  assert.ok(app.includes("window.LumenSecrets.get('HOSHI_API_TOKEN')"));
+  assert.ok(app.includes("window.LumenSecrets.set('HOSHI_API_TOKEN', token)"));
+  assert.ok(app.includes("headers.Authorization = 'Bearer ' + token"));
+  assert.ok(app.includes("headers: hoshiHeaders"));
+  assert.ok(app.includes("window.LumenSecrets.remove('HOSHI_API_TOKEN')"));
+  assert.ok(!app.includes("localStorage.setItem('HOSHI_API_TOKEN'"));
+});
