@@ -2653,7 +2653,18 @@
     };
   }
 
-  window.runTurnkeyCadGeneration = async function(userPrompt) {
+  window.runTurnkeyCadGeneration = async function(userPrompt, options = {}) {
+    const st = window.LUMEN_STATE || {};
+    if (st.attachedQuarantined) {
+      window.appendChat?.('lumen', '**CAD Generation Locked ($I_V = 0$):** Attached source remains quarantined.', 'CUC // QUARANTINE GATE');
+      return;
+    }
+    const inspection = options.interfaceVerdict ||
+      window.LumenToposGuard?.inspectPayload?.(userPrompt, { sourceType: 'cad_generation' });
+    if (window.LumenToposGuard && inspection?.allowExecution !== true) {
+      window.appendChat?.('lumen', '**CAD Generation Locked ($I_V = 0$):** ToposGuard did not authorize execution.', 'CUC // QUARANTINE GATE');
+      return;
+    }
     if (window.LUMEN_STATE?.porchMode && typeof window.togglePorchMode === 'function') {
       window.togglePorchMode();
     }
@@ -2723,7 +2734,13 @@
       if (isTurnkeyCadPrompt(text)) {
         box.value = '';
         window.appendChat?.('user', text, 'STEWARD // CAD REQUEST');
-        await window.runTurnkeyCadGeneration(text);
+        const st = window.LUMEN_STATE || {};
+        const inspection = window.LumenToposGuard?.inspectPayload?.(text, { sourceType: 'cad_generation' });
+        if (st.attachedQuarantined || (window.LumenToposGuard && inspection?.allowExecution !== true)) {
+          window.appendChat?.('lumen', '**CAD Generation Locked ($I_V = 0$):** ToposGuard denied this action or an attached source remains quarantined.', 'CUC // QUARANTINE GATE');
+          return;
+        }
+        await window.runTurnkeyCadGeneration(text, { interfaceVerdict: inspection });
         return;
       }
       return origSendMessage.apply(this, arguments);
