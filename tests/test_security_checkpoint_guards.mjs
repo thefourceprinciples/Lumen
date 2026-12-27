@@ -147,6 +147,27 @@ test("quarantined prompts stop before command dispatch and provider execution", 
   assert.ok(quarantineStop < providerDispatch);
 });
 
+test("quarantined attached sources stop before every sendMessage dispatch path", () => {
+  const start = app.indexOf("window.sendMessage = async function()");
+  const end = app.indexOf("window.resetToposBridge = function()", start);
+  const send = app.slice(start, end);
+  const attachedStop = send.indexOf("if (state.attachedQuarantined)");
+  assert.ok(attachedStop > 0);
+  assert.ok(attachedStop < send.indexOf("await window.pushToGardenRepo()"));
+  assert.ok(attachedStop < send.indexOf("const gardenCmd ="));
+  assert.ok(attachedStop < send.indexOf("await queryModel(fullSystem, state.chatHistory"));
+});
+
+test("direct and intercepted CAD generation enforce ToposGuard quarantine", () => {
+  const start = addon.indexOf("window.runTurnkeyCadGeneration = async function(userPrompt, options = {})");
+  const end = addon.indexOf("const origSendMessage = window.sendMessage", start);
+  const cad = addon.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.ok(cad.includes("st.attachedQuarantined"));
+  assert.ok(cad.includes("inspection?.allowExecution !== true"));
+  assert.ok(cad.includes("runTurnkeyCadGeneration(text, { interfaceVerdict: inspection })"));
+});
+
 test("the shared model provider wrapper requires ToposGuard execution approval", () => {
   const start = addon.indexOf("window.queryModel = async function(systemPrompt, messages, options = {})");
   const end = addon.indexOf("const origAutoPlant", start);
