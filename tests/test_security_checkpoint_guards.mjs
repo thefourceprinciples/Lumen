@@ -133,6 +133,65 @@ test("external Fource-MD and Chronovisor broadcasts require bounded ToposGuard i
   assert.ok(addon.includes("UNVERIFIED CHRONOVISOR SOURCE REFERENCE"));
 });
 
+test("quarantined prompts stop before command dispatch and provider execution", () => {
+  const start = app.indexOf("window.sendMessage = async function()");
+  const end = app.indexOf("window.resetToposBridge = function()", start);
+  const send = app.slice(start, end);
+  const quarantineStop = send.indexOf("if (promptQuarantined) return;");
+  const pushDispatch = send.indexOf("await window.pushToGardenRepo()");
+  const gardenDispatch = send.indexOf("const gardenCmd =");
+  const providerDispatch = send.indexOf("await queryModel(fullSystem, state.chatHistory");
+  assert.ok(start >= 0 && quarantineStop > 0);
+  assert.ok(quarantineStop < pushDispatch);
+  assert.ok(quarantineStop < gardenDispatch);
+  assert.ok(quarantineStop < providerDispatch);
+});
+
+test("quarantined attached sources stop before every sendMessage dispatch path", () => {
+  const start = app.indexOf("window.sendMessage = async function()");
+  const end = app.indexOf("window.resetToposBridge = function()", start);
+  const send = app.slice(start, end);
+  const attachedStop = send.indexOf("if (state.attachedQuarantined)");
+  assert.ok(attachedStop > 0);
+  assert.ok(attachedStop < send.indexOf("await window.pushToGardenRepo()"));
+  assert.ok(attachedStop < send.indexOf("const gardenCmd ="));
+  assert.ok(attachedStop < send.indexOf("await queryModel(fullSystem, state.chatHistory"));
+});
+
+test("direct and intercepted CAD generation enforce ToposGuard quarantine", () => {
+  const start = addon.indexOf("window.runTurnkeyCadGeneration = async function(userPrompt, options = {})");
+  const end = addon.indexOf("const origSendMessage = window.sendMessage", start);
+  const cad = addon.slice(start, end);
+  const sendStart = addon.indexOf("window.sendMessage = async function()", end);
+  const sendEnd = addon.indexOf("\\n    };", sendStart);
+  const cadSend = addon.slice(sendStart, sendEnd);
+  assert.ok(start >= 0 && end > start);
+  assert.ok(cad.includes("st.attachedQuarantined"));
+  assert.ok(cad.includes("inspection?.allowExecution !== true"));
+  assert.ok(cadSend.includes("inspection?.allowExecution !== true"));
+  assert.ok(cadSend.includes("runTurnkeyCadGeneration(text, { interfaceVerdict: inspection })"));
+});
+
+test("the shared model provider wrapper requires ToposGuard execution approval", () => {
+  const start = addon.indexOf("window.queryModel = async function(systemPrompt, messages, options = {})");
+  const end = addon.indexOf("const origAutoPlant", start);
+  const wrapper = addon.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.ok(wrapper.includes("inspection?.allowExecution !== true"));
+  assert.ok(wrapper.includes("st.attachedQuarantined"));
+  assert.ok(wrapper.includes("origQueryModel.call(this, governedPrompt, messages, options)"));
+});
+
+test("resetting ToposGuard clears all attached source text and metadata", () => {
+  const start = app.indexOf("window.resetToposBridge = function()");
+  const end = app.indexOf("function updateVitalsUI", start);
+  const reset = app.slice(start, end);
+  assert.ok(reset.includes("state.attachedFullText = ''"));
+  assert.ok(reset.includes("state.attachedContext = ''"));
+  assert.ok(reset.includes("state.attachedFilename = ''"));
+  assert.ok(reset.includes("state.attachedQuarantined = false"));
+});
+
 test("external bridge claims cannot replace the Lumen-computed source digest", () => {
   assert.ok(addon.includes("claimed_audit_root_hash: safeBridgeText(msg.audit_root_hash, 128)"));
   assert.ok(addon.includes("const hashStr = pkt.lumen_ingest_sha256 || 'UNSEALED-SCREENING-DRAFT'"));

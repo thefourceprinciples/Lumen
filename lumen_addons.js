@@ -510,16 +510,25 @@
 
   const origQueryModel = window.queryModel;
   if (typeof origQueryModel === 'function') {
-    window.queryModel = async function(systemPrompt, messages) {
+    window.queryModel = async function(systemPrompt, messages, options = {}) {
       const lastUser = new Array(...(messages || new Array())).reverse().find(m => m.role === 'user')?.content || '';
+      const st = window.LUMEN_STATE || {};
+      if (st.attachedQuarantined) {
+        throw new Error('ToposGuard denied model execution: attached source is quarantined (I_V=0).');
+      }
+      const inspection = options.interfaceVerdict ||
+        window.LumenToposGuard?.inspectPayload?.(lastUser, { sourceType: 'model_dispatch' });
+      if (window.LumenToposGuard && inspection?.allowExecution !== true) {
+        throw new Error('ToposGuard denied model execution: payload is not execution-admissible (I_V=0).');
+      }
       const env = window.resolveRuneControlEnvelope(lastUser);
       if (!env.allowed) throw new Error(env.directive);
       const isMultiPass = /STAGE \d \/\/|PASS \d/i.test(String(systemPrompt || ''));
       const brevityRule = isMultiPass
         ? ''
         : '\n[DIRECT FOLLOW-UP MODE]: Answer the user\'s question directly and completely without repeating multi-section report skeletons unless explicitly requested.';
-      const governedPrompt = `${env.directive}${brevityRule}\n${systemPrompt}`;
-      return origQueryModel.call(this, governedPrompt, messages);
+      const governedPrompt = env.directive + brevityRule + '\n' + systemPrompt;
+      return origQueryModel.call(this, governedPrompt, messages, options);
     };
   }
 
@@ -2644,7 +2653,18 @@
     };
   }
 
-  window.runTurnkeyCadGeneration = async function(userPrompt) {
+  window.runTurnkeyCadGeneration = async function(userPrompt, options = {}) {
+    const st = window.LUMEN_STATE || {};
+    if (st.attachedQuarantined) {
+      window.appendChat?.('lumen', '**CAD Generation Locked ($I_V = 0$):** Attached source remains quarantined.', 'CUC // QUARANTINE GATE');
+      return;
+    }
+    const inspection = options.interfaceVerdict ||
+      window.LumenToposGuard?.inspectPayload?.(userPrompt, { sourceType: 'cad_generation' });
+    if (window.LumenToposGuard && inspection?.allowExecution !== true) {
+      window.appendChat?.('lumen', '**CAD Generation Locked ($I_V = 0$):** ToposGuard did not authorize execution.', 'CUC // QUARANTINE GATE');
+      return;
+    }
     if (window.LUMEN_STATE?.porchMode && typeof window.togglePorchMode === 'function') {
       window.togglePorchMode();
     }
@@ -2714,7 +2734,13 @@
       if (isTurnkeyCadPrompt(text)) {
         box.value = '';
         window.appendChat?.('user', text, 'STEWARD // CAD REQUEST');
-        await window.runTurnkeyCadGeneration(text);
+        const st = window.LUMEN_STATE || {};
+        const inspection = window.LumenToposGuard?.inspectPayload?.(text, { sourceType: 'cad_generation' });
+        if (st.attachedQuarantined || (window.LumenToposGuard && inspection?.allowExecution !== true)) {
+          window.appendChat?.('lumen', '**CAD Generation Locked ($I_V = 0$):** ToposGuard denied this action or an attached source remains quarantined.', 'CUC // QUARANTINE GATE');
+          return;
+        }
+        await window.runTurnkeyCadGeneration(text, { interfaceVerdict: inspection });
         return;
       }
       return origSendMessage.apply(this, arguments);

@@ -1521,8 +1521,9 @@ window.sendMessage = async function() {
   appendChat('user', text, state.porchMode ? 'STEWARD (PORCH)' : 'STEWARD');
 
   let promptQuarantined = false;
+  let promptVerdict = null;
   if (window.LumenToposGuard?.inspectPayload) {
-    const promptVerdict = window.LumenToposGuard.inspectPayload(text, { sourceType: 'user_prompt' });
+    promptVerdict = window.LumenToposGuard.inspectPayload(text, { sourceType: 'user_prompt' });
     updateVitalsUI(text);
     if (promptVerdict.status === 'APOPTOSIS_SEVERED') {
       appendChat('lumen', `**APOPTOSIS CIRCUIT-BREAKER TRIPPED [ᛰ → ᚺ → ᛁ]:** ${promptVerdict.message}`, 'CUC // APOPTOSIS GATE');
@@ -1535,6 +1536,14 @@ window.sendMessage = async function() {
     }
   }
 
+
+  // Quarantine means zero throughput: halt before command dispatch, retrieval,
+  // provider execution, or any downstream side effect.
+  if (promptQuarantined) return;
+  if (state.attachedQuarantined) {
+    appendChat('lumen', '**Execution Locked ($I_V = 0$):** Attached source remains quarantined. Clear or replace it before continuing.', 'CUC // QUARANTINE GATE');
+    return;
+  }
   if (/^push\s+(to\s+)?(garden\s+)?repo$/i.test(text)) {
     await window.pushToGardenRepo();
     return;
@@ -1620,7 +1629,7 @@ window.sendMessage = async function() {
     : arch.prompt + '\n\nRETRIEVED CANON:\n' + matchedCanon + '\n\nEXTERNAL CONTEXT:\n' + relevantSourceContext + liveEvidence;
 
   try {
-    const { reply, engine } = await queryModel(fullSystem, state.chatHistory);
+    const { reply, engine } = await queryModel(fullSystem, state.chatHistory, { interfaceVerdict: promptVerdict });
     state.chatHistory.push({ role: 'assistant', content: reply });
     state.latestDossier = reply;
     if (state.persona === 'scholar' && !state.porchMode) {
@@ -1685,6 +1694,8 @@ window.copyBrailleField = function() {
 window.resetToposBridge = function() {
   window.LumenToposGuard?.resetInterfaceBridge?.();
   state.attachedContext = '';
+  state.attachedFullText = '';
+  state.attachedFilename = '';
   state.attachedHash = '';
   state.attachedQuarantined = false;
   state.vitals.O = 0.96;
