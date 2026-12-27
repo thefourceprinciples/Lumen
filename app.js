@@ -572,6 +572,22 @@ function nextAlmanacIdForZone(zoneStart) {
   return 'FR-' + String(nextNum).padStart(3, '0');
 }
 
+function getHoshiApiHeaders() {
+  const headers = { 'Content-Type': 'application/json' };
+  if (window.location?.origin !== 'https://thefourceprinciples.github.io') return headers;
+
+  let token = window.LumenSecrets.get('HOSHI_API_TOKEN') || '';
+  if (!token) {
+    token = (window.prompt(
+      'Enter the HOSHI_API_TOKEN configured on your local Hoshi service. It will be held in this tab only.'
+    ) || '').trim();
+    if (token) window.LumenSecrets.set('HOSHI_API_TOKEN', token);
+  }
+  if (!token) return null;
+  headers.Authorization = 'Bearer ' + token;
+  return headers;
+}
+
 window.autoPlantCurrentWork = async function() {
   if (state.attachedQuarantined) {
     logLedger('Almanac write blocked: active attached context is locked in I_V=0 Virion Quarantine.');
@@ -622,11 +638,14 @@ window.autoPlantCurrentWork = async function() {
   let hoshiSynced = false;
   let hoshiFailure = 'Local Hoshi service is unavailable';
   try {
+    const hoshiHeaders = getHoshiApiHeaders();
+    if (!hoshiHeaders) throw new Error('Hoshi API token was not provided; saved in this browser only.');
     const response = await fetch('http://127.0.0.1:5001/api/command', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST', headers: hoshiHeaders,
       body: JSON.stringify({ text: cmdText }),
       signal: AbortSignal.timeout(1800)
     });
+    if (response.status === 401) window.LumenSecrets.remove('HOSHI_API_TOKEN');
     if (!response.ok) throw new Error('Hoshi returned HTTP ' + response.status);
     hoshiSynced = true;
   } catch (error) {
@@ -1590,22 +1609,26 @@ window.sendMessage = async function() {
       window.LumenStorage.set('LUMEN_ALMANAC_SEEDS', JSON.stringify(state.almanac));
     }
 
-    try {
+    const hoshiHeaders = getHoshiApiHeaders();
+    if (hoshiHeaders) {
+      try {
         const hRes = await fetch(['http', '://', '127', '.', '0', '.', '0', '.', '1', ':5001/api/command'].join(''), {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text })
-      });
-      if (hRes.ok) {
-        const hData = await hRes.json();
-        const payload = JSON.stringify(hData.structured_result?.garden || hData, null, 2);
-        appendChat('lumen', 'Synced directly with Hoshi Engine Vault:\n```json\n' + payload + '\n```', "FARMER'S ALMANAC // HOSHI SYNC");
-        logLedger('Synced Almanac command with Hoshi SQLite.');
-        if (!state.porchMode) window.setForm('character');
-        return;
-      }
-    } catch (_) {}
+          method: 'POST', headers: hoshiHeaders,
+          body: JSON.stringify({ text })
+        });
+        if (hRes.status === 401) window.LumenSecrets.remove('HOSHI_API_TOKEN');
+        if (hRes.ok) {
+          const hData = await hRes.json();
+          const payload = JSON.stringify(hData.structured_result?.garden || hData, null, 2);
+          appendChat('lumen', 'Synced directly with Hoshi Engine Vault:\n```json\n' + payload + '\n```', "FARMER'S ALMANAC // HOSHI SYNC");
+          logLedger('Synced Almanac command with Hoshi SQLite.');
+          if (!state.porchMode) window.setForm('character');
+          return;
+        }
+      } catch (_) {}
+    }
 
-    appendChat('lumen', 'Command processed in local Garden Almanac (`' + text + '`). Start `HOSHI_WEB=1 python app_identity.py` locally to mirror to SQLite.', "FARMER'S ALMANAC // LOCAL");
+    appendChat('lumen', 'Command processed in local Garden Almanac (`' + text + '`). Hoshi sync was not confirmed; on GitHub Pages, configure HOSHI_API_TOKEN on Hoshi and enter the same token when prompted.', "FARMER'S ALMANAC // LOCAL");
     logLedger('Executed local Almanac command: ' + text);
     if (!state.porchMode) window.setForm('character');
     return;
