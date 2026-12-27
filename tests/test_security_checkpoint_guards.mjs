@@ -162,10 +162,14 @@ test("direct and intercepted CAD generation enforce ToposGuard quarantine", () =
   const start = addon.indexOf("window.runTurnkeyCadGeneration = async function(userPrompt, options = {})");
   const end = addon.indexOf("const origSendMessage = window.sendMessage", start);
   const cad = addon.slice(start, end);
+  const sendStart = addon.indexOf("window.sendMessage = async function()", end);
+  const sendEnd = addon.indexOf("\\n    };", sendStart);
+  const cadSend = addon.slice(sendStart, sendEnd);
   assert.ok(start >= 0 && end > start);
   assert.ok(cad.includes("st.attachedQuarantined"));
   assert.ok(cad.includes("inspection?.allowExecution !== true"));
-  assert.ok(cad.includes("runTurnkeyCadGeneration(text, { interfaceVerdict: inspection })"));
+  assert.ok(cadSend.includes("inspection?.allowExecution !== true"));
+  assert.ok(cadSend.includes("runTurnkeyCadGeneration(text, { interfaceVerdict: inspection })"));
 });
 
 test("the shared model provider wrapper requires ToposGuard execution approval", () => {
