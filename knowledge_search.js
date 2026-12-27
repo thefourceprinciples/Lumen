@@ -218,6 +218,25 @@
         resultExcerpt.className = 'lks-excerpt';
         resultExcerpt.textContent = item.excerpt;
         card.append(meta, title, state, resultExcerpt);
+        // Keep the indexed record readable in place. An Almanac entry is
+        // a catalog record, not necessarily the underlying source.
+        const detail = doc.createElement('details');
+        const summary = doc.createElement('summary');
+        summary.textContent = 'Read indexed record';
+        const note = doc.createElement('p');
+        note.textContent = item.type === 'Almanac'
+          ? 'Catalog entry only. This does not establish that the underlying source is available or verified.'
+          : 'Indexed local content. Review status does not establish factual accuracy.';
+        const body = doc.createElement('pre');
+        body.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;max-height:45vh;overflow:auto;font:inherit;line-height:1.5';
+        body.textContent = item.content || 'No indexed content is available.';
+        detail.append(summary, note, body);
+        if (item.truncated) {
+          const warning = doc.createElement('p');
+          warning.textContent = 'This indexed record is partial; the search index has a size limit.';
+          detail.appendChild(warning);
+        }
+        card.appendChild(detail);
         if (item.action === 'investigation' && item.actionId) {
           const open = doc.createElement('button');
           open.type = 'button';
