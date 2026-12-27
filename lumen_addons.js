@@ -510,16 +510,25 @@
 
   const origQueryModel = window.queryModel;
   if (typeof origQueryModel === 'function') {
-    window.queryModel = async function(systemPrompt, messages) {
+    window.queryModel = async function(systemPrompt, messages, options = {}) {
       const lastUser = new Array(...(messages || new Array())).reverse().find(m => m.role === 'user')?.content || '';
+      const st = window.LUMEN_STATE || {};
+      if (st.attachedQuarantined) {
+        throw new Error('ToposGuard denied model execution: attached source is quarantined (I_V=0).');
+      }
+      const inspection = options.interfaceVerdict ||
+        window.LumenToposGuard?.inspectPayload?.(lastUser, { sourceType: 'model_dispatch' });
+      if (window.LumenToposGuard && inspection?.allowExecution !== true) {
+        throw new Error('ToposGuard denied model execution: payload is not execution-admissible (I_V=0).');
+      }
       const env = window.resolveRuneControlEnvelope(lastUser);
       if (!env.allowed) throw new Error(env.directive);
-      const isMultiPass = /STAGE \d \/\/|PASS \d/i.test(String(systemPrompt || ''));
+      const isMultiPass = /STAGE \\d \/\/|PASS \\d/i.test(String(systemPrompt || ''));
       const brevityRule = isMultiPass
         ? ''
-        : '\n[DIRECT FOLLOW-UP MODE]: Answer the user\'s question directly and completely without repeating multi-section report skeletons unless explicitly requested.';
-      const governedPrompt = `${env.directive}${brevityRule}\n${systemPrompt}`;
-      return origQueryModel.call(this, governedPrompt, messages);
+        : '\\n[DIRECT FOLLOW-UP MODE]: Answer the user\\'s question directly and completely without repeating multi-section report skeletons unless explicitly requested.';
+      const governedPrompt = `${env.directive}${brevityRule}\\n${systemPrompt}`;
+      return origQueryModel.call(this, governedPrompt, messages, options);
     };
   }
 
