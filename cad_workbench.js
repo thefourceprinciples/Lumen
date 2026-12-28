@@ -81,6 +81,8 @@
           'CAD PROTOTYPE CONTRACT: Return exactly one JSON object and no markdown. ' +
           'This prototype supports only an extruded rectangular plate. Do not invent unsupported geometry. ' +
           'Required fields: shape="plate", part_id (lowercase identifier), part_file (simple .stl filename), ' +
+          'material (one exact key: 6061_T6, 7075_T6, 1045_STEEL, 304_SS, TI_6AL_4V, PEEK_POLY, BOROSILICATE). ' +
+          'Material must be explicitly supported by the design request; never infer it from a part name or design notes. ' +
           'width_mm (5–500), depth_mm (5–500), height_mm (1–100). Optional center_bore_mm is a through-bore diameter. ' +
           'Optional holes is an array of at most 8 objects {x,y,dia_mm}; x/y are center coordinates in mm from plate center. ' +
           'All holes must fit inside the plate, not overlap each other, and not intersect the center bore. ' +
