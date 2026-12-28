@@ -9,6 +9,7 @@ const validSpec = {
   shape: "plate",
   part_id: "mounting_plate",
   part_file: "mounting_plate.stl",
+  material: "TI_6AL_4V",
   width_mm: 100,
   depth_mm: 80,
   height_mm: 8,
@@ -26,6 +27,12 @@ test("accepts a bounded parametric mounting plate", () => {
   assert.equal(result.ok, true);
   assert.equal(result.value.width_mm, 100);
   assert.equal(result.value.holes.length, 4);
+});
+
+test("requires an explicit supported material identity", () => {
+  assert.equal(validate({ ...validSpec, material: undefined }).ok, false);
+  assert.equal(validate({ ...validSpec, material: "UNKNOWN_ALLOY" }).ok, false);
+  assert.equal(validate({ ...validSpec, material: "TI_6AL_4V" }).value.material, "TI_6AL_4V");
 });
 
 test("rejects non-finite, boolean, and string dimensions", () => {
