@@ -191,3 +191,53 @@
     overflow-y: auto;
   }
 }
+
+
+/* RIGHT WORKSTATION SCROLL FIX
+   Let the complete right panel grow naturally and make the panel itself the
+   vertical scroll container. Do not trap the page content inside a fixed desk. */
+@media (min-width: 761px) {
+  main > .panel-right {
+    min-height: 0;
+    max-height: none;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+    align-self: stretch;
+  }
+  #lumen-research-desk {
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0;
+    flex: 0 0 auto !important;
+    overflow: visible !important;
+  }
+  #lumen-research-desk > .desk-output {
+    flex: 0 0 auto !important;
+    min-height: 300px;
+    overflow: visible;
+  }
+  #lumen-desk-output {
+    flex: 0 0 auto !important;
+    min-height: 260px;
+    overflow: visible;
+  }
+  #lumen-desk-output #chat-log {
+    min-height: 260px;
+    max-height: 52vh;
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 760px) {
+  main > .panel-right {
+    max-height: none;
+    overflow: visible;
+  }
+  #lumen-research-desk {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+}
