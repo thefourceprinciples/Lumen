@@ -367,15 +367,6 @@
     const obstructions = [];
     const deltaNode = PART_NODE[partId];
 
-    if (!deltaNode) {
-      obstructions.push({
-        code: 'CAD-PART-ID-UNKNOWN',
-        field: 'part_id',
-        actual: partId,
-        reason: 'Part ID is not present in the canonical 14-part bridge-rig registry.'
-      });
-    }
-
     if (!materialKey || !CARDS[materialKey]) {
       obstructions.push({
         code: 'CAD-UNKNOWN-MATERIAL',
@@ -402,14 +393,27 @@
       validateThermal(spec, obstructions);
     }
 
-    validateWallThickness(spec, partId, materialKey, obstructions);
+    if (!deltaNode) {
+      return {
+        passed: obstructions.length === 0,
+        scope: 'NOT_APPLICABLE',
+        obstructions,
+        delta_node: null,
+        rig_id: null,
+        rig_revision: null,
+        min_wall_mm: null
+      };
+    }
 
+    const minWall = validateWallThickness(spec, partId, materialKey, obstructions);
     return {
       passed: obstructions.length === 0,
+      scope: 'BRIDGE_RIG',
       obstructions,
-      delta_node: deltaNode || null,
+      delta_node: deltaNode,
       rig_id: RIG.rig_id,
-      rig_revision: RIG.revision
+      rig_revision: RIG.revision,
+      min_wall_mm: minWall
     };
   }
 
@@ -556,15 +560,18 @@
     const body = box.querySelector('pre');
     const label = String(spec.part_id || 'CAD');
     const reasons = validation.obstructions || [];
-    const signature = JSON.stringify([label, validation.passed, reasons]);
+    const signature = JSON.stringify([label, validation.scope, validation.passed, reasons]);
     if (box.dataset.signature === signature) return;
     box.dataset.signature = signature;
-    summary.textContent = 'CAD gate: ' + (validation.passed ? 'PASS' : 'HOLD') + ' — ' + label;
-    body.textContent = validation.passed
-      ? 'Bridge-rig constraint checks passed. This is not manufacturing approval.'
-      : reasons.map(o => (o.code || 'OBSTRUCTION') + ': ' + (o.reason || o.field || 'No reason supplied')).join('\\n');
-    box.style.color = validation.passed ? '#34d399' : '#fb7185';
-    box.open = !validation.passed;
+    const notApplicable = validation.scope === 'NOT_APPLICABLE';
+    summary.textContent = 'CAD gate: ' + (notApplicable ? 'RIG CHECK N/A' : validation.passed ? 'PASS' : 'HOLD') + ' — ' + label;
+    body.textContent = notApplicable
+      ? 'This part is outside the 14-part bridge-rig registry. Rig-specific constraints were not applied; this is not a structural validation or manufacturing approval.'
+      : validation.passed
+        ? 'Bridge-rig constraint checks passed. This is not manufacturing approval.'
+        : reasons.map(o => (o.code || 'OBSTRUCTION') + ': ' + (o.reason || o.field || 'No reason supplied')).join('\\n');
+    box.style.color = notApplicable ? '#fbbf24' : validation.passed ? '#34d399' : '#fb7185';
+    box.open = !validation.passed || notApplicable;
   }
 
   function updateStatus(spec, card, validation, presetKey) {
@@ -573,7 +580,11 @@
 
     const label = spec.part_id || 'CAD';
     const matLabel = spec.material || presetKey || 'UNKNOWN_MATERIAL';
-    if (validation.passed && card) {
+    if (validation.scope === 'NOT_APPLICABLE' && card) {
+      statusElement.style.color = '#fbbf24';
+      statusElement.textContent = `${label} (${matLabel}) · E=${card.E} GPa · Sy=${card.Sy} MPa · MATERIAL RECOGNIZED · RIG CHECKS N/A`;
+      statusElement.title = 'This part is not in the 14-part bridge-rig registry. No rig-specific geometry constraints were evaluated.';
+    } else if (validation.passed && card) {
       statusElement.style.color = '#34d399';
       statusElement.textContent =
         `${label} (${matLabel}) · ` +
@@ -602,6 +613,8 @@
         rig_revision: RIG.revision,
         delta_node: validation.delta_node,
         preset_key: presetKey,
+        validation_scope: validation.scope || 'BRIDGE_RIG',
+        min_wall_mm: validation.min_wall_mm ?? null,
         spec,
         passed: validation.passed,
         obstructions: validation.obstructions,
