@@ -7,10 +7,14 @@
   'use strict';
 
   const TOP_LEVEL_KEYS = new Set([
-    'shape', 'part_id', 'part_file', 'width_mm', 'depth_mm', 'height_mm',
+    'shape', 'part_id', 'part_file', 'material', 'width_mm', 'depth_mm', 'height_mm',
     'center_bore_mm', 'holes', 'design_notes', 'manufacturing_notes'
   ]);
   const HOLE_KEYS = new Set(['x', 'y', 'dia_mm']);
+  const MATERIAL_KEYS = new Set([
+    '6061_T6', '7075_T6', '1045_STEEL', '304_SS',
+    'TI_6AL_4V', 'PEEK_POLY', 'BOROSILICATE'
+  ]);
 
   function isRecord(value) {
     return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -37,6 +41,10 @@
     if (typeof input.part_file !== 'string' ||
         !/^[a-z0-9][a-z0-9_-]{1,63}\.stl$/i.test(input.part_file)) {
       errors.push('part_file must be a simple filename ending in .stl; paths are not allowed.');
+    }
+
+    if (typeof input.material !== 'string' || !MATERIAL_KEYS.has(input.material)) {
+      errors.push('material must be an explicit supported material key: ' + Array.from(MATERIAL_KEYS).join(', ') + '.');
     }
 
     const dimensions = {};
@@ -117,6 +125,7 @@
         shape: 'plate',
         part_id: input.part_id,
         part_file: input.part_file,
+        material: input.material,
         width_mm: dimensions.width_mm,
         depth_mm: dimensions.depth_mm,
         height_mm: dimensions.height_mm,
