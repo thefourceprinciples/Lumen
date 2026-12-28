@@ -119,3 +119,75 @@
 #lumen-advanced-tools .scholar-bar {
   flex:0 0 auto;
 }
+
+/* OUTPUT VISIBILITY HOTFIX — keep the conversation/output dock in the
+   visible right workstation instead of allowing it to collapse below tools. */
+@media (min-width: 1181px) {
+  main > .panel-right {
+    min-height: 0;
+    overflow: hidden;
+    padding-bottom: 14px;
+  }
+  #lumen-research-desk {
+    height: 100%;
+    max-height: 100%;
+    min-height: 0;
+    flex: 1 1 0;
+    overflow: hidden;
+  }
+  #lumen-research-desk > .desk-heading,
+  #lumen-research-desk > .desk-fields,
+  #lumen-research-desk > .desk-controls,
+  #lumen-research-desk > .desk-advanced-tools,
+  #lumen-research-desk > .desk-status-row {
+    flex: 0 0 auto;
+  }
+  #lumen-research-desk > .desk-output {
+    flex: 1 1 0;
+    min-height: 220px;
+    max-height: none;
+  }
+  #lumen-desk-output,
+  #lumen-desk-output #chat-log {
+    min-height: 0;
+    height: 100%;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1180px) {
+  main > .panel-right {
+    max-height: none;
+    overflow: visible;
+  }
+  #lumen-research-desk {
+    min-height: 620px;
+    overflow: visible;
+  }
+  #lumen-research-desk > .desk-output {
+    min-height: 300px;
+  }
+}
+
+@media (max-width: 760px) {
+  main > .panel-right {
+    min-height: 0;
+    overflow: visible;
+  }
+  #lumen-research-desk {
+    min-height: 620px;
+    height: auto;
+    overflow: visible;
+  }
+  #lumen-research-desk > .desk-output {
+    min-height: 320px;
+    flex: 1 1 320px;
+  }
+  #lumen-desk-output {
+    min-height: 260px;
+  }
+  #lumen-desk-output #chat-log {
+    min-height: 260px;
+    max-height: 55vh;
+    overflow-y: auto;
+  }
+}
