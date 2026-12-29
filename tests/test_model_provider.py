@@ -21,6 +21,15 @@ def test_provider_auto_prefers_openai_then_gemini_then_none(monkeypatch):
     assert build_model_cognizer() is None
 
 
+def test_empty_or_whitespace_provider_uses_auto_fallback(monkeypatch):
+    monkeypatch.setenv("LUMEN_MODEL_PROVIDER", "")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-key")
+    assert configured_model_provider() == "openai"
+    monkeypatch.setenv("LUMEN_MODEL_PROVIDER", "   ")
+    assert configured_model_provider() == "openai"
+
+
 def test_explicit_provider_selection_requires_credentials(monkeypatch):
     monkeypatch.setenv("LUMEN_MODEL_PROVIDER", "openai")
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
