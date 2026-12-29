@@ -1,0 +1,47 @@
+# Manual snapshot import. Run only after reviewing this workflow.
+name: Import public repositories into Lumen
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: consolidation/lumen-monolith
+      - name: Snapshot public repositories
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e imported-repositories
+          mkdir -p imported-repositories
+          python3 - <<'PY'
+          import json, os, subprocess, tempfile
+          from pathlib import Path
+          names = ["UFT-Astronomical-Clock","hoshi-engine","coherence-under-constraint","darkness-functional","hte-triple-engine","Divination-Atlas","Clavicula-Lumenosi-","cuc-habitat","hte-resonance-observatory","Entropic-Boundary-Cosmology","nonsofic-obstruction-lab-","Chronovisor","stewarded-stochastic-intelligence","clavis-harmonica","cad01-aperture-observatory","fource-md-kernel","aero-scale-diag","fource-cuc-core",".github","civic-ledger","oracle-astrolabe","rune-forge","fource-script-gates","fource-a-observatory","bio-lattice","fource-a-coherence-math","bio-lattice-cuc","charter-of-autonomous-stewardship","The-Living-Knowledge-Institution"]
+          root = Path("imported-repositories")
+          records = []
+          for name in names:
+              url = "https://github.com/thefourceprinciples/" + name + ".git"
+              with tempfile.TemporaryDirectory() as tmp:
+                  subprocess.run(["git", "clone", "--depth", "1", "--branch", "main", url, tmp], check=True)
+                  sha = subprocess.check_output(["git", "-C", tmp, "rev-parse", "HEAD"], text=True).strip()
+                  target = root / name
+                  target.mkdir()
+                  archive = subprocess.Popen(["git", "-C", tmp, "archive", "HEAD"], stdout=subprocess.PIPE)
+                  subprocess.run(["tar", "-x", "-C", str(target)], stdin=archive.stdout, check=True)
+                  archive.stdout.close()
+                  if archive.wait() != 0:
+                      raise RuntimeError("Archive failed: " + name)
+                  records.append({"repository": "thefourceprinciples/" + name, "commit": sha})
+          (root / "sources.json").write_text(json.dumps(records, indent=2) + "\n")
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f imported-repositories
+          git commit -m "Import public repository snapshots with source commits"
+          git push origin HEAD:consolidation/lumen-monolith
