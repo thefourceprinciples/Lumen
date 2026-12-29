@@ -8,7 +8,7 @@ from core.regulator import RegulatorDirective
 
 
 def configured_model_provider() -> str:
-    requested = os.environ.get("LUMEN_MODEL_PROVIDER", "auto").strip().lower()
+    requested = (os.environ.get("LUMEN_MODEL_PROVIDER") or "auto").strip().lower() or "auto"
     if requested not in {"auto", "openai", "gemini", "none"}:
         raise ValueError(f"Unsupported LUMEN_MODEL_PROVIDER: {requested}")
     if requested != "auto":
