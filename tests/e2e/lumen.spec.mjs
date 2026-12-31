@@ -12,6 +12,32 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+
+test('Garden-first landing mounts Hoshi visualization and preserves Lumen companion and advanced observatory', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.goto('/');
+  await expect(page.locator('#lumen-garden-experience')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'A place for knowledge to grow.' })).toBeVisible();
+  await expect(page.locator('#lumen-hoshi-garden-frame')).toHaveAttribute('src', /hoshi-engine\/hoshi\/index\.html/);
+  await expect(page.locator('#lumen-garden-companion-content #lumen-research-desk')).toBeVisible();
+  await expect(page.locator('#lumen-garden-companion-content #chat-log')).toBeAttached();
+  await expect(page.locator('#lumen-legacy-observatory')).not.toHaveAttribute('open', '');
+  await page.getByRole('button', { name: 'Lumen model' }).click();
+  await expect(page.locator('#lumen-legacy-observatory')).toHaveAttribute('open', '');
+  await expect(page.locator('#avatar-stage')).toBeVisible();
+  expect(pageErrors).toEqual([]);
+});
+
+test('Garden companion can collapse and expand without replacing the existing Lumen conversation', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('#lumen-garden-collapse').click();
+  await expect(page.locator('#lumen-garden-companion-content')).toBeHidden();
+  await page.locator('#lumen-garden-companion-button').click();
+  await expect(page.locator('#lumen-garden-companion-content')).toBeVisible();
+  await expect(page.locator('#prompt-input')).toBeAttached();
+});
+
 test('observatory boots with its original visual structure and all ten archetypes', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
@@ -169,7 +195,7 @@ test('destination navigation opens the existing Research, Workbench, and Governa
   await page.getByRole('button', { name: /Research/ }).click();
   await expect(page.locator('#lumen-investigation-question')).toBeFocused();
 
-  await page.locator('[data-lumen-destination="workbench"]').click();
+  await page.locator('#lumen-garden-experience [data-destination="workbench"]').click();
   expect(await page.evaluate(() => window.LUMEN_STATE.allToolsOpen)).toBe(true);
 
   await page.getByRole('button', { name: /Governance/ }).click();
@@ -180,7 +206,7 @@ test('the destination strip remains usable on a narrow viewport', async ({ page 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
 
-  const nav = page.locator('#lumen-destination-nav');
+  const nav = page.locator('#lumen-garden-experience .lumen-garden-nav');
   await expect(nav).toBeVisible();
   await expect(nav.locator('button')).toHaveCount(5);
   const dimensions = await nav.evaluate(element => ({
