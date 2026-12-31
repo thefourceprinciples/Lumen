@@ -21,7 +21,7 @@
     if (text !== '') node.textContent = text;
     return node;
   }
-  function normalize(snapshot) {
+  function normalizeTransport(snapshot) {
     if (!snapshot || snapshot.contract !== CONTRACT || snapshot.authority !== 'visualization_only') {
       throw new Error('Unsupported or unauthorised Garden scene projection.');
     }
@@ -64,6 +64,289 @@
       generatedAt: String(snapshot.source.generated_at || ''),
       records, relationshipsAvailable, relationships,
       limitations: Array.isArray(snapshot.limitations) ? snapshot.limitations.map(String) : []
+    };
+  }
+
+  function validateLkiScene(scene) {
+    if (!scene || scene.schema_version !== 'LKI_SCENE_V1' ||
+        scene.domain !== 'lki_garden' ||
+        scene.reality_status !== 'institutional_representation' ||
+        !Array.isArray(scene.entities) || !Array.isArray(scene.relations) ||
+        !Array.isArray(scene.provenance)) {
+      throw new Error('Garden adapter did not produce an LKI_SCENE_V1 envelope.');
+    }
+    const entityIds = new Set(scene.entities.map(entity => entity.entity_id));
+    const artifactIds = new Set(scene.provenance.map(item => item.artifact_id));
+    if (entityIds.size !== scene.entities.length || artifactIds.size !== scene.provenance.length) {
+      throw new Error('Garden scene contains duplicate entity or provenance identities.');
+    }
+    for (const entity of scene.entities) {
+      if (!Array.isArray(entity.provenance_refs) || !entity.provenance_refs.length ||
+          entity.provenance_refs.some(ref => !artifactIds.has(ref))) {
+        throw new Error('Garden scene entity has unresolved provenance: ' + entity.entity_id);
+      }
+    }
+    for (const relation of scene.relations) {
+      if (!entityIds.has(relation.from_entity) || !entityIds.has(relation.to_entity) ||
+          !Array.isArray(relation.provenance_refs) || !relation.provenance_refs.length ||
+          relation.provenance_refs.some(ref => !artifactIds.has(ref))) {
+        throw new Error('Garden scene relation has unresolved endpoints or provenance.');
+      }
+    }
+    return true;
+  }
+
+  function buildLkiScene(snapshot, transport) {
+    const snapshotRef = 'hoshi-garden-bridge:' + CONTRACT;
+    const pageUrl = 'https://thefourceprinciples.github.io/hoshi-engine/hoshi/index.html';
+    const provenance = [{
+      artifact_id: snapshotRef,
+      role: 'other',
+      artifact_kind: 'dataset',
+      uri: pageUrl,
+      version: CONTRACT,
+      notes: 'Read-only Hoshi Garden bridge snapshot. Authority is visualization_only.'
+    }];
+    const entities = [];
+    const relations = [];
+    const plotNames = Array.from(new Set(transport.records.map(record => record.plot))).sort();
+    const plotIds = new Map();
+
+    plotNames.forEach((plot, index) => {
+      const plotId = 'hoshi-plot-' + index;
+      plotIds.set(plot, plotId);
+      entities.push({
+        entity_id: plotId,
+        entity_type: 'place',
+        label: plot,
+        description: 'Plot shelfmark supplied by the Hoshi Garden source.',
+        epistemic_status: 'institutional_record',
+        uncertainty: {
+          level: 'not_assessed',
+          description: 'Plot placement is source-owned organizational metadata, not an assessment of truth, evidence quality, or approval.'
+        },
+        provenance_refs: [snapshotRef],
+        geometry: { representation: 'graph_node' },
+        domain_data: { source_system: 'hoshi-engine', plot_shelfmark: plot }
+      });
+    });
+
+    const recordEntityIds = new Map();
+    transport.records.forEach((record, index) => {
+      const entityId = 'hoshi-record-' + index;
+      const artifactId = 'hoshi-record:' + record.sourceSystem + ':' + record.localId;
+      recordEntityIds.set(record.key, entityId);
+      provenance.push({
+        artifact_id: artifactId,
+        role: 'other',
+        artifact_kind: 'source_record',
+        uri: pageUrl,
+        version: transport.generatedAt,
+        notes: 'Hoshi-local source reference. This identifier is not asserted to be a canonical LKI record identity.'
+      });
+      entities.push({
+        entity_id: entityId,
+        entity_type: 'research_artifact',
+        label: record.label,
+        description: record.invariant,
+        epistemic_status: 'institutional_record',
+        uncertainty: {
+          level: 'not_assessed',
+          description: 'This is a source record in Hoshi. Its presence and lifecycle stage do not independently establish the truth or evidentiary quality of its contents.'
+        },
+        provenance_refs: [artifactId],
+        geometry: { representation: 'graph_node' },
+        domain_data: {
+          source_system: record.sourceSystem,
+          source_local_id: record.localId,
+          source_key: record.key,
+          plot_shelfmark: record.plot,
+          lifecycle_stage: record.stage,
+          invariant: record.invariant
+        }
+      });
+      relations.push({
+        relation_id: 'hoshi-membership-' + index,
+        relation_type: 'part_of',
+        from_entity: entityId,
+        to_entity: plotIds.get(record.plot),
+        directed: true,
+        epistemic_status: 'documented',
+        provenance_refs: [artifactId]
+      });
+    });
+
+    transport.relationships.forEach((edge, index) => {
+      const artifactId = 'hoshi-relationship:' + edge.id;
+      const sourceEntity = recordEntityIds.get(edge.source);
+      const targetEntity = recordEntityIds.get(edge.target);
+      if (!sourceEntity || !targetEntity || sourceEntity === targetEntity) {
+        throw new Error('Hoshi relationship has an unresolved or invalid endpoint: ' + edge.id);
+      }
+      provenance.push({
+        artifact_id: artifactId,
+        role: 'other',
+        artifact_kind: 'other',
+        uri: pageUrl,
+        version: transport.generatedAt,
+        notes: 'Hoshi relationship record. Its review state is preserved; this adapter does not accept, verify, or promote the edge.'
+      });
+      const relationshipEntityId = 'hoshi-relationship-' + index;
+      entities.push({
+        entity_id: relationshipEntityId,
+        entity_type: 'relationship_anchor',
+        label: edge.type + ' · ' + edge.id,
+        description: edge.description,
+        epistemic_status: 'unknown',
+        uncertainty: {
+          level: 'not_assessed',
+          description: 'The source relationship is represented as recorded metadata. Its semantic validity and review state are not independently adjudicated by this renderer.'
+        },
+        provenance_refs: [artifactId],
+        geometry: { representation: 'graph_node' },
+        domain_data: {
+          source_relationship_id: edge.id,
+          source_relation_type: edge.type,
+          review_state: edge.reviewState,
+          evidence_refs: edge.evidenceRefs,
+          provenance: edge.provenance,
+          source_key: edge.source,
+          target_key: edge.target
+        }
+      });
+      relations.push({
+        relation_id: 'hoshi-rel-source-' + index,
+        relation_type: 'associated_with',
+        from_entity: relationshipEntityId,
+        to_entity: sourceEntity,
+        directed: false,
+        epistemic_status: 'unknown',
+        provenance_refs: [artifactId]
+      });
+      relations.push({
+        relation_id: 'hoshi-rel-target-' + index,
+        relation_type: 'associated_with',
+        from_entity: relationshipEntityId,
+        to_entity: targetEntity,
+        directed: false,
+        epistemic_status: 'unknown',
+        provenance_refs: [artifactId]
+      });
+    });
+
+    const generatedAt = transport.generatedAt || null;
+    const limitations = transport.limitations.slice();
+    limitations.push(
+      'Hoshi framework identifiers remain source-local references and are not canonical LKI record identities.',
+      'Garden lifecycle stages are organizational labels, not epistemic confidence or institutional review.',
+      'Hoshi relationship review states are preserved verbatim; this projection does not accept or verify relationships.',
+      'The current bridge does not transport append-only growth history; no temporal development is inferred.'
+    );
+    if (transport.sourceMode === 'standalone_cache') {
+      limitations.push('Standalone cache mode is not proof of live SQLite archive connectivity.');
+    }
+    if (!transport.relationshipsAvailable) {
+      limitations.push('Relationship data is unavailable in this snapshot; this is not evidence that no relationships exist.');
+    }
+
+    const scene = {
+      schema_version: 'LKI_SCENE_V1',
+      scene_id: 'HOSHI-GARDEN-' + (generatedAt || new Date().toISOString()).replace(/[^0-9]/g, '').slice(0, 14),
+      created_at: new Date().toISOString(),
+      title: 'Hoshi Garden · ' + transport.sourceMode,
+      description: 'Read-only LKI scene projection of source-owned Hoshi Garden records and explicit relationships.',
+      domain: 'lki_garden',
+      reality_status: 'institutional_representation',
+      spatial_reference: {
+        coordinate_system: 'abstract_graph',
+        units: 'renderer_layout_only',
+        origin_description: 'Node placement is presentation-only and does not represent physical or epistemic coordinates.'
+      },
+      temporal_model: {
+        model: 'static',
+        time_basis: 'presentation_time',
+        time_origin: generatedAt,
+        notes: 'This bridge snapshot does not yet include append-only Garden growth events or a record-history timeline.'
+      },
+      entities,
+      relations,
+      provenance,
+      limitations,
+      presentation: {
+        scientific: {
+          enabled: true,
+          epistemic_overlay: true,
+          source_inspection: true,
+          uncertainty_visible: true,
+          data_overlay: true,
+          annotation_level: 'detailed'
+        },
+        immersive: {
+          enabled: true,
+          epistemic_overlay: true,
+          source_inspection: true,
+          uncertainty_visible: true,
+          visual_style: 'ecological_archive',
+          annotation_level: 'standard'
+        }
+      },
+      domain_data: {
+        adapter: 'lki-hoshi-bridge-adapter/1.0.0',
+        source_mode: transport.sourceMode,
+        generated_at: generatedAt,
+        source_record_count: transport.records.length,
+        relationship_data_available: transport.relationshipsAvailable,
+        source_contract: CONTRACT,
+        source_authority: snapshot.authority
+      }
+    };
+    validateLkiScene(scene);
+    return scene;
+  }
+
+  function normalize(snapshot) {
+    const transport = normalizeTransport(snapshot);
+    const lkiScene = buildLkiScene(snapshot, transport);
+    const records = lkiScene.entities
+      .filter(entity => entity.entity_type === 'research_artifact')
+      .map(entity => ({
+        key: entity.domain_data.source_key,
+        sourceSystem: entity.domain_data.source_system,
+        localId: entity.domain_data.source_local_id,
+        label: entity.label,
+        plot: entity.domain_data.plot_shelfmark,
+        stage: entity.domain_data.lifecycle_stage,
+        invariant: entity.domain_data.invariant
+      }));
+    const relationships = lkiScene.entities
+      .filter(entity => entity.entity_type === 'relationship_anchor')
+      .map(entity => {
+        const source = lkiScene.relations.find(relation =>
+          relation.from_entity === entity.entity_id &&
+          lkiScene.entities.find(item => item.entity_id === relation.to_entity)?.entity_type === 'research_artifact'
+        );
+        const target = lkiScene.relations.find(relation =>
+          relation.from_entity === entity.entity_id &&
+          source && relation.to_entity !== source.to_entity
+        );
+        return {
+          id: entity.domain_data.source_relationship_id,
+          source: source?.to_entity ? lkiScene.entities.find(item => item.entity_id === source.to_entity)?.domain_data.source_key : '',
+          target: target?.to_entity ? lkiScene.entities.find(item => item.entity_id === target.to_entity)?.domain_data.source_key : '',
+          type: entity.domain_data.source_relation_type,
+          description: entity.description,
+          reviewState: entity.domain_data.review_state,
+          evidenceRefs: entity.domain_data.evidence_refs
+        };
+      });
+    return {
+      sourceMode: transport.sourceMode,
+      generatedAt: transport.generatedAt,
+      records,
+      relationshipsAvailable: transport.relationshipsAvailable,
+      relationships,
+      limitations: lkiScene.limitations,
+      lkiScene
     };
   }
 
@@ -248,5 +531,5 @@
     }
     return { setSnapshot, setUnavailable };
   }
-  window.LumenGardenScene = { mount, normalize };
+  window.LumenGardenScene = { mount, normalize, toLkiScene: (snapshot) => normalize(snapshot).lkiScene, validateLkiScene };
 })();
