@@ -23,7 +23,11 @@ from core.audio_transcription import (
 from core.vitals_evaluator import compute_vitals
 from hardware.actuator_dispatch import HardwareActuatorDispatch
 from core.file_ingest import IngestError, MAX_UPLOAD_BYTES, process_file_path
-from research.veyra.atelier import example as veyra_example, run_design as run_veyra_design
+from research.veyra.atelier import (
+    assess_conformance as assess_veyra_conformance,
+    example as veyra_example,
+    run_design as run_veyra_design,
+)
 
 app = FastAPI(
     title="Lumen Homeostatic Runtime API",
@@ -42,7 +46,7 @@ DB_PATH = os.environ.get("LUMEN_DB_PATH", "lumen_ledger.sqlite")
 
 # Runtime operations are local-only by default. Remote deployments must set a
 # dedicated bearer token; CORS is not an authentication boundary.
-_RUNTIME_PROTECTED_PATHS = {"/ledger", "/cycle", "/vision/interpret", "/vision/config", "/audio/transcribe", "/audio/config", "/hardware/step", "/hardware/status", "/atelier/veyra/example", "/atelier/veyra/evaluate"}
+_RUNTIME_PROTECTED_PATHS = {"/ledger", "/cycle", "/vision/interpret", "/vision/config", "/audio/transcribe", "/audio/config", "/hardware/step", "/hardware/status", "/atelier/veyra/example", "/atelier/veyra/evaluate", "/atelier/veyra/conformance"}
 
 
 @app.middleware("http")
@@ -243,6 +247,15 @@ def evaluate_veyra_design(design: Dict[str, Any]) -> Dict[str, Any]:
     try:
         return run_veyra_design(design)
     except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/atelier/veyra/conformance")
+def assess_veyra_protocol(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Run read-only UFAP reference checks; never authorizes execution."""
+    try:
+        return assess_veyra_conformance(payload)
+    except (ValueError, PermissionError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
