@@ -121,6 +121,16 @@ class AtelierTests(unittest.TestCase):
         self.assertEqual(result["status"], "NONCONFORMANT")
         self.assertFalse(result["checks"]["E3"]["valid"])
 
+    def test_conformance_bounds_payload_and_provenance_event_count(self):
+        payload = conformance_payload()
+        payload["provenance_events"] = [{"event": "x"}] * 129
+        with self.assertRaises(ValueError):
+            assess_conformance(payload)
+        payload = conformance_payload()
+        payload["objective"]["statement"] = "x" * (262144 + 1)
+        with self.assertRaises(ValueError):
+            assess_conformance(payload)
+
     def test_api_endpoint_is_token_protected_and_read_only(self):
         client = TestClient(app)
         payload = conformance_payload()
