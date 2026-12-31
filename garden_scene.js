@@ -392,7 +392,8 @@
           type: entity.domain_data.source_relation_type,
           description: entity.description,
           reviewState: entity.domain_data.review_state,
-          evidenceRefs: entity.domain_data.evidence_refs
+          evidenceRefs: entity.domain_data.evidence_refs,
+          provenance: entity.domain_data.provenance
         };
       });
     return {
@@ -423,11 +424,11 @@
       '<svg id="lumen-scene-svg" viewBox="0 0 1200 360" role="img" aria-label="Garden plots and knowledge trees">',
       '<text x="600" y="170" text-anchor="middle" fill="#a7b8aa" font-size="16">Waiting for the Garden archive…</text></svg></div>',
       '<div class="lumen-scene-lower"><section class="lumen-scene-records" aria-label="Garden records">',
-      '<div class="lumen-scene-section-title">TREES IN THIS VIEW</div><div id="lumen-scene-record-list" class="lumen-scene-record-list"></div></section>',
+      '<div class="lumen-scene-section-title">RECORDS IN THIS VIEW</div><div id="lumen-scene-record-list" class="lumen-scene-record-list"></div></section>',
       '<aside class="lumen-scene-inspector" aria-label="Selected Garden record" aria-live="polite">',
-      '<div class="lumen-scene-section-title">TREE INSPECTOR</div><div id="lumen-scene-inspector-content" class="lumen-scene-inspector-content">',
+      '<div class="lumen-scene-section-title">RECORD INSPECTOR</div><div id="lumen-scene-inspector-content" class="lumen-scene-inspector-content">',
       '<p>Select a Tree to inspect its source reference and recorded details.</p></div></aside></div>',
-      '<p class="lumen-scene-footnote">The Garden is a navigable view of source records. Placement and lifecycle labels do not establish truth, evidence quality, or institutional approval.</p>',
+      '<p class="lumen-scene-footnote">The Garden is a navigable view of source records. Tree glyphs are symbolic markers, not claims that every Root, Trunk, Branch, or Blossom is independently represented. Placement and lifecycle labels do not establish truth, evidence quality, or institutional approval.</p>',
       '</section>'
     ].join('');
 
@@ -466,6 +467,18 @@
       inspector.appendChild(el('p', { className: 'lumen-scene-caveat' }, 'This is a Hoshi-local source reference, not an asserted LKI record identity. The Garden stage is organizational metadata only.'));
       const links = state.scene.relationships.filter(edge => edge.source === key || edge.target === key);
       inspector.appendChild(el('p', { className: 'lumen-scene-local-ref' }, links.length + ' explicit relationship(s) in the available source snapshot.'));
+      if (links.length) {
+        inspector.appendChild(el('h4', { className: 'lumen-scene-inspector-subtitle' }, 'MYCELIUM REFERENCES'));
+        links.forEach(edge => {
+          const item = el('section', { className: 'lumen-scene-relationship-detail' });
+          item.appendChild(el('strong', {}, edge.type));
+          item.appendChild(el('small', {}, 'Review state: ' + edge.reviewState));
+          if (edge.description) item.appendChild(el('p', {}, edge.description));
+          item.appendChild(el('small', {}, 'Evidence references: ' + (edge.evidenceRefs.length ? edge.evidenceRefs.join(', ') : 'None supplied')));
+          item.appendChild(el('p', { className: 'lumen-scene-caveat' }, 'A stored relationship is a navigational assertion, not independent proof that the relationship is valid.'));
+          inspector.appendChild(item);
+        });
+      }
       render();
     }
     function render() {
