@@ -25,6 +25,7 @@ from hardware.actuator_dispatch import HardwareActuatorDispatch
 from core.file_ingest import IngestError, MAX_UPLOAD_BYTES, process_file_path
 from research.veyra.atelier import (
     assess_conformance as assess_veyra_conformance,
+    review_conformance as review_veyra_conformance,
     example as veyra_example,
     run_design as run_veyra_design,
 )
@@ -46,7 +47,7 @@ DB_PATH = os.environ.get("LUMEN_DB_PATH", "lumen_ledger.sqlite")
 
 # Runtime operations are local-only by default. Remote deployments must set a
 # dedicated bearer token; CORS is not an authentication boundary.
-_RUNTIME_PROTECTED_PATHS = {"/ledger", "/cycle", "/vision/interpret", "/vision/config", "/audio/transcribe", "/audio/config", "/hardware/step", "/hardware/status", "/atelier/veyra/example", "/atelier/veyra/evaluate", "/atelier/veyra/conformance"}
+_RUNTIME_PROTECTED_PATHS = {"/ledger", "/cycle", "/vision/interpret", "/vision/config", "/audio/transcribe", "/audio/config", "/hardware/step", "/hardware/status", "/atelier/veyra/example", "/atelier/veyra/evaluate", "/atelier/veyra/conformance", "/atelier/veyra/review"}
 
 
 @app.middleware("http")
@@ -255,6 +256,15 @@ def assess_veyra_protocol(payload: Dict[str, Any]) -> Dict[str, Any]:
     """Run read-only UFAP reference checks; never authorizes execution."""
     try:
         return assess_veyra_conformance(payload)
+    except (ValueError, PermissionError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/atelier/veyra/review")
+def record_veyra_steward_review(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Validate a human-declared review against a freshly computed assessment."""
+    try:
+        return review_veyra_conformance(payload)
     except (ValueError, PermissionError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
