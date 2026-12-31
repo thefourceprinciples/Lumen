@@ -64,7 +64,7 @@ test('native Garden scene renders source-backed records through the read-only Ho
     route.fulfill({ status: 200, contentType: 'text/html', body: bridgePage })
   );
   await page.goto('/');
-  await expect(page.locator('#lumen-scene-source')).toHaveText('Standalone archive cache');
+  await expect(page.locator('#lumen-scene-source')).toHaveText('Standalone Hoshi cache');
   await expect(page.locator('#lumen-scene-record-list')).toContainText('Coastal Ecosystem Research');
   await expect(page.locator('#lumen-scene-inspector-content')).toContainText('FR-TEST-001');
   await expect(page.locator('[data-scene-view="mycelium"]')).toBeDisabled();
