@@ -26,7 +26,7 @@
   }
 
   function focusLumen(prompt) {
-    document.body.classList.remove('lumen-companion-collapsed');
+    if (document.body.classList.contains('lumen-companion-collapsed')) $('lumen-garden-companion-button')?.click();
     const input = $('prompt-input');
     if (!input) return;
     if (prompt && !input.value.trim()) input.value = prompt;
@@ -197,10 +197,12 @@
     let activeGardenRequest = '';
     let gardenResponseTimer = null;
     let activeHistoryRequest = '';
+    let activeHistoryLocalId = '';
     let historyResponseTimer = null;
 
     function requestGardenHistory(localId) {
       if (!gardenFrame?.contentWindow || typeof localId !== 'string' || !localId.trim()) return;
+      activeHistoryLocalId = localId;
       activeHistoryRequest = 'lumen-history-' + Date.now() + '-' + (++gardenRequestSequence);
       gardenFrame.contentWindow.postMessage({
         type: 'LKI_GARDEN_HISTORY_REQUEST_V1',
@@ -222,7 +224,9 @@
       }, gardenOrigin);
       window.clearTimeout(gardenResponseTimer);
       gardenResponseTimer = window.setTimeout(() => {
-        gardenScene?.setUnavailable('The Hoshi Garden source did not provide a supported snapshot. Open the full Hoshi Garden to continue.');
+        retry.disabled = false;
+        retry.textContent = 'Retry Garden connection';
+        gardenScene?.setUnavailable('Hoshi did not provide a supported snapshot. Archive availability is unknown. Retry or open the full Hoshi Garden.');
       }, 9000);
     }
 
@@ -233,7 +237,7 @@
         return;
       }
       if (event.data.type === 'HOSHI_GARDEN_HISTORY_RESPONSE_V1') {
-        if (event.data.request_id !== activeHistoryRequest) return;
+        if (event.data.request_id !== activeHistoryRequest || event.data.local_id !== activeHistoryLocalId) return;
         window.clearTimeout(historyResponseTimer);
         gardenScene?.setHistory(event.data.local_id, event.data.history);
         return;
@@ -243,11 +247,38 @@
         event.data.request_id !== activeGardenRequest
       ) return;
       window.clearTimeout(gardenResponseTimer);
-      gardenScene?.setSnapshot(event.data.snapshot);
+      const accepted = gardenScene?.setSnapshot(event.data.snapshot);
+      retry.disabled = false;
+      retry.textContent = 'Refresh Garden connection';
+      if (!accepted) retry.textContent = 'Retry Garden connection';
     });
 
+    // Cross-origin iframe load does not establish bridge or archive availability.
+    // A bounded request timeout is the observable failure condition.
+    const retry = element('button', { type: 'button', id: 'lumen-garden-retry', text: 'Retry Garden connection' });
+    const recovery = element('div', { className: 'lumen-garden-recovery' });
+    recovery.appendChild(retry);
+    $('lumen-garden-native-scene')?.appendChild(recovery);
+    function reconnectGarden() {
+      window.clearTimeout(gardenResponseTimer);
+      window.clearTimeout(historyResponseTimer);
+      activeGardenRequest = '';
+      activeHistoryRequest = '';
+      activeHistoryLocalId = '';
+      retry.disabled = true;
+      retry.textContent = 'Connecting…';
+      gardenScene?.setUnavailable('Connecting to the Hoshi visualization bridge. Archive availability is not yet known.');
+      if (gardenFrame) gardenFrame.src = GARDEN_URL;
+      window.clearTimeout(gardenResponseTimer);
+      gardenResponseTimer = window.setTimeout(() => {
+        retry.disabled = false;
+        retry.textContent = 'Retry Garden connection';
+        gardenScene?.setUnavailable('Hoshi visualization bridge did not respond. Archive availability is unknown. Retry or open the full Hoshi Garden.');
+      }, 12000);
+    }
+    retry.addEventListener('click', reconnectGarden);
     gardenFrame?.addEventListener('load', requestGardenSnapshot);
-    if (gardenFrame) gardenFrame.src = GARDEN_URL;
+    reconnectGarden();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once: true });

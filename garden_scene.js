@@ -27,9 +27,9 @@
     const records = [], ids = new Set();
     snapshot.records.forEach(record => {
       const ref = record && record.source_ref;
-      if (!ref || typeof ref.system !== 'string' || typeof ref.local_id !== 'string' || !ref.local_id.trim()) return;
+      if (!ref || typeof ref.system !== 'string' || !ref.system.trim() || typeof ref.local_id !== 'string' || !ref.local_id.trim()) throw new Error('Invalid Garden source identity.');
       const key = ref.system + ':' + ref.local_id.trim();
-      if (ids.has(key)) return;
+      if (ids.has(key)) throw new Error('Duplicate Garden source identity.');
       ids.add(key);
       records.push({ key, sourceSystem:ref.system, localId:ref.local_id.trim(), label:String(record.label || ref.local_id).slice(0,500), plot:String(record.plot || 'Plot not specified').slice(0,500), stage:String(record.lifecycle_stage || 'unknown').slice(0,80), invariant:String(record.invariant || '').slice(0,2000) });
     });
@@ -141,7 +141,7 @@
       else{state.history=payload.events.filter(e=>e&&typeof e==='object'&&e.snapshot&&typeof e.snapshot==='object').sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')));state.historyStatus=state.history.length?'available':'empty';state.selectedEvent=state.history.length-1;}
       renderInspector();
     }
-    function setUnavailable(message){source.textContent='Garden source unavailable';status.textContent=message||'The Hoshi source has not provided a readable Garden snapshot.';canvas.setAttribute('viewBox','0 0 1200 360');canvas.replaceChildren(svg('text',{x:600,y:170,'text-anchor':'middle',fill:'#a7b8aa','font-size':16},'Open the full Hoshi Garden to explore its standalone interface.'));list.replaceChildren(el('p',{className:'lumen-scene-empty'},'No source records received.'));inspector.replaceChildren(el('p',{},'The native scene will appear when a supported Hoshi snapshot is available.'));myceliumButton.disabled=true;}
+    function setUnavailable(message){state.scene=null;state.selected=null;state.history=[];state.historyStatus='not_requested';state.selectedEvent=-1;state.view='canopy';root.querySelectorAll('[data-scene-view]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.sceneView==='canopy')));source.textContent='Garden source unavailable';status.textContent=message||'The Hoshi source has not provided a readable Garden snapshot.';canvas.setAttribute('viewBox','0 0 1200 360');canvas.replaceChildren(svg('text',{x:600,y:170,'text-anchor':'middle',fill:'#a7b8aa','font-size':16},'Open the full Hoshi Garden to explore its standalone interface.'));list.replaceChildren(el('p',{className:'lumen-scene-empty'},'No source records received.'));inspector.replaceChildren(el('p',{},'The native scene will appear when a supported Hoshi snapshot is available.'));myceliumButton.disabled=true;}
     return {setSnapshot,setUnavailable,setHistory};
   }
   function buildLkiScene(snapshot) {
