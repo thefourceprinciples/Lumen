@@ -1,15 +1,37 @@
-"""Bounded Architect-Artisan / Veyra research adapter. No persistence or model calls."""
+"""Bounded Architect-Artisan / Veyra research adapter.
+
+No persistence, model calls, autonomous loop, or physical validation.
+"""
 from dataclasses import asdict
 import hashlib
 import json
 from .engine import Node, Organism, seeds, validate, evaluate
+from .ufap import assess as assess_ufap, unassessed
 
-VERSION = "atelier-veyra/0.1"
+VERSION = "atelier-veyra/0.2"
+WORLD_SPEC = {
+    "spec_id": "VEYRA_EXPERIMENT_009",
+    "version": "0.3.0",
+    "title": "Bounded hybrid coastal micro-ecosystem",
+    "domain": "synthetic computational ecosystem",
+    "status": "draft",
+    "reality_status": "computational_model",
+    "fource_track": "systems",
+    "limitations": [
+        "The current engine is a synthetic model, not a physical simulation.",
+        "Routing is greedy and node-ID dependent.",
+        "Nutrients are acquired but not consumed.",
+        "Mortality, physical flow mechanics, evolution, and organism-to-environment feedback are absent.",
+        "The world specification remains draft pending experiment review."
+    ]
+}
+
 
 def example():
     org = seeds()["Sunweft"]
     return {"name": "Sunweft control", "cycles": 1,
             "nodes": [asdict(n) for n in org.nodes], "edges": list(org.edges)}
+
 
 def run_design(payload):
     """Evaluate one explicit design against fixed seed references; never write state."""
@@ -49,10 +71,21 @@ def run_design(payload):
     normalized = {"name": name, "cycles": cycles, "nodes": [asdict(n) for n in nodes], "edges": normalized_edges}
     digest = hashlib.sha256(json.dumps(normalized, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     metrics = evaluate(org, tuple(seeds().values()), cycles)
-    return {"version": VERSION, "name": name, "valid": True, "design_sha256": digest,
-            "cycles": cycles, "reference": "three fixed Veyra seed fixtures",
-            "metrics": metrics, "limitations": [
-                "Structural novelty is not creative or scientific validation.",
-                "Routing is greedy and node-ID dependent.",
-                "No mortality, nutrient consumption, or environmental feedback.",
-                "No held-out experiment or independent review has been performed."]}
+    raw_ufap = payload.get("ufap_assessment")
+    ufap = assess_ufap(raw_ufap) if raw_ufap is not None else unassessed()
+    return {
+        "version": VERSION,
+        "name": name,
+        "valid": True,
+        "design_sha256": digest,
+        "cycles": cycles,
+        "reference": "three fixed Veyra seed fixtures",
+        "world_spec": WORLD_SPEC,
+        "ufap": ufap,
+        "metrics": metrics,
+        "limitations": WORLD_SPEC["limitations"] + [
+            "Structural novelty is not creative or scientific validation.",
+            "The deterministic metrics are descriptive, not independent scientific review.",
+            "No held-out experiment or independent replication has been performed."
+        ]
+    }
