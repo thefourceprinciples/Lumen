@@ -327,3 +327,32 @@ test('the destination strip remains usable on a narrow viewport', async ({ page 
   expect(dimensions.scrollWidth).toBeGreaterThanOrEqual(dimensions.width);
   expect(dimensions.overflowX).toBe('auto');
 });
+
+
+test('switching standalone Garden Trees keeps history unavailable', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => Boolean(window.LumenGardenScene?.mount));
+  await page.evaluate(() => {
+    const root = document.createElement('section');
+    root.id = 'standalone-history-regression';
+    document.body.appendChild(root);
+    const scene = window.LumenGardenScene.mount(root, () => {
+      throw new Error('Standalone history must not be requested');
+    });
+    scene.setSnapshot({
+      contract: 'HOSHI_GARDEN_SCENE_BRIDGE_V1',
+      authority: 'visualization_only',
+      source: { system: 'hoshi-engine', mode: 'standalone_cache' },
+      records: ['FR-TEST-A', 'FR-TEST-B'].map(id => ({
+        source_ref: { system: 'hoshi-engine', local_id: id },
+        label: id, plot: 'Test Plot', lifecycle_stage: 'seed'
+      })),
+      relationships: { availability: 'unavailable', items: null }
+    });
+  });
+  const root = page.locator('#standalone-history-regression');
+  await expect(root.locator('#lumen-scene-inspector-content')).toContainText('Recorded history is unavailable');
+  await root.locator('#lumen-scene-record-list').getByRole('button', { name: /FR-TEST-B/ }).click();
+  await expect(root.locator('#lumen-scene-inspector-content')).toContainText('Recorded history is unavailable');
+  await expect(root.locator('#lumen-scene-inspector-content')).not.toContainText('Loading recorded growth events');
+});
