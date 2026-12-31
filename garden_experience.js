@@ -59,7 +59,7 @@
         </nav>
         <div class="lumen-garden-actions">
           <button type="button" id="lumen-garden-avatar" title="Open the original Lumen observatory and avatar">Lumen model</button>
-          <button type="button" class="primary" id="lumen-garden-companion-button">Companion</button>
+          <button type="button" class="primary" id="lumen-garden-companion-button" aria-expanded="true" aria-controls="lumen-garden-companion-content">Companion</button>
         </div>
       </header>
       <div class="lumen-garden-layout">
@@ -100,7 +100,7 @@
               <div class="lumen-garden-guide-orb" aria-hidden="true">✧</div>
               <div><strong>LUMEN</strong><small>Companion · Contextual guide</small></div>
             </div>
-            <button type="button" class="lumen-garden-companion-toggle" id="lumen-garden-collapse" aria-expanded="true" title="Collapse companion">Collapse</button>
+            <button type="button" class="lumen-garden-companion-toggle" id="lumen-garden-collapse" aria-expanded="true" aria-controls="lumen-garden-companion-content" title="Collapse companion">Collapse</button>
           </div>
           <div id="lumen-garden-companion-content"></div>
         </aside>
@@ -122,6 +122,7 @@
     if (matchMedia('(max-width: 820px)').matches) {
       document.body.classList.add('lumen-companion-collapsed');
       $('lumen-garden-collapse').setAttribute('aria-expanded', 'false');
+      $('lumen-garden-companion-button').setAttribute('aria-expanded', 'false');
       $('lumen-garden-collapse').textContent = 'Expand';
     }
 
