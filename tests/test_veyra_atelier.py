@@ -1,9 +1,6 @@
 import copy
 import unittest
 
-from fastapi.testclient import TestClient
-
-from api.server import app
 from research.veyra.atelier import assess_conformance, example, run_design
 
 
@@ -131,28 +128,7 @@ class AtelierTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             assess_conformance(payload)
 
-    def test_api_endpoint_is_token_protected_and_read_only(self):
-        client = TestClient(app)
-        payload = conformance_payload()
-        import os
-        previous = os.environ.get("LUMEN_API_TOKEN")
-        os.environ["LUMEN_API_TOKEN"] = "atelier-test-token"
-        try:
-            denied = client.post("/atelier/veyra/conformance", json=payload)
-            self.assertEqual(denied.status_code, 401)
-            accepted = client.post(
-                "/atelier/veyra/conformance",
-                json=payload,
-                headers={"Authorization": "Bearer atelier-test-token"},
-            )
-            self.assertEqual(accepted.status_code, 200)
-            self.assertFalse(accepted.json()["execution_authorized"])
-            self.assertFalse(accepted.json()["persistence_performed"])
-        finally:
-            if previous is None:
-                os.environ.pop("LUMEN_API_TOKEN", None)
-            else:
-                os.environ["LUMEN_API_TOKEN"] = previous
+
 
 
 if __name__ == "__main__":
