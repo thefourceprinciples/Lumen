@@ -356,3 +356,29 @@ test('switching standalone Garden Trees keeps history unavailable', async ({ pag
   await expect(root.locator('#lumen-scene-inspector-content')).toContainText('Recorded history is unavailable');
   await expect(root.locator('#lumen-scene-inspector-content')).not.toContainText('Loading recorded growth events');
 });
+
+
+test('saved personal memory is available during continuation from recent conversation context', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    window.LUMEN_STATE.memories = [{
+      id: 'M-CONTEXT-1',
+      text: 'The user is investigating coastal ecology and tidal pool ecosystems.',
+      created_at: '2026-12-31T00:00:00.000Z'
+    }];
+    window.LUMEN_STATE.chatHistory = [{
+      role: 'user',
+      content: 'Continue our discussion about coastal ecology and tidal pools.'
+    }];
+    window.__lumenCapturedSystemPrompt = '';
+    window.queryModel = async (systemPrompt) => {
+      window.__lumenCapturedSystemPrompt = systemPrompt;
+      return { reply: 'Continuation test response.', engine: 'E2E MOCK' };
+    };
+  });
+
+  await page.evaluate(() => window.continueThought());
+  await expect.poll(() => page.evaluate(() => window.__lumenCapturedSystemPrompt))
+    .toContain('The user is investigating coastal ecology and tidal pool ecosystems.');
+  await expect(page.locator('#chat-log')).toContainText('Continuation test response.');
+});
