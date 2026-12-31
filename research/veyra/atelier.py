@@ -1,15 +1,82 @@
-"""Bounded Architect-Artisan / Veyra research adapter. No persistence or model calls."""
+"""Bounded Architect-Artisan / Veyra research adapter.
+
+No persistence, model calls, autonomous loop, or physical validation.
+"""
 from dataclasses import asdict
 import hashlib
 import json
 from .engine import Node, Organism, seeds, validate, evaluate
+from .ufap import assess as assess_ufap, unassessed
 
-VERSION = "atelier-veyra/0.1"
+VERSION = "atelier-veyra/0.2"
+WORLD_SPEC = {
+    "spec_id": "VEYRA_EXPERIMENT_009",
+    "version": "0.3.0",
+    "title": "Bounded hybrid coastal micro-ecosystem",
+    "domain": "synthetic computational ecosystem",
+    "status": "draft",
+    "ontology": {
+        "entity_types": ["anchor", "membrane", "storage", "filament", "filter"],
+        "relationships": ["support", "transport"],
+        "state_properties": ["cell", "resource_storage", "environmental_phase"]
+    },
+    "spatial_model": {
+        "type": "two-dimensional discrete grid",
+        "dimensions": [3, 3],
+        "coordinates": "integer (x, y), each in [0, 2]",
+        "row_elevations": [75, 50, 15]
+    },
+    "temporal_model": {
+        "type": "discrete deterministic phases",
+        "phase_order": ["illumination", "warming", "inundation", "drainage"],
+        "phase_count_per_cycle": 4,
+        "maximum_cycles_per_atelier_run": 12
+    },
+    "governing_rules": [
+        {"id": "support-locality", "description": "Support edges connect components in the same or orthogonally adjacent cells."},
+        {"id": "transport-capacity", "description": "Transport links have shared per-phase capacity; adjacent-cell transport requires a filament."},
+        {"id": "storage-bounds", "description": "Each storage chamber has bounded energy and nutrient capacity."},
+        {"id": "maintenance", "description": "Maintenance demand is 0.5 synthetic energy units per component per phase; unmet demand is reported, not lethal."}
+    ],
+    "initial_conditions": {
+        "available_seed_fixtures": ["Sunweft", "Siltbell", "Threadroot"],
+        "storage_initial_state": "empty",
+        "execution": "deterministic for fixed design and engine version"
+    },
+    "boundaries": {
+        "spatial": "3x3 grid; no entities outside coordinates [0, 2]",
+        "resource": "bounded per-chamber storage and per-link transport capacity",
+        "intervention": "explicit submitted design; no autonomous intervention",
+        "external_inputs": "fixed synthetic environmental cycle"
+    },
+    "observables": [
+        {"id": "energy-acquired", "unit": "synthetic energy units", "method": "sum of acquired energy across phases"},
+        {"id": "nutrients-acquired", "unit": "synthetic nutrient units", "method": "sum of acquired nutrients across phases"},
+        {"id": "maintenance-fraction", "unit": "ratio", "method": "maintenance paid divided by maintenance demand"},
+        {"id": "structural-novelty", "unit": "boolean", "method": "typed cell-preserving graph signature comparison against seed fixtures"}
+    ],
+    "interventions": [
+        {"id": "design-substitution", "description": "Submit a bounded organism design for explicit evaluation against fixed seed fixtures."}
+    ],
+    "reality_status": "computational_model",
+    "fource_track": "systems",
+    "ufap_rubric_version": "1.0.0",
+    "provenance": {"engine": "research/veyra/engine.py", "adapter": "research/veyra/atelier.py"},
+    "limitations": [
+        "The current engine is a synthetic model, not a physical simulation.",
+        "Routing is greedy and node-ID dependent.",
+        "Nutrients are acquired but not consumed.",
+        "Mortality, physical flow mechanics, evolution, and organism-to-environment feedback are absent.",
+        "The world specification remains draft pending experiment review."
+    ]
+}
+
 
 def example():
     org = seeds()["Sunweft"]
     return {"name": "Sunweft control", "cycles": 1,
             "nodes": [asdict(n) for n in org.nodes], "edges": list(org.edges)}
+
 
 def run_design(payload):
     """Evaluate one explicit design against fixed seed references; never write state."""
@@ -49,10 +116,21 @@ def run_design(payload):
     normalized = {"name": name, "cycles": cycles, "nodes": [asdict(n) for n in nodes], "edges": normalized_edges}
     digest = hashlib.sha256(json.dumps(normalized, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     metrics = evaluate(org, tuple(seeds().values()), cycles)
-    return {"version": VERSION, "name": name, "valid": True, "design_sha256": digest,
-            "cycles": cycles, "reference": "three fixed Veyra seed fixtures",
-            "metrics": metrics, "limitations": [
-                "Structural novelty is not creative or scientific validation.",
-                "Routing is greedy and node-ID dependent.",
-                "No mortality, nutrient consumption, or environmental feedback.",
-                "No held-out experiment or independent review has been performed."]}
+    raw_ufap = payload.get("ufap_assessment")
+    ufap = assess_ufap(raw_ufap) if raw_ufap is not None else unassessed()
+    return {
+        "version": VERSION,
+        "name": name,
+        "valid": True,
+        "design_sha256": digest,
+        "cycles": cycles,
+        "reference": "three fixed Veyra seed fixtures",
+        "world_spec": WORLD_SPEC,
+        "ufap": ufap,
+        "metrics": metrics,
+        "limitations": WORLD_SPEC["limitations"] + [
+            "Structural novelty is not creative or scientific validation.",
+            "The deterministic metrics are descriptive, not independent scientific review.",
+            "No held-out experiment or independent replication has been performed."
+        ]
+    }
