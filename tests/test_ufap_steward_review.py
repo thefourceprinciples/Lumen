@@ -130,6 +130,7 @@ def test_review_rejects_assessment_substitution():
 @pytest.mark.parametrize("field,value", [
     ("actor_id", ""),
     ("decision", "EXECUTE"),
+    ("decision", []),
     ("rationale", ""),
     ("policy_ref", ""),
     ("reviewed_at", "tomorrow"),
@@ -156,6 +157,21 @@ def test_review_rejects_extra_fields_and_duplicate_evidence_refs():
     review["evidence_refs"] *= 2
     with pytest.raises(ValueError, match="Duplicate"):
         validate_review(review, assessment_sha256=canonical_digest(report))
+
+
+def test_review_request_is_size_bounded():
+    from research.veyra.atelier import assess_conformance
+    report = assess_conformance(assessment_payload())
+    review = make_review(report)
+    review["rationale"] = "x" * 4000
+    request = {"assessment_payload": assessment_payload(), "review_record": review}
+    # A structurally valid review is still rejected when the whole request is oversized.
+    request["review_record"]["evidence_refs"] = [
+        {"reference": f"evidence-{index}-" + ("x" * 1024), "sha256": f"{index:064x}"}
+        for index in range(128)
+    ]
+    with pytest.raises(ValueError, match="256 KiB"):
+        review_conformance(request)
 
 
 def test_json_schema_matches_review_contract():
