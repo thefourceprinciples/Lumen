@@ -175,24 +175,30 @@
     if (oldPrompt) oldPrompt.setAttribute('aria-label', 'Ask Lumen about the Garden or begin an investigation');
 
     const gardenFrame = $('lumen-hoshi-garden-frame');
-    const gardenScene = window.LumenGardenScene?.mount($('lumen-garden-native-scene'));
     const gardenOrigin = new URL(GARDEN_URL).origin;
     let gardenRequestSequence = 0;
     let activeGardenRequest = '';
     let gardenResponseTimer = null;
 
     function requestGardenSnapshot() {
-      if (!gardenFrame?.contentWindow) return;
+      window.clearTimeout(gardenResponseTimer);
+      if (!gardenFrame?.contentWindow) {
+        gardenScene?.setUnavailable('The Hoshi Garden source frame is unavailable. Open the full Hoshi Garden or retry.');
+        return;
+      }
+      gardenScene?.setLoading('Requesting a read-only Garden snapshot from Hoshi…');
       activeGardenRequest = 'lumen-garden-' + Date.now() + '-' + (++gardenRequestSequence);
       gardenFrame.contentWindow.postMessage({
         type: 'LKI_GARDEN_SNAPSHOT_REQUEST_V1',
         request_id: activeGardenRequest
       }, gardenOrigin);
-      window.clearTimeout(gardenResponseTimer);
       gardenResponseTimer = window.setTimeout(() => {
-        gardenScene?.setUnavailable('The Hoshi Garden source did not provide a supported snapshot. Open the full Hoshi Garden to continue.');
+        gardenScene?.setUnavailable('The Hoshi Garden source did not provide a supported snapshot. The archive state is unknown; retry or open the full Hoshi Garden.');
       }, 9000);
     }
+    const gardenScene = window.LumenGardenScene?.mount($('lumen-garden-native-scene'), {
+      onRetry: requestGardenSnapshot
+    });
 
     window.addEventListener('message', event => {
       if (event.source !== gardenFrame?.contentWindow || event.origin !== gardenOrigin || !event.data) return;
@@ -209,6 +215,7 @@
     });
 
     gardenFrame?.addEventListener('load', requestGardenSnapshot);
+    gardenFrame?.addEventListener('error', () => gardenScene?.setUnavailable('The Hoshi Garden source frame failed to load. Archive state is unknown; retry or open the full Garden.'));
     if (gardenFrame) gardenFrame.src = GARDEN_URL;
   }
 
