@@ -75,11 +75,11 @@
           <section class="lumen-garden-scene" aria-label="Hoshi Garden visualization">
             <div class="lumen-garden-scene-head">
               <strong>THE GARDEN OBSERVATORY</strong>
-              <span>Live interface · Hoshi Engine</span>
+              <a href="${GARDEN_URL}" target="_blank" rel="noopener noreferrer">Open full Garden ↗</a>
             </div>
             <div class="lumen-garden-frame">
               <iframe id="lumen-hoshi-garden-frame" title="Hoshi Garden knowledge visualization" src="${GARDEN_URL}" loading="eager" referrerpolicy="strict-origin-when-cross-origin"></iframe>
-              <div class="lumen-garden-frame-note">Garden records and visualization are served by Hoshi.</div>
+              <div class="lumen-garden-frame-note">Hoshi owns the Garden view and reports its own archive connection status.</div>
             </div>
           </section>
           <div class="lumen-garden-shortcuts" aria-label="Explore the institute">
@@ -149,7 +149,8 @@
           $('lumen-hoshi-garden-frame')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
           break;
         case 'knowledge':
-          if (typeof window.openAlmanacViewer === 'function') window.openAlmanacViewer();
+          if (window.LumenNavigation?.activate) window.LumenNavigation.activate('knowledge');
+          else if (typeof window.openAlmanacViewer === 'function') window.openAlmanacViewer();
           else openAdvanced();
           break;
         case 'research':
@@ -168,17 +169,6 @@
     }
     experience.querySelectorAll('[data-destination]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.destination)));
     experience.querySelectorAll('[data-shortcut]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.shortcut)));
-
-    const frame = $('lumen-hoshi-garden-frame');
-    let frameNoticeTimer = window.setTimeout(() => {
-      const note = experience.querySelector('.lumen-garden-frame-note');
-      if (note) note.textContent = 'If the Garden does not appear here, open the Hoshi interface directly.';
-    }, 12000);
-    frame?.addEventListener('load', () => {
-      window.clearTimeout(frameNoticeTimer);
-      const note = experience.querySelector('.lumen-garden-frame-note');
-      if (note) note.textContent = 'Hoshi Garden interface loaded · archive state is reported within Hoshi.';
-    }, { once: true });
 
     const oldPrompt = $('prompt-input');
     if (oldPrompt) oldPrompt.setAttribute('aria-label', 'Ask Lumen about the Garden or begin an investigation');
