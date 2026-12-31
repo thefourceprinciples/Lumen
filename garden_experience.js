@@ -54,7 +54,7 @@
           <button type="button" data-destination="garden" aria-current="page">The Garden</button>
           <button type="button" data-destination="knowledge">Knowledge</button>
           <button type="button" data-destination="research">Research</button>
-          <button type="button" data-destination="create">Create</button>
+          <button type="button" data-destination="workbench">Create &amp; Workbench</button>
           <button type="button" data-destination="stewardship">Stewardship</button>
         </nav>
         <div class="lumen-garden-actions">
@@ -153,10 +153,12 @@
           else openAdvanced();
           break;
         case 'research':
-          focusLumen('Help me investigate a question connected to the Garden.');
+          if (window.LumenNavigation?.activate) window.LumenNavigation.activate('research');
+          else focusLumen('Help me investigate a question connected to the Garden.');
           break;
-        case 'create':
-          focusLumen('Help me develop a new artifact or research output, preserving its sources and provenance.');
+        case 'workbench':
+          openAdvanced();
+          if (window.LUMEN_STATE && !window.LUMEN_STATE.allToolsOpen) window.toggleAllTools?.();
           break;
         case 'stewardship':
           if (window.LumenProvenanceHub?.openModal) window.LumenProvenanceHub.openModal();
