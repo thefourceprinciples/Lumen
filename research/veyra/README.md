@@ -6,9 +6,9 @@ Veyra is incorporated into Lumen under **Architect-Artisan (6) → Atelier · Ve
 
 ## Foundational model
 
-- `FOURCE_FOUNDATIONS_V1.md` defines the two Fource research tracks, foundational terminology, all twelve UFAP parameters, epistemic boundaries, Veyra's experimental responsibilities, and acceptance criteria.
-- `ufap.py` computes the multiplicative UFAP coherence score from four explicit normalized layer assessments. Missing assessments remain unavailable; they are not imputed.
-- `world_spec.schema.json` defines the Draft 2020-12 World Specification contract.
+- `FOURCE_UFAP_V2.md` is the consolidated working specification preserving Fource's two research tracks, the original twelve UFAP parameters, and the multiplicative coherence expression. `FOURCE_FOUNDATIONS_V1.md` remains preserved as the historical baseline.
+- `ufap.py` calculates the multiplicative UFAP product from four normalized caller-supplied values. Such arithmetic is explicitly labeled `calculated_unverified` and `unsubstantiated`; the module does not validate evidence or scoring rubrics.
+- `world_spec.schema.json` defines a strict Draft 2020-12 World Specification contract. The Atelier adapter validates its bundled Experiment 009 specification against this schema before evaluating a design.
 - `atelier.py` exposes the current Experiment 009 world metadata and UFAP assessment status through the existing bounded Atelier evaluation response.
 
 ## Existing engine
@@ -19,7 +19,7 @@ The engine is in `engine.py`. Use `seeds()`, `validate()`, `simulate()`, `evalua
 
 ## Current model assumptions and limitations
 
-- Coordinates are (x,y); row elevations are 75, 50, 15. Cycle coefficients are arbitrary synthetic units, not calibrated physical measurements.
+- Coordinates are (x,y); row elevations are 75, 50, 15. The four phase coefficient tuples are recorded in `WORLD_SPEC.temporal_model.environmental_cycle`; they are arbitrary synthetic units, not calibrated physical measurements.
 - Support is local (same or orthogonally adjacent cell); every component must connect to an anchor. Each connected support assembly permits four non-anchor components per anchor. This is a coarse load bound, not a force simulation.
 - Transport is undirected; adjacent-cell links require a filament. Each link carries at most 10 units per phase, shared across resources and sources.
 - Storage has separate 20-unit energy and nutrient capacities per chamber. Stores start empty. Membranes collect energy; submerged filters collect nutrients.
@@ -30,7 +30,7 @@ The engine is in `engine.py`. Use `seeds()`, `validate()`, `simulate()`, `evalua
 
 ## UFAP interpretation
 
-UFAP scores describe operational alignment only. They are not truth probabilities, physical quantities, or scientific validation. The Atelier adapter reports `not_assessed` unless a caller supplies all four explicit normalized layer scores. The system never infers a score from simulation metrics.
+UFAP scores describe operational alignment only. They are not truth probabilities, physical quantities, or scientific validation. The Atelier adapter reports `not_assessed` unless a caller supplies all four normalized layer values. Supplied values produce only an unsubstantiated arithmetic calculation; the system never infers scores from simulation metrics.
 
 ## Experiment 009 status
 
