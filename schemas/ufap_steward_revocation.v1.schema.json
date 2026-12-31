@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/thefourceprinciples/Lumen/main/schemas/ufap_steward_revocation.v1.schema.json",
+  "title": "UFAP Steward Revocation V1",
+  "description": "Append-only revocation record referencing the exact digest of a prior UFAP steward review. It does not authenticate identity or grant authority.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "kind", "revocation_id", "prior_review_sha256", "actor_id", "reason", "revoked_at", "policy_ref"],
+  "properties": {
+    "schema": { "const": "UFAP_STEWARD_REVOCATION_V1" },
+    "kind": { "const": "UFAP_STEWARD_REVOCATION" },
+    "revocation_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "prior_review_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "actor_id": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "reason": { "type": "string", "minLength": 1, "maxLength": 4000 },
+    "revoked_at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
+    "policy_ref": { "type": "string", "minLength": 1, "maxLength": 200 }
+  }
+}
