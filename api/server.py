@@ -29,6 +29,7 @@ from research.veyra.atelier import (
     example as veyra_example,
     run_design as run_veyra_design,
 )
+from research.veyra.visual_observatory import build_veyra_scene
 
 app = FastAPI(
     title="Lumen Homeostatic Runtime API",
@@ -47,7 +48,7 @@ DB_PATH = os.environ.get("LUMEN_DB_PATH", "lumen_ledger.sqlite")
 
 # Runtime operations are local-only by default. Remote deployments must set a
 # dedicated bearer token; CORS is not an authentication boundary.
-_RUNTIME_PROTECTED_PATHS = {"/ledger", "/cycle", "/vision/interpret", "/vision/config", "/audio/transcribe", "/audio/config", "/hardware/step", "/hardware/status", "/atelier/veyra/example", "/atelier/veyra/evaluate", "/atelier/veyra/conformance", "/atelier/veyra/review", "/atelier/veyra/review/commit", "/atelier/veyra/review/revoke", "/atelier/veyra/review/history"}
+_RUNTIME_PROTECTED_PATHS = {"/ledger", "/cycle", "/vision/interpret", "/vision/config", "/audio/transcribe", "/audio/config", "/hardware/step", "/hardware/status", "/atelier/veyra/example", "/atelier/veyra/evaluate", "/atelier/veyra/scene", "/atelier/veyra/conformance", "/atelier/veyra/review", "/atelier/veyra/review/commit", "/atelier/veyra/review/revoke", "/atelier/veyra/review/history"}
 
 
 @app.middleware("http")
@@ -250,6 +251,14 @@ def get_veyra_example() -> Dict[str, Any]:
 def evaluate_veyra_design(design: Dict[str, Any]) -> Dict[str, Any]:
     try:
         return run_veyra_design(design)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+@app.post("/atelier/veyra/scene")
+def create_veyra_scene(design: Dict[str, Any]) -> Dict[str, Any]:
+    """Evaluate a bounded design and return its validated read-only LKI scene."""
+    try:
+        return build_veyra_scene(design)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
