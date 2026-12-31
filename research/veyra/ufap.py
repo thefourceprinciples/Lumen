@@ -1,7 +1,8 @@
-"""Transparent UFAP layer scoring.
+"""Transparent UFAP coherence calculation.
 
-Scores are operational assessments, not truth probabilities or physical quantities.
-Unassessed layers remain unavailable; they are never imputed.
+Caller-supplied values are calculation inputs, not independently substantiated
+assessments. The multiplicative relationship is preserved without overstating
+the evidence behind its inputs.
 """
 from math import isfinite
 
@@ -9,14 +10,13 @@ LAYERS = ("O", "E", "H", "X")
 
 
 def assess(scores):
-    """Return normalized layer scores and multiplicative coherence.
+    """Calculate C from exactly four finite normalized caller-supplied values.
 
-    Args:
-        scores: mapping containing exactly O, E, H, X, each a finite int/float
-                in [0, 1]. Missing or extra keys are rejected.
+    This function validates numeric shape and range only. It does not validate
+    measurement rubrics, evidence, assessor independence, or authority.
     """
     if not isinstance(scores, dict) or set(scores) != set(LAYERS):
-        raise ValueError("UFAP assessment requires exactly O, E, H, and X")
+        raise ValueError("UFAP calculation requires exactly O, E, H, and X")
     normalized = {}
     for key in LAYERS:
         value = scores[key]
@@ -28,18 +28,27 @@ def assess(scores):
         normalized[key] = value
     coherence = normalized["O"] * normalized["E"] * normalized["H"] * normalized["X"]
     return {
-        "status": "assessed",
+        "status": "calculated_unverified",
+        "assessment_status": "unsubstantiated",
+        "evidence_status": "not_supplied",
+        "input_source": "caller_supplied",
         "scale": [0.0, 1.0],
         "scores": normalized,
         "coherence": coherence,
-        "interpretation": "Operational UFAP coherence; not a probability of truth or physical validation.",
+        "interpretation": (
+            "Provisional arithmetic result from caller-supplied layer values. "
+            "Evidence, rubric validity, and assessor independence were not verified."
+        ),
     }
 
 
 def unassessed():
-    """Explicitly represent an evaluation for which no layer scores were supplied."""
+    """Represent an evaluation for which no layer scores were supplied."""
     return {
         "status": "not_assessed",
+        "assessment_status": "not_assessed",
+        "evidence_status": "not_supplied",
+        "input_source": None,
         "scale": [0.0, 1.0],
         "scores": None,
         "coherence": None,
