@@ -170,7 +170,7 @@ body.lumen-companion-collapsed .lumen-garden-layout { min-height:0; }
   .lumen-garden-scene { min-height:440px; }
   .lumen-garden-frame,.lumen-garden-frame iframe { min-height:420px; }
   .lumen-garden-companion { min-height:600px; }
-  body.lumen-companion-collapsed .lumen-garden-companion { display:flex; }
+  body.lumen-companion-collapsed .lumen-garden-companion { display:flex; min-height:0; }
   body.lumen-companion-collapsed .lumen-garden-layout { display:flex; }
   body.lumen-companion-collapsed #lumen-garden-companion-content { display:none; }
   .lumen-garden-shortcuts { grid-template-columns:1fr; }
