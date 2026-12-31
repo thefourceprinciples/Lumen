@@ -34,7 +34,26 @@ The browser is the interface; the Python adapter runs the deterministic world.
 The API provides example and evaluation endpoints under `/atelier/veyra`.
 Evaluation accepts at most eight nodes and twelve cycles, validates the design,
 and returns descriptive metrics. Invalid designs return errors.
-No evaluation writes the ledger, pushes to GitHub, or starts a research sweep.
+
+The read-only `POST /atelier/veyra/conformance` endpoint runs the selected
+reference checks for O1, O2, O3, E3, H3, E4, and hash-linked provenance. It
+checks the submitted world specification against the bundled Draft 2020-12
+schema, cross-checks objective/state/actor references, and returns a structured
+report. Its request must include the state snapshot, objective and authority
+declaration, Fource Vector, boundary request and policy, settlement inputs, and
+provenance events. The optional `world_spec` defaults to the bundled Experiment
+009 specification. Requests are capped at 256 KiB and 128 provenance events.
+
+The endpoint is protected by the same Lumen runtime bearer-token/local-only
+middleware as the other Atelier runtime operations. It does not write the ledger,
+persist provenance, invoke a model, execute a Fource Vector, or start a research
+sweep. Its hash-linked records are returned in the response only.
+
+**Important:** O2 records a declared human approval but does not authenticate
+the person or credential. H3 evaluates the supplied policy but does not
+authenticate its source or integrity. A structurally conformant report is not
+a complete UFAP certification, evidence validation, or authorization to act.
+E4 dispositions—including ACCEPT—never authorize execution.
 The design digest identifies the submitted normalized JSON representation, not
 a canonical graph identity. Graph novelty is a separate metric.
 
