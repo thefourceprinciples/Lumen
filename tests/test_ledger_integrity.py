@@ -243,6 +243,7 @@ def test_steward_review_history_is_append_only_and_revocation_preserves_prior_re
     }
     revoked = ledger.append_steward_revocation(revocation)
     assert revoked["event_type"] == "UFAP_STEWARD_REVOCATION"
+    assert ledger.append_steward_revocation(revocation)["idempotent"] is True
     history = ledger.steward_review_history()
     assert history["integrity_verified"] is True
     assert len(history["events"]) == 2
