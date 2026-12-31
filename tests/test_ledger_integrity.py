@@ -249,8 +249,13 @@ def test_steward_review_history_is_append_only_and_revocation_preserves_prior_re
     assert len(history["events"]) == 2
     assert history["events"][0]["payload"]["review_record"] == review
     assert history["reviews"][0]["standing"] == "REVOKED"
+    second_revocation = dict(
+        revocation,
+        revocation_id="revocation-history-2",
+        reason="A second revocation attempt must not supersede the first.",
+    )
     with pytest.raises(ValueError, match="already been revoked"):
-        ledger.append_steward_revocation(revocation)
+        ledger.append_steward_revocation(second_revocation)
 
 
 def test_steward_history_rejects_unknown_review_and_duplicate_review_id(tmp_path):
