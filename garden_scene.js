@@ -406,7 +406,7 @@
     };
   }
 
-  function mount(root) {
+  function mount(root, options = {}) {
     if (!root) return null;
     root.innerHTML = [
       '<section class="lumen-scene-shell" aria-label="Native Garden visualization">',
@@ -576,16 +576,26 @@
         return false;
       }
     }
+    function setLoading(message = 'Requesting a read-only Garden snapshot from Hoshi.') {
+      source.textContent = 'Connecting to Hoshi archive…';
+      status.textContent = message;
+    }
     function setUnavailable(message) {
       source.textContent = 'Garden source unavailable';
       status.textContent = message || 'The Hoshi source has not provided a readable Garden snapshot.';
+      if (typeof options.onRetry === 'function') {
+        const retry = el('button', { type: 'button', className: 'lumen-scene-retry' }, 'Retry connection');
+        retry.addEventListener('click', () => options.onRetry());
+        status.appendChild(document.createTextNode(' '));
+        status.appendChild(retry);
+      }
       canvas.setAttribute('viewBox', '0 0 1200 360');
       canvas.replaceChildren(svg('text', { x: 600, y: 170, 'text-anchor': 'middle', fill: '#a7b8aa', 'font-size': 16 }, 'Open the full Hoshi Garden to explore its standalone interface.'));
       list.replaceChildren(el('p', { className: 'lumen-scene-empty' }, 'No source records received.'));
       inspector.replaceChildren(el('p', {}, 'The native scene will appear when a supported Hoshi snapshot is available.'));
       myceliumButton.disabled = true;
     }
-    return { setSnapshot, setUnavailable };
+    return { setSnapshot, setUnavailable, setLoading };
   }
   window.LumenGardenScene = { mount, normalize, toLkiScene: (snapshot) => normalize(snapshot).lkiScene, validateLkiScene };
 })();
