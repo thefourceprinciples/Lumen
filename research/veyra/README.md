@@ -37,3 +37,13 @@ UFAP scores describe operational alignment only. They are not truth probabilitie
 Experiment 009 is a bounded foundational investigation, not a complete simulated universe. It still requires frozen splits, baselines, scoring protocol, reproducibility manifest, invariance review, and independent research review. Do not treat current fixtures as evidence of compositional generalization.
 
 Run tests in CI and review numerical behavior before freezing a world version. A passing test establishes only the behavior covered by that test.
+
+## Visualization contract
+
+The shared LKI Visual Observatory architecture is specified in
+`docs/LKI_VISUAL_OBSERVATORY.md`. Its renderer-independent interchange schema
+is `schemas/lki_scene.v1.schema.json` (`LKI_SCENE_V1`). Veyra is the first
+planned scene-adapter target. Scene projection must use actual engine state
+and retain `computational_model` classification, synthetic-unit limitations,
+and source artifact references. The renderer is read-only and does not alter
+the simulation ledger.

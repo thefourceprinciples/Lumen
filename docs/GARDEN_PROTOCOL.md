@@ -91,3 +91,14 @@ Because the **Frontier of Ignorance** is a moving goalpost—new discoveries val
 
 * **32-Rune System (Discrete Control Plane):** Enforces pre-generation decoding locks, `Othala (ᛟ)` write permissions, and cryptographic provenance (`ᛡ→ᛥ→ᛪ` Tier-A Sealed, `ᛈ→ᛒ→ᛢ` Drift Sandbox, `ᛰ→ᚺ→ᛁ` Circuit Breaker Halt).
 * **BrailleStream Field (Continuous Vital Gauge):** Provides an at-a-glance analog readout of garden health (`CORE` Coherence `C`, `DARK` Diagnostic `D(t)`, and `PROP` Propagation `Q_CUC`) portable across logs and Pocket Field Cards.
+
+ 
+## Visual Observatory projection
+
+The LKI Garden may be represented as a navigable institutional knowledge scene
+using the shared `LKI_SCENE_V1` contract. Projects, artifacts, claims, evidence,
+experiments, and mycelial relationships remain separate typed entities linked
+by explicit relationships. A visual connection is not an authoritative merge,
+and spatial placement or visual prominence cannot change lifecycle status.
+See `docs/LKI_VISUAL_OBSERVATORY.md` and
+`schemas/lki_scene.v1.schema.json`.

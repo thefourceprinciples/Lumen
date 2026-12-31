@@ -56,3 +56,19 @@ Experiment 009 still requires frozen splits, baselines, scoring, invariance
 review, and a reproducibility manifest. Verify CI, browser/runtime connectivity,
 model proposal behavior, schema validation, and failure handling before
 merging. No autonomous loop is enabled.
+
+## Visual Observatory integration
+
+Veyra's visualization contract is shared with Chronovisor and the LKI Garden:
+`docs/LKI_VISUAL_OBSERVATORY.md` defines the hybrid rendering architecture and
+`schemas/lki_scene.v1.schema.json` defines `LKI_SCENE_V1`.
+
+The first Veyra visualization adapter must project actual world metadata and
+recorded engine states into this contract. Veyra scenes must remain classified
+as `computational_model`; synthetic units and current model limitations must
+remain visible. Scientific and immersive presentation profiles use the same
+scene data. Immersive presentation may change rendering style, never epistemic
+status, source visibility, or simulation results.
+
+This contract increment does not yet implement a renderer or claim a live
+CUCFS connection.
