@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
+from core.ufap_steward_review import canonical_digest, review_digest, validate_review
 from .engine import Node, Organism, seeds, validate, evaluate
 from .ufap import assess as assess_ufap, unassessed
 from .ufap_conformance import (
@@ -263,5 +264,50 @@ def assess_conformance(payload):
             "H3 policy source and integrity are not authenticated.",
             "E4 settlement is a disposition, not permission to execute.",
             "Hash-linked provenance detects alteration but does not establish truth or external timestamping.",
+        ],
+    }
+
+
+
+def review_conformance(payload):
+    """Bind a human-declared steward decision to a freshly computed assessment.
+
+    This records a decision-shaped artifact only. It does not authenticate
+    the actor, verify institutional authority, persist records, or authorize
+    any action.
+    """
+    if type(payload) is not dict or set(payload) != {"assessment_payload", "review_record"}:
+        raise ValueError("Review request requires exactly assessment_payload and review_record")
+    try:
+        request_size = len(json.dumps(
+            payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+        ).encode("utf-8"))
+    except (TypeError, ValueError, UnicodeError) as exc:
+        raise ValueError("Review request must be finite JSON data") from exc
+    if request_size > 262144:
+        raise ValueError("Review request exceeds the 256 KiB limit")
+    assessment = assess_conformance(payload["assessment_payload"])
+    assessment_sha256 = canonical_digest(assessment)
+    review = validate_review(
+        payload["review_record"], assessment_sha256=assessment_sha256
+    )
+    digest = review_digest(review, assessment_sha256=assessment_sha256)
+    return {
+        "version": VERSION,
+        "assessment": assessment,
+        "assessment_sha256": assessment_sha256,
+        "review": review,
+        "review_sha256": digest,
+        "review_status": "HUMAN_DECISION_RECORDED_IDENTITY_UNAUTHENTICATED",
+        "institutional_authority_verified": False,
+        "decision_effect": "RECORD_ONLY",
+        "execution_authorized": False,
+        "persistence_performed": False,
+        "limitations": [
+            "The actor_id is attribution data; identity and credentials are not authenticated.",
+            "The policy_ref is a reference only; policy authority and integrity are not verified.",
+            "Evidence references are digest-bound identifiers; evidence content is not retrieved or judged here.",
+            "The decision does not promote a claim, authorize execution, or change any institutional status.",
+            "The review is returned to the caller and is not persisted by this endpoint.",
         ],
     }

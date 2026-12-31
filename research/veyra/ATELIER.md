@@ -57,6 +57,27 @@ E4 dispositions—including ACCEPT—never authorize execution.
 The design digest identifies the submitted normalized JSON representation, not
 a canonical graph identity. Graph novelty is a separate metric.
 
+## Steward review boundary
+
+The authenticated, read-only `POST /atelier/veyra/review` endpoint accepts the
+original conformance request plus a `UFAP_STEWARD_REVIEW_V1` record. It
+recomputes the assessment, hashes the exact returned report, and rejects a
+review whose `assessment_sha256` does not match. The review record includes
+evidence references with SHA-256 digests, explicit limitations, reviewer
+attribution, an `APPROVE`, `HOLD`, or `REJECT` decision, rationale, UTC
+timestamp, and policy reference. The JSON Schema is
+`schemas/ufap_steward_review.v1.schema.json`; pure validation and digest logic
+live in `core/ufap_steward_review.py`.
+
+The endpoint returns both the assessment and review digests. It does not
+authenticate the reviewer, verify the policy reference, retrieve or evaluate
+the referenced evidence, persist either record, promote a claim, alter
+institutional status, or authorize execution. The decision is
+`RECORD_ONLY`. An `APPROVE` value means only that the submitted record
+contains that declared decision; it is not authenticated institutional
+approval. The complete request is limited to 256 KiB. Revocation and durable
+review-history storage remain separate future work.
+
 ## Limitations and release gate
 
 The engine is a synthetic model, not evidence of consciousness, imagination,

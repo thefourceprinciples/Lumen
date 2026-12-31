@@ -46,6 +46,8 @@ Run tests in CI and review numerical behavior before freezing a world version. A
 - O2 records a human approval declaration but does not authenticate the person or credential. H3 checks a separately supplied policy but does not authenticate its source. Production identity, policy integrity, and execution enforcement remain external integration requirements.
 - E4 always returns `execution_authorized: false`. A disposition is not permission to execute. No runtime executor is added by this harness.
 - These are reference primitives and conformance tests, not a complete implementation of all twelve UFAP parameters, a production authorization service, or evidence that Fource is a physical law.
+- `POST /atelier/veyra/review` recomputes a conformance assessment and validates a `UFAP_STEWARD_REVIEW_V1` record against its exact assessment digest. The record binds evidence references, limitations, actor attribution, decision, rationale, timestamp, and policy reference. It is returned as `RECORD_ONLY`: identity and policy authority are unauthenticated, evidence is not retrieved, and nothing is persisted or authorized.
+- The strict review contract is published at `schemas/ufap_steward_review.v1.schema.json`; pure validation and canonical digest logic live in `core/ufap_steward_review.py`.
 
 Run the complete Veyra test set with:
 
