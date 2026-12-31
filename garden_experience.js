@@ -26,7 +26,7 @@
   }
 
   function focusLumen(prompt) {
-    document.body.classList.remove('lumen-companion-collapsed');
+    if (document.body.classList.contains('lumen-companion-collapsed')) $('lumen-garden-companion-button')?.click();
     const input = $('prompt-input');
     if (!input) return;
     if (prompt && !input.value.trim()) input.value = prompt;
@@ -181,10 +181,12 @@
     let activeGardenRequest = '';
     let gardenResponseTimer = null;
     let activeHistoryRequest = '';
+    let activeHistoryLocalId = '';
     let historyResponseTimer = null;
 
     function requestGardenHistory(localId) {
       if (!gardenFrame?.contentWindow || typeof localId !== 'string' || !localId.trim()) return;
+      activeHistoryLocalId = localId;
       activeHistoryRequest = 'lumen-history-' + Date.now() + '-' + (++gardenRequestSequence);
       gardenFrame.contentWindow.postMessage({
         type: 'LKI_GARDEN_HISTORY_REQUEST_V1',
@@ -219,7 +221,7 @@
         return;
       }
       if (event.data.type === 'HOSHI_GARDEN_HISTORY_RESPONSE_V1') {
-        if (event.data.request_id !== activeHistoryRequest) return;
+        if (event.data.request_id !== activeHistoryRequest || event.data.local_id !== activeHistoryLocalId) return;
         window.clearTimeout(historyResponseTimer);
         gardenScene?.setHistory(event.data.local_id, event.data.history);
         return;
@@ -246,6 +248,7 @@
       window.clearTimeout(historyResponseTimer);
       activeGardenRequest = '';
       activeHistoryRequest = '';
+      activeHistoryLocalId = '';
       retry.disabled = true;
       retry.textContent = 'Connecting…';
       gardenScene?.setUnavailable('Connecting to the Hoshi visualization bridge. Archive availability is not yet known.');
