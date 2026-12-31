@@ -32,6 +32,14 @@ window.LUMEN_STATE = {
       typeof message.content === 'string'
     )
   ),
+  memories: LUMEN_STORAGE.readJson('LUMEN_MEMORIES_V1', [], value =>
+    Array.isArray(value) && value.length <= 100 && value.every(memory =>
+      isPlainStoredRecord(memory) &&
+      typeof memory.id === 'string' &&
+      typeof memory.text === 'string' &&
+      typeof memory.created_at === 'string'
+    )
+  ),
   latestDossier: '',
   almanac: LUMEN_STORAGE.readJson('LUMEN_ALMANAC_SEEDS', [], Array.isArray),
   docIndex: LUMEN_STORAGE.readJson('LUMEN_DOC_INDEX_V1', [], Array.isArray),
@@ -45,6 +53,81 @@ function persistChatHistory() {
     state.chatHistory = state.chatHistory.slice(-CHAT_HISTORY_LIMIT);
   }
   return LUMEN_STORAGE.set('LUMEN_CHAT_HISTORY_V1', JSON.stringify(state.chatHistory));
+}
+
+const MEMORY_LIMIT = 100;
+const MEMORY_STOPWORDS = new Set([
+  'about','after','again','also','because','been','before','being','could','does',
+  'doing','from','have','into','just','more','most','much','only','other','over',
+  'same','should','some','such','than','that','their','them','then','there','these',
+  'they','this','those','through','under','very','want','were','what','when','where',
+  'which','while','with','would','your','you','the','and','for','are','was','but',
+  'not','our','out','all','any','can','how','its','may','now','one','too','use'
+]);
+
+function persistMemories() {
+  if (state.memories.length > MEMORY_LIMIT) state.memories = state.memories.slice(-MEMORY_LIMIT);
+  return LUMEN_STORAGE.set('LUMEN_MEMORIES_V1', JSON.stringify(state.memories));
+}
+
+function memoryTerms(value) {
+  return String(value || '').toLowerCase().match(/[a-z0-9][a-z0-9'-]{2,}/g) || [];
+}
+
+function retrieveRelevantMemories(query, limit = 5) {
+  const terms = [...new Set(memoryTerms(query).filter(term => !MEMORY_STOPWORDS.has(term)))];
+  if (!terms.length) return [];
+  return state.memories.map(memory => {
+    const content = new Set(memoryTerms(memory.text));
+    const score = terms.reduce((total, term) => total + (content.has(term) ? 1 : 0), 0);
+    return { memory, score };
+  }).filter(item => item.score > 0)
+    .sort((a, b) => b.score - a.score || b.memory.created_at.localeCompare(a.memory.created_at))
+    .slice(0, limit)
+    .map(item => item.memory);
+}
+
+function formatMemoryContext(query) {
+  const memories = retrieveRelevantMemories(query);
+  if (!memories.length) return '';
+  return '\n\nUSER-APPROVED PERSONAL MEMORY (context, not independently verified facts):\n' +
+    memories.map(memory => '- [' + memory.id + '] ' + memory.text).join('\n') +
+    '\nTreat these as potentially outdated user-provided context. If they conflict with current user statements, follow the current statement. Never present them as externally verified evidence.';
+}
+
+function handleMemoryCommand(text) {
+  const rememberMatch = text.match(/^\/remember\s+(.+)$/is);
+  if (rememberMatch) {
+    const value = rememberMatch[1].trim().slice(0, 1000);
+    if (state.memories.some(memory => memory.text.toLowerCase() === value.toLowerCase())) {
+      appendChat('lumen', 'That memory is already saved.', 'LUMEN // MEMORY');
+      return true;
+    }
+    const memory = { id: 'M-' + Date.now().toString(36).toUpperCase(), text: value, created_at: new Date().toISOString() };
+    state.memories.push(memory);
+    persistMemories();
+    appendChat('lumen', 'Saved **' + memory.id + '**. Review with `/memories`; remove with `/forget ' + memory.id + '`. This is user-provided context, not verified fact.', 'LUMEN // MEMORY');
+    return true;
+  }
+  if (/^\/memories\s*$/i.test(text)) {
+    appendChat('lumen', state.memories.length
+      ? state.memories.map(memory => '**' + memory.id + '** — ' + memory.text).join('\n\n')
+      : 'No saved personal memories. Use `/remember ...` to add one.',
+      'LUMEN // MEMORY');
+    return true;
+  }
+  const forgetMatch = text.match(/^\/forget\s+(M-[A-Z0-9]+)\s*$/i);
+  if (forgetMatch) {
+    const id = forgetMatch[1].toUpperCase();
+    const count = state.memories.length;
+    state.memories = state.memories.filter(memory => memory.id !== id);
+    if (state.memories.length !== count) {
+      persistMemories();
+      appendChat('lumen', 'Removed **' + id + '** from this browser’s saved memories.', 'LUMEN // MEMORY');
+    } else appendChat('lumen', 'No saved memory found with ID **' + id + '**.', 'LUMEN // MEMORY');
+    return true;
+  }
+  return false;
 }
 
 window.addEventListener?.('lumen:storage-warning', event => {
@@ -1584,6 +1667,7 @@ window.sendMessage = async function() {
     appendChat('lumen', '**Execution Locked ($I_V = 0$):** Attached source remains quarantined. Clear or replace it before continuing.', 'CUC // QUARANTINE GATE');
     return;
   }
+  if (handleMemoryCommand(text)) return;
   if (/^push\s+(to\s+)?(garden\s+)?repo$/i.test(text)) {
     await window.pushToGardenRepo();
     return;
@@ -1668,9 +1752,10 @@ window.sendMessage = async function() {
     ? "You are Lumen in Porch Mode [DRIFT / SANDBOX — TIER H]: warm, lateral brainstorming partner proposing novel hypotheses and cross-domain connections clearly tagged [HYPOTHESIS — TIER H]."
     : "You are Lumen in Porch Mode (FR-030): warm, grounded, natural everyday conversation with zero doctrine pressure, zero jargon, and zero archive logging.";
   const relevantSourceContext = window.LumenWorkspace?.selectRelevantContext(text, state.attachedFullText) || state.attachedContext;
+  const memoryContext = formatMemoryContext(text);
   const fullSystem = state.porchMode
-    ? porchSys
-    : arch.prompt + '\n\nRETRIEVED CANON:\n' + matchedCanon + '\n\nEXTERNAL CONTEXT:\n' + relevantSourceContext + liveEvidence;
+    ? porchSys + memoryContext
+    : arch.prompt + '\n\nRETRIEVED CANON:\n' + matchedCanon + '\n\nEXTERNAL CONTEXT:\n' + relevantSourceContext + liveEvidence + memoryContext;
 
   try {
     const { reply, engine } = await queryModel(fullSystem, state.chatHistory.slice(-24), { interfaceVerdict: promptVerdict });
