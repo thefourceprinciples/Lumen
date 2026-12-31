@@ -190,6 +190,16 @@ def assess_conformance(payload):
     optional = {"world_spec"}
     if not isinstance(payload, dict) or not required.issubset(payload) or set(payload) - required - optional:
         raise ValueError("Conformance payload has missing or undeclared fields")
+    try:
+        payload_size = len(json.dumps(
+            payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+        ).encode("utf-8"))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Conformance payload must be finite JSON data") from exc
+    if payload_size > 262144:
+        raise ValueError("Conformance payload exceeds the 256 KiB limit")
+    if not isinstance(payload["provenance_events"], list) or len(payload["provenance_events"]) > 128:
+        raise ValueError("Provenance events must be a list containing at most 128 records")
 
     state = recognize_state(payload["state_snapshot"])
     objective = lock_objective(payload["objective"], payload["authority_declaration"])
