@@ -221,7 +221,7 @@
     function setSnapshot(snapshot) {
       try {
         state.scene = normalize(snapshot);
-        source.textContent = state.scene.sourceMode === 'backend_live' ? 'Live Hoshi backend' : 'Standalone archive cache';
+        source.textContent = state.scene.sourceMode === 'backend_live' ? 'Live Hoshi backend' : 'Standalone Hoshi cache';
         status.textContent = state.scene.records.length + ' source record(s) · ' +
           (state.scene.relationshipsAvailable ? state.scene.relationships.length + ' explicit relationship(s) available' : 'relationship data unavailable in this session');
         myceliumButton.disabled = !state.scene.relationshipsAvailable;
