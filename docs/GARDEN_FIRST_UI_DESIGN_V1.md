@@ -20,14 +20,14 @@ This increment establishes a Garden-first landing shell in the existing Lumen br
 
 The existing Lumen header, destination navigation, avatar stage, telemetry, persona selector, ten workstations, model/provider controls, provenance tools, and engineering panels remain in the DOM under an expandable **Advanced Observatory** section. The existing companion panel is moved rather than recreated, preserving its IDs, handlers, research desk, and runtime integration.
 
-The Hoshi iframe is an interface integration, not a new data API. Its successful page load does not imply that the Hoshi backend or archive is connected; Hoshi continues to report its own local/cloud and archive status. A direct link remains available through the Hoshi interface's existing controls.
+The Hoshi iframe is an interface integration, not a new data API. The shell does not infer backend or archive connectivity from an iframe load event. Hoshi continues to report its own local/cloud and archive status, and a visible direct link opens the full Garden interface in a separate tab.
 
 ## 3. Navigation
 
 - **The Garden:** opens the Hoshi Garden interface.
 - **Knowledge:** invokes the existing Almanac viewer.
-- **Research:** focuses Lumen's existing prompt with a contextual starting question.
-- **Create:** focuses the same Lumen prompt with a provenance-aware creation prompt.
+- **Research:** routes through the existing Lumen destination controller and focuses the investigation workflow.
+- **Create & Workbench:** opens the existing specialist and advanced workbench controls; creation remains available through Lumen's existing companion and archetypes.
 - **Stewardship:** opens the existing provenance interface where available.
 - **Lumen model:** opens the Advanced Observatory and reveals the original avatar.
 - **Companion:** focuses or expands the existing Lumen conversation/research panel.
