@@ -170,6 +170,7 @@ def test_review_request_is_size_bounded():
         {"reference": f"evidence-{index}-" + ("x" * 1024), "sha256": f"{index:064x}"}
         for index in range(128)
     ]
+    request["review_record"]["limitations"] = ["x" * 2000 for _ in range(128)]
     with pytest.raises(ValueError, match="256 KiB"):
         review_conformance(request)
 
