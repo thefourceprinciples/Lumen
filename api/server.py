@@ -161,10 +161,13 @@ async def parse_uploaded_file(request: Request) -> Dict[str, Any]:
 def health_check() -> Dict[str, Any]:
     ledger = LumenLedger(DB_PATH)
     ledger_valid = ledger.verify_parent_chain()
+    steward_history_valid = ledger.verify_steward_review_history()
     latest = ledger.latest() if ledger_valid else None
+    overall_valid = ledger_valid and steward_history_valid
     return {
-        "status": "OK" if ledger_valid else "DEGRADED",
+        "status": "OK" if overall_valid else "DEGRADED",
         "ledger_integrity": "VERIFIED" if ledger_valid else "FAILED",
+        "steward_review_history_integrity": "VERIFIED" if steward_history_valid else "FAILED",
         "latest_delta_id": latest.delta_id if latest else None,
         "latest_coherence": round(latest.vitals.coherence_score, 4) if latest else None,
     }
