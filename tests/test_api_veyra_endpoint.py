@@ -31,3 +31,16 @@ def test_veyra_steward_review_endpoint_requires_runtime_token(monkeypatch):
         headers={"Authorization": "Bearer atelier-test-token"},
     )
     assert malformed.status_code == 422
+
+
+def test_veyra_durable_review_routes_require_runtime_token(monkeypatch):
+    monkeypatch.setenv("LUMEN_API_TOKEN", "atelier-test-token")
+    client = TestClient(app)
+    paths = [
+        ("/atelier/veyra/review/commit", {}),
+        ("/atelier/veyra/review/revoke", {}),
+        ("/atelier/veyra/review/history", None),
+    ]
+    for path, payload in paths:
+        response = client.get(path) if payload is None else client.post(path, json=payload)
+        assert response.status_code == 401

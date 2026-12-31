@@ -48,6 +48,8 @@ Run tests in CI and review numerical behavior before freezing a world version. A
 - These are reference primitives and conformance tests, not a complete implementation of all twelve UFAP parameters, a production authorization service, or evidence that Fource is a physical law.
 - `POST /atelier/veyra/review` recomputes a conformance assessment and validates a `UFAP_STEWARD_REVIEW_V1` record against its exact assessment digest. The record binds evidence references, limitations, actor attribution, decision, rationale, timestamp, and policy reference. It is returned as `RECORD_ONLY`: identity and policy authority are unauthenticated, evidence is not retrieved, and nothing is persisted or authorized.
 - The strict review contract is published at `schemas/ufap_steward_review.v1.schema.json`; pure validation and canonical digest logic live in `core/ufap_steward_review.py`.
+- The existing `LumenLedger` now stores typed steward review and revocation events in an append-only event chain alongside (not disguised as) CUC Delta Fragments. Authenticated routes commit reviews, append revocations, and retrieve verified history. Review and revocation records remain declarations only; no identity, institutional authority, or execution permission is inferred.
+- The revocation contract is published at `schemas/ufap_steward_revocation.v1.schema.json`. The ledger verifies event hashes, sequence, review digests, revocation targets, and revocation uniqueness.
 
 Run the complete Veyra test set with:
 
