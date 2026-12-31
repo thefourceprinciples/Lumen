@@ -382,3 +382,34 @@ test('saved personal memory is available during continuation from recent convers
     .toContain('The user is investigating coastal ecology and tidal pool ecosystems.');
   await expect(page.locator('#chat-log')).toContainText('Continuation test response.');
 });
+
+
+test('conversation context stays within a shared budget and preserves recent turn order', async ({ page }) => {
+  await page.goto('/');
+  const result = await page.evaluate(() => {
+    const history = [];
+    for (let index = 0; index < 40; index++) {
+      history.push({ role: 'user', content: 'User turn ' + index + ' — ' + 'context '.repeat(500) });
+      history.push({ role: 'assistant', content: 'Assistant turn ' + index + ' — ' + 'response '.repeat(500) });
+    }
+    window.LUMEN_STATE.chatHistory = history;
+    const input = document.getElementById('prompt-input');
+    input.value = 'Continue our current discussion.';
+    let captured = null;
+    window.queryModel = async (_systemPrompt, messages) => {
+      captured = messages;
+      return { reply: 'Bounded context response.', engine: 'E2E MOCK' };
+    };
+    return window.sendMessage().then(() => ({
+      messages: captured,
+      totalChars: captured.reduce((sum, message) => sum + message.content.length, 0)
+    }));
+  });
+
+  expect(result.messages.length).toBeLessThanOrEqual(24);
+  expect(result.totalChars).toBeLessThanOrEqual(36000);
+  expect(result.messages[0].role).toBe('user');
+  expect(result.messages.at(-1).content).toContain('Continue our current discussion.');
+  expect(result.messages.at(-1).role).toBe('user');
+  await expect(page.locator('#chat-log')).toContainText('Bounded context response.');
+});
