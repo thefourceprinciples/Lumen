@@ -579,23 +579,27 @@ class LumenLedger:
         ), None)
         if prior_event is None:
             raise ValueError("Revocation target review is not in durable history")
-        if any(
-            event["event_type"] == "UFAP_STEWARD_REVOCATION"
-            and event["payload"]["revocation_record"]["prior_review_sha256"] == target
-            for event in history["events"]
-        ):
-            raise ValueError("Review has already been revoked")
-        payload = prior_event["payload"]
+        prior_payload = prior_event["payload"]
         validate_ufap_revocation(
             revocation_record,
-            prior_review=payload["review_record"],
-            assessment_sha256=payload["assessment_sha256"],
+            prior_review=prior_payload["review_record"],
+            assessment_sha256=prior_payload["assessment_sha256"],
         )
         digest = ufap_revocation_digest(
             revocation_record,
-            prior_review=payload["review_record"],
-            assessment_sha256=payload["assessment_sha256"],
+            prior_review=prior_payload["review_record"],
+            assessment_sha256=prior_payload["assessment_sha256"],
         )
+        for event in history["events"]:
+            if event["event_type"] != "UFAP_STEWARD_REVOCATION":
+                continue
+            prior_record = event["payload"]["revocation_record"]
+            if prior_record["revocation_id"] == revocation_record["revocation_id"]:
+                if event["payload"]["revocation_sha256"] == digest:
+                    return {**event, "idempotent": True}
+                raise ValueError("Revocation ID already exists with different content")
+            if prior_record["prior_review_sha256"] == target:
+                raise ValueError("Review has already been revoked")
         return self._append_steward_event(
             "UFAP_STEWARD_REVOCATION",
             {"revocation_record": revocation_record,
