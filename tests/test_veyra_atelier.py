@@ -4,13 +4,7 @@ import unittest
 from fastapi.testclient import TestClient
 
 from api.server import app
-from research.veyra.atelier import (
-    WORLD_SPEC,
-    assess_conformance,
-    example,
-    run_design,
-    validate_world_spec,
-)
+from research.veyra.atelier import assess_conformance, example, run_design
 
 
 def conformance_payload():
