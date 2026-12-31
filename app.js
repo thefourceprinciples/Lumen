@@ -90,15 +90,15 @@ function retrieveRelevantMemories(query, limit = 5) {
 function formatMemoryContext(query) {
   const memories = retrieveRelevantMemories(query);
   if (!memories.length) return '';
-  return '\\n\\nUSER-APPROVED PERSONAL MEMORY (context, not independently verified facts):\\n' +
-    memories.map(memory => '- [' + memory.id + '] ' + memory.text).join('\\n') +
-    '\\nTreat these as potentially outdated user-provided context. If they conflict with current user statements, follow the current statement. Never present them as externally verified evidence.';
+  return '\n\nUSER-APPROVED PERSONAL MEMORY (context, not independently verified facts):\n' +
+    memories.map(memory => '- [' + memory.id + '] ' + memory.text).join('\n') +
+    '\nTreat these as potentially outdated user-provided context. If they conflict with current user statements, follow the current statement. Never present them as externally verified evidence.';
 }
 
 function handleMemoryCommand(text) {
-  const rememberMatch = text.match(/^\\/remember\\s+(.+)$/is);
+  const rememberMatch = text.match(/^\/remember\s+(.+)$/is);
   if (rememberMatch) {
-    const value = rememberMatch[1].trim();
+    const value = rememberMatch[1].trim().slice(0, 1000);
     if (state.memories.some(memory => memory.text.toLowerCase() === value.toLowerCase())) {
       appendChat('lumen', 'That memory is already saved.', 'LUMEN // MEMORY');
       return true;
@@ -109,14 +109,14 @@ function handleMemoryCommand(text) {
     appendChat('lumen', 'Saved **' + memory.id + '**. Review with `/memories`; remove with `/forget ' + memory.id + '`. This is user-provided context, not verified fact.', 'LUMEN // MEMORY');
     return true;
   }
-  if (/^\\/memories\\s*$/i.test(text)) {
+  if (/^\/memories\s*$/i.test(text)) {
     appendChat('lumen', state.memories.length
-      ? state.memories.map(memory => '**' + memory.id + '** — ' + memory.text).join('\\n\\n')
+      ? state.memories.map(memory => '**' + memory.id + '** — ' + memory.text).join('\n\n')
       : 'No saved personal memories. Use `/remember ...` to add one.',
       'LUMEN // MEMORY');
     return true;
   }
-  const forgetMatch = text.match(/^\\/forget\\s+(M-[A-Z0-9]+)\\s*$/i);
+  const forgetMatch = text.match(/^\/forget\s+(M-[A-Z0-9]+)\s*$/i);
   if (forgetMatch) {
     const id = forgetMatch[1].toUpperCase();
     const count = state.memories.length;
