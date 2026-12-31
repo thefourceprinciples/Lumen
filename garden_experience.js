@@ -176,6 +176,22 @@
 
     const gardenFrame = $('lumen-hoshi-garden-frame');
     const gardenScene = window.LumenGardenScene?.mount($('lumen-garden-native-scene'), requestGardenHistory);
+    $('lumen-garden-native-scene').addEventListener('lumen:garden-ask', event => {
+      const r = event.detail;
+      const input = $('prompt-input');
+      if (!input || !r) return;
+      const context = 'Investigate this Garden Tree with me: ' + r.label +
+        '\nSource reference: ' + r.system + ':' + r.localId +
+        '\nPlot: ' + r.plot + '\nStage: ' + r.stage +
+        '\nRecorded description: ' + (r.invariant || 'Not supplied') +
+        '\nExplain what is known, what is uncertain, and which sources would help verify it.';
+      if (input.value.trim() && input.value !== context) {
+        if (!window.confirm('Replace your unsent prompt with this Tree context?')) return;
+      }
+      input.value = context;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      focusLumen();
+    });
     const gardenOrigin = new URL(GARDEN_URL).origin;
     let gardenRequestSequence = 0;
     let activeGardenRequest = '';
