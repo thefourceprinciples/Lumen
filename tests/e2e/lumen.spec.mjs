@@ -85,6 +85,21 @@ test('native Garden scene rejects unsupported projection contracts', async ({ pa
   expect(result).toBe('rejected');
 });
 
+test('Garden unavailable state exposes a working retry action', async ({ page }) => {
+  await page.goto('/');
+  const result = await page.evaluate(() => {
+    const root = document.createElement('div');
+    let retryCount = 0;
+    const view = window.LumenGardenScene.mount(root, { onRetry: () => { retryCount += 1; } });
+    view.setUnavailable('Test source unavailable.');
+    const retry = root.querySelector('.lumen-scene-retry');
+    const label = retry?.textContent || '';
+    retry?.click();
+    return { label, retryCount };
+  });
+  expect(result).toEqual({ label: 'Retry connection', retryCount: 1 });
+});
+
 test('Garden companion can collapse and expand without replacing the existing Lumen conversation', async ({ page }) => {
   await page.goto('/');
   await page.locator('#lumen-garden-collapse').click();
