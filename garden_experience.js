@@ -72,14 +72,14 @@
             </div>
             <div class="lumen-garden-state">GARDEN · HOSHI VISUALIZATION</div>
           </div>
-          <section class="lumen-garden-scene" aria-label="Hoshi Garden visualization">
+          <section class="lumen-garden-scene" aria-label="Native Garden observatory">
             <div class="lumen-garden-scene-head">
               <strong>THE GARDEN OBSERVATORY</strong>
-              <a href="${GARDEN_URL}" target="_blank" rel="noopener noreferrer">Open full Garden ↗</a>
+              <a href="${GARDEN_URL}" target="_blank" rel="noopener noreferrer">Open full Hoshi Garden ↗</a>
             </div>
-            <div class="lumen-garden-frame">
-              <iframe id="lumen-hoshi-garden-frame" title="Hoshi Garden knowledge visualization" src="${GARDEN_URL}" loading="eager" referrerpolicy="strict-origin-when-cross-origin"></iframe>
-              <div class="lumen-garden-frame-note">Hoshi owns the Garden view and reports its own archive connection status.</div>
+            <div id="lumen-garden-native-scene"></div>
+            <div class="lumen-garden-source-frame" aria-hidden="true">
+              <iframe id="lumen-hoshi-garden-frame" title="Hoshi Garden read-only data source" loading="eager" tabindex="-1" referrerpolicy="strict-origin-when-cross-origin"></iframe>
             </div>
           </section>
           <div class="lumen-garden-shortcuts" aria-label="Explore the institute">
@@ -147,7 +147,7 @@
       });
       switch (destination) {
         case 'garden':
-          $('lumen-hoshi-garden-frame')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          $('lumen-garden-native-scene')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
           break;
         case 'knowledge':
           if (window.LumenNavigation?.activate) window.LumenNavigation.activate('knowledge');
@@ -173,6 +173,43 @@
 
     const oldPrompt = $('prompt-input');
     if (oldPrompt) oldPrompt.setAttribute('aria-label', 'Ask Lumen about the Garden or begin an investigation');
+
+    const gardenFrame = $('lumen-hoshi-garden-frame');
+    const gardenScene = window.LumenGardenScene?.mount($('lumen-garden-native-scene'));
+    const gardenOrigin = new URL(GARDEN_URL).origin;
+    let gardenRequestSequence = 0;
+    let activeGardenRequest = '';
+    let gardenResponseTimer = null;
+
+    function requestGardenSnapshot() {
+      if (!gardenFrame?.contentWindow) return;
+      activeGardenRequest = 'lumen-garden-' + Date.now() + '-' + (++gardenRequestSequence);
+      gardenFrame.contentWindow.postMessage({
+        type: 'LKI_GARDEN_SNAPSHOT_REQUEST_V1',
+        request_id: activeGardenRequest
+      }, gardenOrigin);
+      window.clearTimeout(gardenResponseTimer);
+      gardenResponseTimer = window.setTimeout(() => {
+        gardenScene?.setUnavailable('The Hoshi Garden source did not provide a supported snapshot. Open the full Hoshi Garden to continue.');
+      }, 9000);
+    }
+
+    window.addEventListener('message', event => {
+      if (event.source !== gardenFrame?.contentWindow || event.origin !== gardenOrigin || !event.data) return;
+      if (event.data.type === 'HOSHI_GARDEN_BRIDGE_READY_V1') {
+        requestGardenSnapshot();
+        return;
+      }
+      if (
+        event.data.type !== 'HOSHI_GARDEN_SNAPSHOT_RESPONSE_V1' ||
+        event.data.request_id !== activeGardenRequest
+      ) return;
+      window.clearTimeout(gardenResponseTimer);
+      gardenScene?.setSnapshot(event.data.snapshot);
+    });
+
+    gardenFrame?.addEventListener('load', requestGardenSnapshot);
+    if (gardenFrame) gardenFrame.src = GARDEN_URL;
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once: true });
