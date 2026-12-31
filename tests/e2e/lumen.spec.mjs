@@ -164,7 +164,7 @@ test('local Knowledge Search finds archive records, preserves quarantine labels,
   expect(writeResults.checkpoint).toBeTruthy();
   expect(writeResults.source).toBeTruthy();
 
-  await page.getByRole('button', { name: /Knowledge/ }).click();
+  await page.locator('#lumen-garden-experience .lumen-garden-nav [data-destination="knowledge"]').click();
   const dialog = page.locator('#lumen-knowledge-search');
   await expect(dialog).toBeVisible();
   await page.locator('#lks-query').fill('quartz');
@@ -198,7 +198,7 @@ test('destination navigation opens the existing Research, Workbench, and Governa
   await page.locator('#lumen-garden-experience [data-destination="workbench"]').click();
   expect(await page.evaluate(() => window.LUMEN_STATE.allToolsOpen)).toBe(true);
 
-  await page.getByRole('button', { name: /Governance/ }).click();
+  await page.locator('#lumen-garden-experience .lumen-garden-nav [data-destination="stewardship"]').click();
   await expect(page.locator('#provenance-modal')).toBeVisible();
 });
 
