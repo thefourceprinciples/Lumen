@@ -47,7 +47,7 @@ DB_PATH = os.environ.get("LUMEN_DB_PATH", "lumen_ledger.sqlite")
 
 # Runtime operations are local-only by default. Remote deployments must set a
 # dedicated bearer token; CORS is not an authentication boundary.
-_RUNTIME_PROTECTED_PATHS = {"/ledger", "/cycle", "/vision/interpret", "/vision/config", "/audio/transcribe", "/audio/config", "/hardware/step", "/hardware/status", "/atelier/veyra/example", "/atelier/veyra/evaluate", "/atelier/veyra/conformance", "/atelier/veyra/review"}
+_RUNTIME_PROTECTED_PATHS = {"/ledger", "/cycle", "/vision/interpret", "/vision/config", "/audio/transcribe", "/audio/config", "/hardware/step", "/hardware/status", "/atelier/veyra/example", "/atelier/veyra/evaluate", "/atelier/veyra/conformance", "/atelier/veyra/review", "/atelier/veyra/review/commit", "/atelier/veyra/review/revoke", "/atelier/veyra/review/history"}
 
 
 @app.middleware("http")
@@ -267,6 +267,59 @@ def record_veyra_steward_review(payload: Dict[str, Any]) -> Dict[str, Any]:
         return review_veyra_conformance(payload)
     except (ValueError, PermissionError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/atelier/veyra/review/commit")
+def commit_veyra_steward_review(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Persist a validated human-declared review as an append-only ledger event."""
+    try:
+        report = review_veyra_conformance(payload)
+        ledger = LumenLedger(DB_PATH)
+        if not ledger.verify_parent_chain():
+            raise HTTPException(status_code=409, detail="Primary ledger integrity verification failed.")
+        event = ledger.append_steward_review(
+            report["review"], assessment_sha256=report["assessment_sha256"]
+        )
+        return {
+            "review_sha256": report["review_sha256"],
+            "event": event,
+            "history_integrity_verified": ledger.verify_steward_review_history(),
+            "decision_effect": "RECORD_ONLY",
+            "institutional_authority_verified": False,
+            "execution_authorized": False,
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.post("/atelier/veyra/review/revoke")
+def revoke_veyra_steward_review(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Append a revocation event for an exact review already in durable history."""
+    if type(payload) is not dict or set(payload) != {"revocation_record"}:
+        raise HTTPException(status_code=422, detail="Request requires exactly revocation_record.")
+    try:
+        ledger = LumenLedger(DB_PATH)
+        event = ledger.append_steward_revocation(payload["revocation_record"])
+        history = ledger.steward_review_history()
+        return {
+            "event": event,
+            "history_integrity_verified": history["integrity_verified"],
+            "reviews": history["reviews"],
+            "decision_effect": "RECORD_ONLY",
+            "institutional_authority_verified": False,
+            "execution_authorized": False,
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+
+@app.get("/atelier/veyra/review/history")
+def get_veyra_steward_review_history() -> Dict[str, Any]:
+    """Return the verified append-only review and revocation history."""
+    history = LumenLedger(DB_PATH).steward_review_history()
+    if not history["integrity_verified"]:
+        raise HTTPException(status_code=409, detail="Steward review history integrity verification failed.")
+    return history
 
 
 @app.get("/vision/config")
