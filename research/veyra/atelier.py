@@ -10,6 +10,15 @@ from pathlib import Path
 from jsonschema import Draft202012Validator
 from .engine import Node, Organism, seeds, validate, evaluate
 from .ufap import assess as assess_ufap, unassessed
+from .ufap_conformance import (
+    append_provenance,
+    check_boundary,
+    define_vector,
+    lock_objective,
+    recognize_state,
+    settle,
+    verify_provenance,
+)
 
 VERSION = "atelier-veyra/0.2"
 WORLD_SPEC = {
@@ -165,4 +174,84 @@ def run_design(payload):
             "The deterministic metrics are descriptive, not independent scientific review.",
             "No held-out experiment or independent replication has been performed."
         ]
+    }
+
+
+def assess_conformance(payload):
+    """Run selected UFAP reference checks without executing or persisting anything.
+
+    O2 identity and H3 policy authenticity remain explicitly unverified. The
+    result is an assessment report, never an execution authorization.
+    """
+    required = {
+        "state_snapshot", "objective", "authority_declaration", "fource_vector",
+        "boundary_request", "boundary_policy", "settlement", "provenance_events",
+    }
+    optional = {"world_spec"}
+    if not isinstance(payload, dict) or not required.issubset(payload) or set(payload) - required - optional:
+        raise ValueError("Conformance payload has missing or undeclared fields")
+
+    state = recognize_state(payload["state_snapshot"])
+    objective = lock_objective(payload["objective"], payload["authority_declaration"])
+    vector = define_vector(payload["fource_vector"])
+
+    if vector["objective_id"] != objective["objective"]["objective_id"]:
+        raise ValueError("O3 vector objective_id must match the O2 objective")
+    if vector["initial_state_id"] != state["state_id"]:
+        raise ValueError("O3 initial_state_id must match the O1 state_id")
+
+    authority_actor = objective["authority"]["actor_id"]
+    boundary_request = payload["boundary_request"]
+    if not isinstance(boundary_request, dict) or boundary_request.get("actor_id") != authority_actor:
+        raise ValueError("H3 actor_id must match the O2 declared human actor")
+
+    world_spec = payload.get("world_spec", WORLD_SPEC)
+    schema_errors = validate_world_spec(world_spec)
+    boundary = check_boundary(boundary_request, payload["boundary_policy"])
+
+    settlement_input = payload["settlement"]
+    settlement_fields = {
+        "admissibility", "evidence_status", "limitations", "unresolved",
+        "revoked", "quarantine_required",
+    }
+    if not isinstance(settlement_input, dict) or set(settlement_input) != settlement_fields:
+        raise ValueError("E4 settlement requires exactly the six declared fields")
+    disposition = settle(**settlement_input)
+
+    events = payload["provenance_events"]
+    if not isinstance(events, list) or any(not isinstance(event, dict) for event in events):
+        raise ValueError("Provenance events must be a list of objects")
+    records = []
+    previous = None
+    for event in events:
+        record = append_provenance(previous, event)
+        records.append(record)
+        previous = record["digest"]
+    provenance = verify_provenance(records)
+
+    blocked = boundary["status"] != "WITHIN_DECLARED_BOUNDARY"
+    invalid_schema = bool(schema_errors)
+    return {
+        "version": VERSION,
+        "status": "NONCONFORMANT" if blocked or invalid_schema else "REFERENCE_CHECKS_PASSED_AUTHORITY_UNVERIFIED",
+        "scope": ["O1", "O2", "O3", "E3", "H3", "E4", "PROVENANCE"],
+        "checks": {
+            "O1": state,
+            "O2": objective,
+            "O3": vector,
+            "E3": {"valid": not invalid_schema, "errors": schema_errors},
+            "H3": boundary,
+            "E4": disposition,
+            "provenance": provenance,
+        },
+        "authority_status": "DECLARATION_UNAUTHENTICATED",
+        "execution_authorized": False,
+        "persistence_performed": False,
+        "limitations": [
+            "This endpoint runs reference checks only; it does not implement all twelve UFAP parameters.",
+            "O2 human identity and approval credentials are not authenticated.",
+            "H3 policy source and integrity are not authenticated.",
+            "E4 settlement is a disposition, not permission to execute.",
+            "Hash-linked provenance detects alteration but does not establish truth or external timestamping.",
+        ],
     }
