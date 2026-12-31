@@ -577,6 +577,9 @@
             "standard",
             "detailed"
           ]
+        },
+        "data_overlay": {
+          "type": "boolean"
         }
       }
     },
