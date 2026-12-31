@@ -37,3 +37,17 @@ UFAP scores describe operational alignment only. They are not truth probabilitie
 Experiment 009 is a bounded foundational investigation, not a complete simulated universe. It still requires frozen splits, baselines, scoring protocol, reproducibility manifest, invariance review, and independent research review. Do not treat current fixtures as evidence of compositional generalization.
 
 Run tests in CI and review numerical behavior before freezing a world version. A passing test establishes only the behavior covered by that test.
+
+## UFAP conformance harness
+
+- `ufap_conformance.py` provides deterministic reference checks for O1 state classification, O2 authority-declared objective locking, O3 bounded/versioned Fource Vectors, E3 Draft 2020-12 schema validation, H3 boundary checks, E4 settlement dispositions, and hash-linked provenance.
+- `tests/test_veyra_ufap_conformance.py` exercises these contracts, including model self-authorization rejection, unknown-state preservation, boundary expansion attempts, settlement/authorization separation, and provenance tampering.
+- O2 records a human approval declaration but does not authenticate the person or credential. H3 checks a separately supplied policy but does not authenticate its source. Production identity, policy integrity, and execution enforcement remain external integration requirements.
+- E4 always returns `execution_authorized: false`. A disposition is not permission to execute. No runtime executor is added by this harness.
+- These are reference primitives and conformance tests, not a complete implementation of all twelve UFAP parameters, a production authorization service, or evidence that Fource is a physical law.
+
+Run the complete Veyra test set with:
+
+```bash
+python -m unittest discover -s tests -p "test_veyra*.py" -v
+```
