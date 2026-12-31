@@ -50,7 +50,7 @@ def validate_review(record, *, assessment_sha256):
         value = record[field]
         if type(value) is not str or not value.strip() or len(value) > limit:
             raise ValueError(f"Invalid review field: {field}")
-    if record["decision"] not in DECISIONS:
+    if type(record["decision"]) is not str or record["decision"] not in DECISIONS:
         raise ValueError("Decision must be APPROVE, HOLD, or REJECT")
     refs = record["evidence_refs"]
     if type(refs) is not list or len(refs) > 128:
