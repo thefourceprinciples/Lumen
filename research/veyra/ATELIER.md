@@ -42,7 +42,7 @@ schema, cross-checks objective/state/actor references, and returns a structured
 report. Its request must include the state snapshot, objective and authority
 declaration, Fource Vector, boundary request and policy, settlement inputs, and
 provenance events. The optional `world_spec` defaults to the bundled Experiment
-009 specification.
+009 specification. Requests are capped at 256 KiB and 128 provenance events.
 
 The endpoint is protected by the same Lumen runtime bearer-token/local-only
 middleware as the other Atelier runtime operations. It does not write the ledger,
