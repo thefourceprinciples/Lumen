@@ -535,7 +535,8 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/nonEmpty"
-          }
+          },
+          "minItems": 1
         }
       }
     },
@@ -610,5 +611,68 @@
         }
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "domain": {
+            "const": "veyra"
+          }
+        },
+        "required": [
+          "domain"
+        ]
+      },
+      "then": {
+        "properties": {
+          "reality_status": {
+            "const": "computational_model"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "domain": {
+            "const": "chronovisor"
+          }
+        },
+        "required": [
+          "domain"
+        ]
+      },
+      "then": {
+        "properties": {
+          "reality_status": {
+            "enum": [
+              "documentary_record",
+              "historical_reconstruction",
+              "hybrid_evidence"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "domain": {
+            "const": "lki_garden"
+          }
+        },
+        "required": [
+          "domain"
+        ]
+      },
+      "then": {
+        "properties": {
+          "reality_status": {
+            "const": "institutional_representation"
+          }
+        }
+      }
+    }
+  ]
 }
