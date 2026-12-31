@@ -69,6 +69,9 @@
       const dl=el('dl',{className:'lumen-scene-details'});
       [['Plot',record.plot],['Garden stage',record.stage],['Invariant / description',record.invariant||'Not supplied']].forEach(([k,v])=>{dl.appendChild(el('dt',{},k));dl.appendChild(el('dd',{},v));});
       inspector.appendChild(dl);
+      const ask=el('button',{type:'button',className:'lumen-scene-record'},'Ask Lumen about this Tree');
+      ask.addEventListener('click',()=>root.dispatchEvent(new CustomEvent('lumen:garden-ask',{bubbles:true,detail:{label:record.label,system:record.sourceSystem,localId:record.localId,plot:record.plot,stage:record.stage,invariant:record.invariant}})));
+      inspector.appendChild(ask);
       inspector.appendChild(el('p',{className:'lumen-scene-caveat'},'Hoshi-local source reference; not an asserted LKI record identity. Garden stage is organizational metadata only.'));
       const links=state.scene.relationships.filter(e=>e.source===record.key||e.target===record.key);
       inspector.appendChild(el('p',{className:'lumen-scene-local-ref'},state.scene.relationshipsAvailable?links.length+' explicit relationship(s) in this source snapshot.':'Relationship data unavailable.'));
