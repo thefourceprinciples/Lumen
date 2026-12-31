@@ -141,5 +141,113 @@
     function setUnavailable(message){source.textContent='Garden source unavailable';status.textContent=message||'The Hoshi source has not provided a readable Garden snapshot.';canvas.setAttribute('viewBox','0 0 1200 360');canvas.replaceChildren(svg('text',{x:600,y:170,'text-anchor':'middle',fill:'#a7b8aa','font-size':16},'Open the full Hoshi Garden to explore its standalone interface.'));list.replaceChildren(el('p',{className:'lumen-scene-empty'},'No source records received.'));inspector.replaceChildren(el('p',{},'The native scene will appear when a supported Hoshi snapshot is available.'));myceliumButton.disabled=true;}
     return {setSnapshot,setUnavailable,setHistory};
   }
-  window.LumenGardenScene={mount,normalize};
+  function buildLkiScene(snapshot) {
+    if (!snapshot || snapshot.contract !== CONTRACT || snapshot.authority !== 'visualization_only') {
+      throw new Error('Unsupported or unauthorised Garden scene projection.');
+    }
+    const source = snapshot.source || {};
+    if (typeof source.system !== 'string' || !source.system.trim()) throw new Error('Garden source system is required.');
+    if (!['backend_live', 'standalone_cache'].includes(source.mode)) throw new Error('Garden source mode is missing or unsupported.');
+    if (typeof source.generated_at !== 'string' || Number.isNaN(Date.parse(source.generated_at))) throw new Error('Garden projection timestamp is invalid.');
+    if (!Array.isArray(snapshot.records)) throw new Error('Garden records must be an array.');
+    const seen = new Set();
+    const sourceKey = source.system.trim();
+    const sceneId = 'garden-projection:' + sourceKey + ':' + source.generated_at;
+    const provenanceRef = 'projection:' + sceneId;
+    const entities = snapshot.records.map(record => {
+      const ref = record && record.source_ref;
+      if (!ref || ref.system !== sourceKey || typeof ref.local_id !== 'string' || !ref.local_id.trim()) {
+        throw new Error('Garden record has an invalid source reference.');
+      }
+      const localId = ref.local_id.trim();
+      const key = sourceKey + ':' + localId;
+      if (seen.has(key)) throw new Error('Garden projection contains duplicate source-local identity.');
+      seen.add(key);
+      return {
+        entity_id: key,
+        entity_type: 'other',
+        label: String(record.label || localId).slice(0, 500),
+        description: String(record.invariant || '').slice(0, 2000),
+        epistemic_status: 'institutional_record',
+        uncertainty: {
+          level: 'not_assessed',
+          description: 'The Garden source supplies organizational metadata only; no epistemic assessment is inferred.'
+        },
+        provenance_refs: [provenanceRef],
+        geometry: { representation: 'graph_node' },
+        domain_data: {
+          source_ref: { system: sourceKey, local_id: localId },
+          plot: String(record.plot || 'Plot not specified').slice(0, 500),
+          lifecycle_stage: String(record.lifecycle_stage || 'unknown').slice(0, 80)
+        }
+      };
+    });
+    const relationshipData = snapshot.relationships || {};
+    const relationshipAvailability = relationshipData.availability === 'available' && Array.isArray(relationshipData.items)
+      ? 'available'
+      : (relationshipData.availability === 'unavailable' ? 'unavailable' : 'unknown');
+    const relationTypes = new Set(['spatially_adjacent','contains','connected_to','supports','transports','causes','precedes','follows','derived_from','supports_claim','contradicts','depends_on','part_of','associated_with','other']);
+    const relations = relationshipAvailability === 'available' ? relationshipData.items.map(edge => {
+      if (!edge || typeof edge.source_local_id !== 'string' || typeof edge.target_local_id !== 'string') {
+        throw new Error('Garden relationship has invalid endpoints.');
+      }
+      const from = sourceKey + ':' + edge.source_local_id;
+      const to = sourceKey + ':' + edge.target_local_id;
+      if (!seen.has(from) || !seen.has(to)) throw new Error('Garden relationship has unresolved endpoint.');
+      const relationshipId = String(edge.relationship_id || '');
+      if (!relationshipId) throw new Error('Garden relationship identity is missing.');
+      const encodedId = Array.from(relationshipId).map(char => char.charCodeAt(0).toString(16).padStart(2, '0')).join('-');
+      const type = String(edge.relation_type || 'other');
+      return {
+        relation_id: 'hoshi-edge:' + encodedId,
+        relation_type: relationTypes.has(type) ? type : 'other',
+        from_entity: from,
+        to_entity: to,
+        directed: true,
+        epistemic_status: 'unknown',
+        provenance_refs: [provenanceRef]
+      };
+    }) : [];
+    const limitations = Array.isArray(snapshot.limitations) ? snapshot.limitations.filter(x => typeof x === 'string') : [];
+    limitations.push('Hoshi source-local references are not canonical LKI record identities.');
+    limitations.push('Garden lifecycle labels are organizational metadata and do not establish epistemic status, evidence quality, or approval.');
+    limitations.push('This scene is a generated visualization projection, not a canonical source artifact.');
+    return {
+      schema_version: 'LKI_SCENE_V1',
+      scene_id: sceneId,
+      created_at: source.generated_at,
+      title: 'Living Knowledge Garden — ' + sourceKey,
+      description: 'Read-only institutional Garden projection from ' + sourceKey + ' (' + source.mode + ').',
+      domain: 'lki_garden',
+      reality_status: 'institutional_representation',
+      spatial_reference: { coordinate_system: 'abstract_graph', units: 'renderer_layout_units' },
+      temporal_model: {
+        model: 'static',
+        time_basis: 'source_time',
+        time_origin: source.generated_at,
+        notes: 'This is a source snapshot, not a synchronized historical reconstruction.'
+      },
+      entities,
+      relations,
+      provenance: [{
+        artifact_id: provenanceRef,
+        role: 'other',
+        artifact_kind: 'other',
+        notes: 'Projection-local provenance handle only; not a canonical LKI artifact or record identity.'
+      }],
+      limitations,
+      presentation: {
+        scientific: { enabled: true, epistemic_overlay: true, source_inspection: true, uncertainty_visible: true, data_overlay: true },
+        immersive: { enabled: false, epistemic_overlay: true, source_inspection: true, uncertainty_visible: true, visual_style: 'botanical-archive' }
+      },
+      domain_data: {
+        source_system: sourceKey,
+        source_mode: source.mode,
+        source_generated_at: source.generated_at,
+        source_local_identity_only: true,
+        relationship_availability: relationshipAvailability
+      }
+    };
+  }
+  window.LumenGardenScene={mount,normalize,buildLkiScene};
 })();
