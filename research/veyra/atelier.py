@@ -15,8 +15,53 @@ WORLD_SPEC = {
     "title": "Bounded hybrid coastal micro-ecosystem",
     "domain": "synthetic computational ecosystem",
     "status": "draft",
+    "ontology": {
+        "entity_types": ["anchor", "membrane", "storage", "filament", "filter"],
+        "relationships": ["support", "transport"],
+        "state_properties": ["cell", "resource_storage", "environmental_phase"]
+    },
+    "spatial_model": {
+        "type": "two-dimensional discrete grid",
+        "dimensions": [3, 3],
+        "coordinates": "integer (x, y), each in [0, 2]",
+        "row_elevations": [75, 50, 15]
+    },
+    "temporal_model": {
+        "type": "discrete deterministic phases",
+        "phase_order": ["illumination", "warming", "inundation", "drainage"],
+        "phase_count_per_cycle": 4,
+        "maximum_cycles_per_atelier_run": 12
+    },
+    "governing_rules": [
+        {"id": "support-locality", "description": "Support edges connect components in the same or orthogonally adjacent cells."},
+        {"id": "transport-capacity", "description": "Transport links have shared per-phase capacity; adjacent-cell transport requires a filament."},
+        {"id": "storage-bounds", "description": "Each storage chamber has bounded energy and nutrient capacity."},
+        {"id": "maintenance", "description": "Maintenance demand is 0.5 synthetic energy units per component per phase; unmet demand is reported, not lethal."}
+    ],
+    "initial_conditions": {
+        "available_seed_fixtures": ["Sunweft", "Siltbell", "Threadroot"],
+        "storage_initial_state": "empty",
+        "execution": "deterministic for fixed design and engine version"
+    },
+    "boundaries": {
+        "spatial": "3x3 grid; no entities outside coordinates [0, 2]",
+        "resource": "bounded per-chamber storage and per-link transport capacity",
+        "intervention": "explicit submitted design; no autonomous intervention",
+        "external_inputs": "fixed synthetic environmental cycle"
+    },
+    "observables": [
+        {"id": "energy-acquired", "unit": "synthetic energy units", "method": "sum of acquired energy across phases"},
+        {"id": "nutrients-acquired", "unit": "synthetic nutrient units", "method": "sum of acquired nutrients across phases"},
+        {"id": "maintenance-fraction", "unit": "ratio", "method": "maintenance paid divided by maintenance demand"},
+        {"id": "structural-novelty", "unit": "boolean", "method": "typed cell-preserving graph signature comparison against seed fixtures"}
+    ],
+    "interventions": [
+        {"id": "design-substitution", "description": "Submit a bounded organism design for explicit evaluation against fixed seed fixtures."}
+    ],
     "reality_status": "computational_model",
     "fource_track": "systems",
+    "ufap_rubric_version": "1.0.0",
+    "provenance": {"engine": "research/veyra/engine.py", "adapter": "research/veyra/atelier.py"},
     "limitations": [
         "The current engine is a synthetic model, not a physical simulation.",
         "Routing is greedy and node-ID dependent.",
