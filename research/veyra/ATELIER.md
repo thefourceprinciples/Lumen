@@ -20,19 +20,13 @@ configuration. The adapter does not automatically run generated proposals.
 
 ## Fource foundations and UFAP
 
-Read `FOURCE_FOUNDATIONS_V1.md` for the foundational definitions, two separate
-Fource research tracks, UFAP's twelve parameters, the coherence equation,
-research principles, and Veyra's epistemic boundaries.
+Read `FOURCE_UFAP_V2.md` for the consolidated working specification. It preserves the original Fource foundations, two independent research tracks, all twelve canonical UFAP parameters, and the multiplicative coherence expression. `FOURCE_FOUNDATIONS_V1.md` remains the historical baseline.
 
-The existing adapter exposes the current Experiment 009 world metadata. UFAP
-is reported as `not_assessed` unless all four normalized layer scores
-(O, E, H, X) are explicitly supplied in `ufap_assessment`. Missing values
-are never inferred from organism metrics. The coherence product is an
-operational alignment score, not a probability of truth or physical validation.
+The existing adapter validates its bundled Experiment 009 World Specification against `world_spec.schema.json` before evaluating a design. The schema requires complete nested ontology, spatial, temporal, boundary, observable, intervention, and provenance structures. The current environment phase coefficients are recorded in the specification.
 
-The Draft 2020-12 World Specification contract is
-`world_spec.schema.json`. The current Experiment 009 metadata is a draft;
-it does not claim that every required world detail has been frozen or validated.
+UFAP is `not_assessed` unless all four normalized layer values (O, E, H, X) are supplied. Supplied values yield only a `calculated_unverified` arithmetic result with `assessment_status: unsubstantiated`; evidence, rubric validity, and assessor independence are not verified. Missing values are never inferred from organism metrics.
+
+The Draft 2020-12 World Specification contract is `world_spec.schema.json`. The current Experiment 009 metadata remains a draft; structural schema validity does not mean the world has been frozen, scientifically validated, or independently replicated.
 
 ## Boundary
 
@@ -56,19 +50,3 @@ Experiment 009 still requires frozen splits, baselines, scoring, invariance
 review, and a reproducibility manifest. Verify CI, browser/runtime connectivity,
 model proposal behavior, schema validation, and failure handling before
 merging. No autonomous loop is enabled.
-
-## Visual Observatory integration
-
-Veyra's visualization contract is shared with Chronovisor and the LKI Garden:
-`docs/LKI_VISUAL_OBSERVATORY.md` defines the hybrid rendering architecture and
-`schemas/lki_scene.v1.schema.json` defines `LKI_SCENE_V1`.
-
-The first Veyra visualization adapter must project actual world metadata and
-recorded engine states into this contract. Veyra scenes must remain classified
-as `computational_model`; synthetic units and current model limitations must
-remain visible. Scientific and immersive presentation profiles use the same
-scene data. Immersive presentation may change rendering style, never epistemic
-status, source visibility, or simulation results.
-
-This contract increment does not yet implement a renderer or claim a live
-CUCFS connection.
