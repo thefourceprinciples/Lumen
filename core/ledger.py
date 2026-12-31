@@ -420,6 +420,10 @@ class LumenLedger:
     def _verify_steward_rows(rows):
         previous_hash = None
         previous_seq = 0
+        reviews_by_digest = {}
+        review_ids = set()
+        revocation_ids = set()
+        revoked = set()
         for row in rows:
             seq, event_id, event_type, timestamp, payload_json, parent_hash, record_hash = row
             if int(seq) != previous_seq + 1 or parent_hash != previous_hash:
@@ -430,9 +434,46 @@ class LumenLedger:
                 expected = LumenLedger._steward_event_hash(
                     seq, event_id, event_type, timestamp, payload_json, parent_hash
                 )
-            except ValueError:
-                return False
-            if expected != record_hash:
+                payload = json.loads(payload_json)
+                if expected != record_hash or type(payload) is not dict:
+                    return False
+                if event_type == "UFAP_STEWARD_REVIEW":
+                    if set(payload) != {"assessment_sha256", "review_record", "review_sha256"}:
+                        return False
+                    review = payload["review_record"]
+                    validate_ufap_review(
+                        review, assessment_sha256=payload["assessment_sha256"]
+                    )
+                    digest = ufap_review_digest(
+                        review, assessment_sha256=payload["assessment_sha256"]
+                    )
+                    if digest != payload["review_sha256"] or review["review_id"] in review_ids:
+                        return False
+                    review_ids.add(review["review_id"])
+                    reviews_by_digest[digest] = payload
+                else:
+                    if set(payload) != {"revocation_record", "revocation_sha256"}:
+                        return False
+                    revocation = payload["revocation_record"]
+                    target = revocation.get("prior_review_sha256") if type(revocation) is dict else None
+                    prior = reviews_by_digest.get(target)
+                    if prior is None or target in revoked:
+                        return False
+                    validate_ufap_revocation(
+                        revocation,
+                        prior_review=prior["review_record"],
+                        assessment_sha256=prior["assessment_sha256"],
+                    )
+                    digest = ufap_revocation_digest(
+                        revocation,
+                        prior_review=prior["review_record"],
+                        assessment_sha256=prior["assessment_sha256"],
+                    )
+                    if digest != payload["revocation_sha256"] or revocation["revocation_id"] in revocation_ids:
+                        return False
+                    revocation_ids.add(revocation["revocation_id"])
+                    revoked.add(target)
+            except (ValueError, TypeError, KeyError, json.JSONDecodeError):
                 return False
             previous_seq, previous_hash = int(seq), record_hash
         return True
