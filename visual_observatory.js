@@ -229,8 +229,153 @@
     return { scene, setProfile };
   }
 
+  function renderChronovisorScene(scene, root) {
+    validateScene(scene, 'chronovisor');
+    if (scene.reality_status !== 'historical_reconstruction') {
+      throw new Error('Chronovisor scene must retain its historical reconstruction status.');
+    }
+    const dossier = scene.entities.find(entity => entity.entity_id === 'chronovisor-dossier');
+    const anchors = scene.entities.filter(entity => entity.domain_data && entity.domain_data.file);
+    const scenarios = scene.entities.filter(entity => entity.entity_type === 'annotation');
+    if (!dossier || !Array.isArray(scenarios)) throw new Error('Chronovisor scene is missing its dossier or scenario entities.');
+
+    root.replaceChildren();
+    const shell = el('section', 'lki-vo-shell lki-chrono-shell lki-vo-profile-scientific');
+    shell.setAttribute('aria-label', 'Chronovisor Visual Observatory scene');
+    const toolbar = el('div', 'lki-vo-toolbar');
+    const heading = el('div', 'lki-vo-heading');
+    heading.append(el('strong', '', 'CHRONOVISOR · HISTORICAL RECONSTRUCTION'));
+    heading.append(el('span', '', scene.title));
+    toolbar.appendChild(heading);
+    const profile = el('div', 'lki-vo-profile-switch');
+    profile.setAttribute('role', 'group');
+    profile.setAttribute('aria-label', 'Presentation profile');
+    const scientific = el('button', '', 'Scientific');
+    scientific.type = 'button';
+    scientific.setAttribute('aria-pressed', 'true');
+    const immersive = el('button', '', 'Immersive');
+    immersive.type = 'button';
+    immersive.setAttribute('aria-pressed', 'false');
+    profile.append(scientific, immersive);
+    toolbar.appendChild(profile);
+    shell.appendChild(toolbar);
+
+    const gate = el('div', scene.domain_data.underdetermined_gate ? 'lki-chrono-gate is-underdetermined' : 'lki-chrono-gate');
+    gate.append(el('strong', '', scene.domain_data.underdetermined_gate ? 'UNDERDETERMINED GATE ACTIVE' : 'SCENARIO MARGIN ABOVE CONFIGURED GATE'),
+      el('span', '', 'Heuristic score margin: ' + Number(scene.domain_data.scenario_margin).toFixed(3) + ' · threshold 0.080'));
+    shell.appendChild(gate);
+
+    const timelineNotice = el('div', 'lki-chrono-timeline-notice');
+    timelineNotice.append(el('strong', '', 'No structured historical event timeline is present in this case export.'),
+      el('p', '', 'The adapter does not convert date-like strings in narrative prose into historical events or timeline points.'));
+    shell.appendChild(timelineNotice);
+
+    const dossierPanel = el('section', 'lki-chrono-dossier');
+    dossierPanel.append(el('div', 'lki-vo-kicker', 'DERIVED DOSSIER · ' + (dossier.label || 'Chronovisor')),
+      el('h3', '', dossier.domain_data.target || scene.title),
+      el('p', 'lki-vo-epistemic', 'Epistemic status: inferred · Uncertainty: high'),
+      el('pre', 'lki-chrono-narrative', dossier.domain_data.narrative || 'No dossier narrative supplied.'));
+    if (dossier.domain_data.rejected_for_now) {
+      dossierPanel.append(el('h4', '', 'Rejected / withheld for now'),
+        el('p', 'lki-chrono-note', dossier.domain_data.rejected_for_now));
+    }
+    if (dossier.domain_data.next_branches) {
+      dossierPanel.append(el('h4', '', 'Next investigative branches'),
+        el('p', 'lki-chrono-note', dossier.domain_data.next_branches));
+    }
+    shell.appendChild(dossierPanel);
+
+    const scenarioPanel = el('section', 'lki-chrono-section');
+    scenarioPanel.appendChild(el('h3', '', 'SCENARIO COMPARISON · HEURISTIC FIT, NOT PROBABILITY'));
+    const scenarioGrid = el('div', 'lki-chrono-scenarios');
+    scenarios.sort((a, b) => Number(b.domain_data.heuristic_fit_score) - Number(a.domain_data.heuristic_fit_score)).forEach(scenario => {
+      const data = scenario.domain_data;
+      const card = el('article', 'lki-chrono-scenario');
+      const head = el('div', 'lki-chrono-scenario-head');
+      head.append(el('strong', '', scenario.label),
+        el('span', '', Number(data.heuristic_fit_score).toFixed(3)));
+      card.appendChild(head);
+      const components = el('dl', 'lki-chrono-score-components');
+      Object.entries(data.score_components || {}).forEach(([key, value]) => {
+        components.append(el('dt', '', key), el('dd', '', Number(value).toFixed(2)));
+      });
+      card.appendChild(components);
+      if (data.notes) card.appendChild(el('p', 'lki-chrono-note', data.notes));
+      card.appendChild(el('small', 'lki-chrono-note', 'Status: inferred · score is a user-editable heuristic, not calibrated confidence.'));
+      scenarioGrid.appendChild(card);
+    });
+    scenarioPanel.appendChild(scenarioGrid);
+    shell.appendChild(scenarioPanel);
+
+    const anchorPanel = el('section', 'lki-chrono-section');
+    anchorPanel.append(el('h3', '', 'SOURCE ANCHORS · ' + anchors.length + ' INCLUDED'),
+      el('p', 'lki-chrono-note', 'Tier labels are preserved as Chronovisor triage metadata. They are not independently authenticated or mapped to individual dossier claims.'));
+    const anchorGrid = el('div', 'lki-chrono-anchors');
+    anchors.forEach(anchor => {
+      const data = anchor.domain_data;
+      const card = el('article', 'lki-chrono-anchor');
+      card.append(el('div', 'lki-chrono-anchor-head',
+        'TIER ' + data.tier_label + ' · ' + data.anchor_type),
+        el('h4', '', anchor.label),
+        el('small', 'lki-chrono-note', data.file));
+      if (data.declared_sha256) {
+        card.append(el('code', 'lki-chrono-digest', data.declared_sha256));
+      }
+      if (data.source_url) {
+        const link = el('a', '', 'Open source document ↗');
+        link.href = data.source_url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        card.appendChild(link);
+      } else {
+        card.appendChild(el('small', 'lki-chrono-note', 'No direct source URL supplied in this export.'));
+      }
+      if (data.text_excerpt) {
+        const details = el('details', 'lki-chrono-source-excerpt');
+        details.appendChild(el('summary', '', 'Inspect source excerpt'));
+        details.appendChild(el('pre', '', data.text_excerpt));
+        card.appendChild(details);
+      }
+      anchorGrid.appendChild(card);
+    });
+    if (!anchors.length) anchorGrid.appendChild(el('p', 'lki-chrono-note', 'No source anchors were included in this case export.'));
+    anchorPanel.appendChild(anchorGrid);
+    shell.appendChild(anchorPanel);
+
+    const limitations = el('details', 'lki-vo-limitations');
+    limitations.appendChild(el('summary', '', 'Epistemic limitations and provenance'));
+    const list = el('ul', '');
+    scene.limitations.forEach(item => list.appendChild(el('li', '', item)));
+    limitations.appendChild(list);
+    scene.provenance.forEach(item => {
+      const line = el('p', 'lki-chrono-note', item.role + ' · ' + item.artifact_id + ' · ' + (item.notes || ''));
+      if (item.uri) {
+        const link = el('a', '', ' Open source');
+        link.href = item.uri;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        line.appendChild(link);
+      }
+      limitations.appendChild(line);
+    });
+    shell.appendChild(limitations);
+    shell.appendChild(el('p', 'lki-vo-footer', 'LKI_SCENE_V1 · read-only projection · no source-to-claim support or historical event sequence is inferred.'));
+    root.appendChild(shell);
+
+    scientific.addEventListener('click', () => setProfile('scientific'));
+    immersive.addEventListener('click', () => setProfile('immersive'));
+    function setProfile(name) {
+      shell.classList.toggle('lki-vo-profile-immersive', name === 'immersive');
+      shell.classList.toggle('lki-vo-profile-scientific', name === 'scientific');
+      scientific.setAttribute('aria-pressed', String(name === 'scientific'));
+      immersive.setAttribute('aria-pressed', String(name === 'immersive'));
+    }
+    return { scene, setProfile };
+  }
+
   window.LumenVisualObservatory = Object.freeze({
     validateScene,
-    renderVeyraScene
+    renderVeyraScene,
+    renderChronovisorScene
   });
 })();
