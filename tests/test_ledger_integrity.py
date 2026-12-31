@@ -5,6 +5,7 @@ import pytest
 
 from core.ledger import LumenLedger
 from core.schema import CUCVitals, DeltaFragment
+from core.ufap_steward_review import review_digest
 
 
 def make_fragment(delta_id, parent_id=None):
@@ -191,3 +192,106 @@ def test_verifier_rejects_sequence_gaps(tmp_path):
         conn.close()
 
     assert ledger.verify_parent_chain() is False
+
+
+def make_steward_review():
+    assessment_sha = "a" * 64
+    review = {
+        "schema": "UFAP_STEWARD_REVIEW_V1",
+        "kind": "UFAP_STEWARD_REVIEW",
+        "review_id": "review-history-1",
+        "assessment_sha256": assessment_sha,
+        "evidence_refs": [
+            {"reference": "experiment-009/run-1", "sha256": "b" * 64}
+        ],
+        "limitations": ["Independent replication pending"],
+        "actor_id": "steward-1",
+        "decision": "HOLD",
+        "rationale": "Hold pending replication.",
+        "reviewed_at": "2026-12-30T12:00:00Z",
+        "policy_ref": "LKI-REVIEW-POLICY-1",
+    }
+    return assessment_sha, review
+
+
+def test_steward_review_history_is_append_only_and_revocation_preserves_prior_record(tmp_path):
+    ledger = LumenLedger(db_path=tmp_path / "steward-history.sqlite")
+    assessment_sha, review = make_steward_review()
+    appended = ledger.append_steward_review(
+        review, assessment_sha256=assessment_sha
+    )
+    digest = review_digest(review, assessment_sha256=assessment_sha)
+    assert appended["event_type"] == "UFAP_STEWARD_REVIEW"
+    assert appended["payload"]["review_sha256"] == digest
+    assert ledger.verify_steward_review_history() is True
+
+    # Retrying the same review ID and content is idempotent.
+    retry = ledger.append_steward_review(
+        review, assessment_sha256=assessment_sha
+    )
+    assert retry["idempotent"] is True
+
+    revocation = {
+        "schema": "UFAP_STEWARD_REVOCATION_V1",
+        "kind": "UFAP_STEWARD_REVOCATION",
+        "revocation_id": "revocation-history-1",
+        "prior_review_sha256": digest,
+        "actor_id": "steward-1",
+        "reason": "The cited evidence was superseded.",
+        "revoked_at": "2026-12-30T13:00:00Z",
+        "policy_ref": "LKI-REVIEW-POLICY-1",
+    }
+    revoked = ledger.append_steward_revocation(revocation)
+    assert revoked["event_type"] == "UFAP_STEWARD_REVOCATION"
+    history = ledger.steward_review_history()
+    assert history["integrity_verified"] is True
+    assert len(history["events"]) == 2
+    assert history["events"][0]["payload"]["review_record"] == review
+    assert history["reviews"][0]["standing"] == "REVOKED"
+    with pytest.raises(ValueError, match="already been revoked"):
+        ledger.append_steward_revocation(revocation)
+
+
+def test_steward_history_rejects_unknown_review_and_duplicate_review_id(tmp_path):
+    ledger = LumenLedger(db_path=tmp_path / "steward-invalid.sqlite")
+    assessment_sha, review = make_steward_review()
+    ledger.append_steward_review(review, assessment_sha256=assessment_sha)
+    altered = dict(review, rationale="different content")
+    with pytest.raises(ValueError, match="different content"):
+        ledger.append_steward_review(altered, assessment_sha256=assessment_sha)
+    unknown = {
+        "schema": "UFAP_STEWARD_REVOCATION_V1",
+        "kind": "UFAP_STEWARD_REVOCATION",
+        "revocation_id": "revocation-unknown",
+        "prior_review_sha256": "c" * 64,
+        "actor_id": "steward-1",
+        "reason": "Unknown review",
+        "revoked_at": "2026-12-30T13:00:00Z",
+        "policy_ref": "LKI-REVIEW-POLICY-1",
+    }
+    with pytest.raises(ValueError, match="not in durable history"):
+        ledger.append_steward_revocation(unknown)
+
+
+def test_steward_history_tampering_is_detected(tmp_path):
+    db_path = tmp_path / "steward-tamper.sqlite"
+    ledger = LumenLedger(db_path=db_path)
+    assessment_sha, review = make_steward_review()
+    ledger.append_steward_review(review, assessment_sha256=assessment_sha)
+    assert ledger.verify_steward_review_history() is True
+
+    conn = sqlite3.connect(db_path)
+    try:
+        conn.execute("DROP TRIGGER steward_review_events_no_update")
+        conn.execute(
+            "UPDATE steward_review_events SET payload_json = '{}' WHERE seq = 1"
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    assert ledger.verify_steward_review_history() is False
+    with pytest.raises(ValueError, match="STEWARD_HISTORY_INVALID"):
+        ledger.append_steward_review(
+            dict(review, review_id="review-history-2"),
+            assessment_sha256=assessment_sha,
+        )
