@@ -29,14 +29,36 @@
       throw new Error('Garden source mode is missing or unsupported.');
     }
     if (!Array.isArray(snapshot.records)) throw new Error('Garden records must be an array.');
+    if (snapshot.source.system !== 'hoshi-engine') {
+      throw new Error('Garden source system is not the expected Hoshi engine.');
+    }
+    if (!Array.isArray(snapshot.limitations) ||
+        snapshot.limitations.some(item => typeof item !== 'string')) {
+      throw new Error('Garden snapshot limitations are missing or malformed.');
+    }
     const records = [];
     const ids = new Set();
-    snapshot.records.forEach(record => {
+    snapshot.records.forEach((record, index) => {
       const ref = record && record.source_ref;
-      if (!ref || typeof ref.system !== 'string' || typeof ref.local_id !== 'string' || !ref.local_id.trim()) return;
+      if (!ref || ref.system !== snapshot.source.system ||
+          typeof ref.local_id !== 'string' || !ref.local_id.trim()) {
+        throw new Error('Garden record ' + index + ' has no valid Hoshi-local source reference.');
+      }
       const key = ref.system + ':' + ref.local_id.trim();
-      if (ids.has(key)) return;
+      if (ids.has(key)) throw new Error('Duplicate Hoshi Garden source identity: ' + key);
       ids.add(key);
+      if (record.label != null && typeof record.label !== 'string') {
+        throw new Error('Garden record label is malformed: ' + key);
+      }
+      if (record.plot != null && typeof record.plot !== 'string') {
+        throw new Error('Garden record Plot shelfmark is malformed: ' + key);
+      }
+      if (record.lifecycle_stage != null && typeof record.lifecycle_stage !== 'string') {
+        throw new Error('Garden record lifecycle stage is malformed: ' + key);
+      }
+      if (record.invariant != null && typeof record.invariant !== 'string') {
+        throw new Error('Garden record invariant is malformed: ' + key);
+      }
       records.push({
         key, sourceSystem: ref.system, localId: ref.local_id.trim(),
         label: String(record.label || ref.local_id).slice(0, 500),
@@ -45,21 +67,55 @@
         invariant: String(record.invariant || '').slice(0, 2000)
       });
     });
-    const relationshipSource = snapshot.relationships || {};
-    const relationshipsAvailable = relationshipSource.availability === 'available' && Array.isArray(relationshipSource.items);
-    const relationships = relationshipsAvailable ? relationshipSource.items.filter(edge =>
-      edge && typeof edge.source_local_id === 'string' && typeof edge.target_local_id === 'string' &&
-      ids.has('hoshi-engine:' + edge.source_local_id) && ids.has('hoshi-engine:' + edge.target_local_id)
-    ).map(edge => ({
-      id: String(edge.relationship_id || ''),
-      source: 'hoshi-engine:' + edge.source_local_id,
-      target: 'hoshi-engine:' + edge.target_local_id,
-      type: String(edge.relation_type || 'related'),
-      description: String(edge.description || ''),
-      reviewState: String(edge.review_state || 'unreviewed'),
-      evidenceRefs: Array.isArray(edge.evidence_refs) ? edge.evidence_refs.filter(x => typeof x === 'string') : []
-    })) : [];
+
+    const relationshipSource = snapshot.relationships;
+    if (!relationshipSource || !['available', 'unavailable'].includes(relationshipSource.availability)) {
+      throw new Error('Garden relationship availability is missing or unsupported.');
+    }
+    const relationshipsAvailable = relationshipSource.availability === 'available';
+    if (relationshipsAvailable && !Array.isArray(relationshipSource.items)) {
+      throw new Error('Garden relationship data is marked available but contains no item array.');
+    }
+    if (!relationshipsAvailable && relationshipSource.items != null) {
+      throw new Error('Unavailable Garden relationship data must not contain an item list.');
+    }
+    const relationshipIds = new Set();
+    const relationships = relationshipsAvailable ? relationshipSource.items.map((edge, index) => {
+      if (!edge || typeof edge.relationship_id !== 'string' || !edge.relationship_id.trim() ||
+          typeof edge.source_local_id !== 'string' || typeof edge.target_local_id !== 'string' ||
+          typeof edge.relation_type !== 'string' || !edge.relation_type.trim() ||
+          typeof edge.review_state !== 'string' || !edge.review_state.trim()) {
+        throw new Error('Malformed Hoshi Garden relationship at index ' + index + '.');
+      }
+      const id = edge.relationship_id.trim();
+      if (relationshipIds.has(id)) throw new Error('Duplicate Hoshi relationship identity: ' + id);
+      relationshipIds.add(id);
+      const source = snapshot.source.system + ':' + edge.source_local_id;
+      const target = snapshot.source.system + ':' + edge.target_local_id;
+      if (!ids.has(source) || !ids.has(target) || source === target) {
+        throw new Error('Hoshi relationship has an unresolved or invalid endpoint: ' + id);
+      }
+      if (edge.evidence_refs != null &&
+          (!Array.isArray(edge.evidence_refs) || edge.evidence_refs.some(ref => typeof ref !== 'string'))) {
+        throw new Error('Malformed evidence references on Hoshi relationship: ' + id);
+      }
+      if (edge.provenance != null &&
+          (!edge.provenance || typeof edge.provenance !== 'object' || Array.isArray(edge.provenance))) {
+        throw new Error('Malformed provenance metadata on Hoshi relationship: ' + id);
+      }
+      return {
+        id,
+        source,
+        target,
+        type: edge.relation_type.trim(),
+        description: String(edge.description || '').slice(0, 2000),
+        reviewState: edge.review_state.trim(),
+        evidenceRefs: Array.isArray(edge.evidence_refs) ? edge.evidence_refs : [],
+        provenance: edge.provenance || {}
+      };
+    }) : [];
     return {
+      sourceSystem: snapshot.source.system,
       sourceMode: snapshot.source.mode,
       generatedAt: String(snapshot.source.generated_at || ''),
       records, relationshipsAvailable, relationships,
