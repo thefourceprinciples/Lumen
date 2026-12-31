@@ -6,6 +6,8 @@ on:
     paths:
       - "index.html"
       - "app.js"
+      - "visual_observatory.css"
+      - "visual_observatory.js"
       - "workspace.js"
       - "workspace.css"
       - "lumen_addons.js"
@@ -21,6 +23,8 @@ on:
     paths:
       - "index.html"
       - "app.js"
+      - "visual_observatory.css"
+      - "visual_observatory.js"
       - "workspace.js"
       - "workspace.css"
       - "lumen_addons.js"
