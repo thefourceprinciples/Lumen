@@ -21,9 +21,15 @@ def main():
     lines = ["# Veyra research run", "", "Deterministic simulation; not independent scientific validation.", ""]
     if result.get("valid"):
         m = result["metrics"]
+        world = result["world_spec"]
+        ufap = result["ufap"]
         lines += ["- Design: " + json.dumps(result["name"]),
                   "- Design SHA-256: " + result["design_sha256"],
                   "- Cycles: " + str(result["cycles"]),
+                  "- World specification: " + world["spec_id"] + " v" + world["version"] + " (" + world["status"] + ")",
+                  "- Reality status: " + world["reality_status"],
+                  "- UFAP assessment: " + ufap["status"],
+                  "- UFAP coherence: " + (str(ufap["coherence"]) if ufap["coherence"] is not None else "not assessed"),
                   "- Structurally novel relative to fixed seeds: " + str(m["novel"]),
                   "- Maintenance fraction: " + str(m["maintenance_fraction"]),
                   "- Energy acquired: " + str(m["energy_acquired"]),
