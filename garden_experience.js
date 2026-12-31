@@ -175,11 +175,27 @@
     if (oldPrompt) oldPrompt.setAttribute('aria-label', 'Ask Lumen about the Garden or begin an investigation');
 
     const gardenFrame = $('lumen-hoshi-garden-frame');
-    const gardenScene = window.LumenGardenScene?.mount($('lumen-garden-native-scene'));
+    const gardenScene = window.LumenGardenScene?.mount($('lumen-garden-native-scene'), requestGardenHistory);
     const gardenOrigin = new URL(GARDEN_URL).origin;
     let gardenRequestSequence = 0;
     let activeGardenRequest = '';
     let gardenResponseTimer = null;
+    let activeHistoryRequest = '';
+    let historyResponseTimer = null;
+
+    function requestGardenHistory(localId) {
+      if (!gardenFrame?.contentWindow || typeof localId !== 'string' || !localId.trim()) return;
+      activeHistoryRequest = 'lumen-history-' + Date.now() + '-' + (++gardenRequestSequence);
+      gardenFrame.contentWindow.postMessage({
+        type: 'LKI_GARDEN_HISTORY_REQUEST_V1',
+        request_id: activeHistoryRequest,
+        local_id: localId
+      }, gardenOrigin);
+      window.clearTimeout(historyResponseTimer);
+      historyResponseTimer = window.setTimeout(() => {
+        gardenScene?.setHistory(localId, { availability: 'unavailable', reason: 'history_timeout' });
+      }, 5000);
+    }
 
     function requestGardenSnapshot() {
       if (!gardenFrame?.contentWindow) return;
@@ -198,6 +214,12 @@
       if (event.source !== gardenFrame?.contentWindow || event.origin !== gardenOrigin || !event.data) return;
       if (event.data.type === 'HOSHI_GARDEN_BRIDGE_READY_V1') {
         requestGardenSnapshot();
+        return;
+      }
+      if (event.data.type === 'HOSHI_GARDEN_HISTORY_RESPONSE_V1') {
+        if (event.data.request_id !== activeHistoryRequest) return;
+        window.clearTimeout(historyResponseTimer);
+        gardenScene?.setHistory(event.data.local_id, event.data.history);
         return;
       }
       if (
