@@ -283,3 +283,38 @@ body.lumen-companion-collapsed .lumen-garden-layout { min-height:0; }
   display:block; margin:12px 0 5px; color:#9fb6a4; font-size:.62rem;
 }
 .lumen-scene-inspector input[type="range"] { width:100%; accent-color:#a7d9b5; cursor:pointer; }
+
+/* Garden experience: prioritize the landscape over the instrument panel. */
+body.lumen-garden-mode {
+  --garden-ink:#100f21; --garden-panel:#15172a;
+  --garden-line:rgba(166,181,222,.24); --garden-muted:#b1b9cf;
+  --garden-text:#f1eef8; --garden-accent:#b8e7df;
+  background:radial-gradient(ellipse at 20% 0%,#29324e 0%,#111626 45%,#0b101b 100%);
+}
+#lumen-garden-experience {background:transparent;}
+.lumen-garden-topbar {background:rgba(15,19,34,.94); border-color:var(--garden-line);}
+.lumen-garden-layout {grid-template-columns:minmax(0,1fr) minmax(290px,330px);gap:20px;}
+.lumen-garden-intro {padding:18px 5px 12px;align-items:center;}
+.lumen-garden-intro h1 {font:500 clamp(2rem,4.5vw,4.4rem)/1.02 Georgia,serif;letter-spacing:-.055em;color:#f6f0e5;}
+.lumen-garden-eyebrow {color:#b8e7df;letter-spacing:.24em;}
+.lumen-garden-intro p {color:#c4c8da;font-size:1rem;max-width:650px;}
+.lumen-garden-state {color:#b8e7df;border-color:rgba(184,231,223,.3);}
+.lumen-garden-scene {border-color:rgba(165,190,222,.3);background:#111b2a;box-shadow:0 24px 80px #080b16aa;}
+.lumen-garden-scene-head,.lumen-scene-shell {background:transparent;}
+.lumen-scene-shell {background:radial-gradient(ellipse at 50% 0%,#283e52 0%,#172a38 42%,#111c2b 100%);}
+.lumen-scene-viewport {max-height:75vh;background:radial-gradient(ellipse at 50% 10%,#314e5a 0%,#182f3b 48%,#111c2b 100%);border-color:#668e9b66;}
+.lumen-scene-plot {fill:rgba(26,54,61,.68);stroke:#85b8b7;stroke-width:1.3;}
+.lumen-scene-canopy {fill:#69bca9;stroke:#b8f3d5;stroke-width:1.8;filter:drop-shadow(0 0 5px #79e6cb77);}
+.lumen-scene-vein {fill:none;stroke:#d1f8df;stroke-width:1.4;stroke-linecap:round;opacity:.8;}
+.lumen-scene-trunk {stroke:#d4ad81;}
+.lumen-scene-roots {stroke:#b99277;}
+.lumen-scene-tree:hover .lumen-scene-canopy,.lumen-scene-tree-selected .lumen-scene-canopy {fill:#e2ba78;stroke:#fff0bf;}
+.lumen-scene-tree-label,.lumen-scene-plot-label {fill:#f0eee5;}
+.lumen-scene-tree-stage {fill:#b4d3d4;}
+.lumen-garden-companion {background:linear-gradient(160deg,#222b40,#131a2b);border-color:var(--garden-line);}
+.lumen-garden-shortcut {background:#1b2538;border-color:var(--garden-line);}
+.lumen-garden-shortcut:hover {background:#29364b;}
+.lumen-garden-nav button,.lumen-garden-actions button {border-color:var(--garden-line);}
+@media(max-width:1050px){.lumen-garden-layout{grid-template-columns:minmax(0,1fr);}}
+@media(max-width:650px){.lumen-garden-intro{display:block}.lumen-garden-state{display:inline-block;margin-top:10px}.lumen-garden-shortcuts{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){#lumen-garden-experience *{scroll-behavior:auto!important;transition:none!important;animation:none!important;}}
