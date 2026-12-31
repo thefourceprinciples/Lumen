@@ -115,6 +115,12 @@ class UfapConformanceTests(unittest.TestCase):
             settle("allowed", "sufficient", revoked=True)["disposition"],
             "REVOKE_OR_REASSESS",
         )
+        self.assertEqual(
+            settle("allowed", "sufficient", quarantine_required=True)["disposition"],
+            "QUARANTINE",
+        )
+        with self.assertRaises(ValueError):
+            settle("allowed", "sufficient", quarantine_required="yes")
 
     def test_provenance_is_hash_linked_and_tamper_evident(self):
         first = append_provenance(None, {"event": "created"})

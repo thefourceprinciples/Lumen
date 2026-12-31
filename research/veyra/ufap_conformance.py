@@ -185,7 +185,7 @@ def check_boundary(request, policy):
     return {"status": "WITHIN_DECLARED_BOUNDARY", "reason": None}
 
 
-def settle(admissibility, evidence_status, limitations=(), unresolved=(), revoked=False):
+def settle(admissibility, evidence_status, limitations=(), unresolved=(), revoked=False, quarantine_required=False):
     """E4: produce a disposition; never grants execution authority."""
     if not isinstance(admissibility, str) or admissibility not in {"allowed", "denied", "unknown"}:
         raise ValueError("E4 admissibility must be allowed, denied, or unknown")
@@ -195,12 +195,14 @@ def settle(admissibility, evidence_status, limitations=(), unresolved=(), revoke
         raise ValueError("E4 limitations and unresolved items must be lists")
     if any(not isinstance(item, str) or not item.strip() for item in (*limitations, *unresolved)):
         raise ValueError("E4 limitations and unresolved items must be non-empty strings")
-    if type(revoked) is not bool:
-        raise ValueError("E4 revoked must be a boolean")
+    if type(revoked) is not bool or type(quarantine_required) is not bool:
+        raise ValueError("E4 revoked and quarantine_required must be booleans")
     if revoked:
         disposition = "REVOKE_OR_REASSESS"
     elif admissibility == "denied":
         disposition = "REJECT"
+    elif quarantine_required:
+        disposition = "QUARANTINE"
     elif admissibility == "unknown" or evidence_status in {"insufficient", "not_supplied"} or unresolved:
         disposition = "HOLD_FOR_REVIEW"
     elif evidence_status == "limited" or limitations:
