@@ -21,7 +21,7 @@ jobs:
 
       - name: Check JavaScript syntax
         run: |
-          for file in storage.js secrets.js app.js cad_spec_contract.js cad_workbench.js lumen_addons.js avatar3d.js cad_sync_bridge.js workspace.js knowledge_search.js navigation.js garden_experience.js; do
+          for file in storage.js secrets.js app.js cad_spec_contract.js cad_workbench.js lumen_addons.js avatar3d.js cad_sync_bridge.js workspace.js knowledge_search.js navigation.js garden_scene.js garden_experience.js; do
             node --check "$file"
           done
 
@@ -35,6 +35,7 @@ jobs:
         run: |
           node --test tests/test_layer_b_lumen.mjs
           node --test tests/test_cad_spec_contract.mjs
+          node --test tests/test_garden_scene_adapter.mjs
 
       - name: Run security and checkpoint regression tests
         run: node --test tests/test_security_checkpoint_guards.mjs

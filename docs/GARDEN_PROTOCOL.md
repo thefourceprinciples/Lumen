@@ -102,3 +102,13 @@ by explicit relationships. A visual connection is not an authoritative merge,
 and spatial placement or visual prominence cannot change lifecycle status.
 See `docs/LKI_VISUAL_OBSERVATORY.md` and
 `schemas/lki_scene.v1.schema.json`.
+
+The first native Hoshi projection consumes the published Almanac JSON snapshot.
+It preserves source IDs, source status, timestamps, declared digest strings,
+synthesis text, and witness metadata. It does not claim a live SQLite
+connection and does not invent missing Tree anatomy or canonical Mycelial edges.
+The current snapshot only supports the Plot grouping derivation documented by
+the Hoshi importer; the projection labels that grouping as derived rather than
+as an authoritative merge. See
+`docs/VISUAL_OBSERVATORY_IMPLEMENTATION_STATUS.md` for the adapter's exact
+scope and limitations.
