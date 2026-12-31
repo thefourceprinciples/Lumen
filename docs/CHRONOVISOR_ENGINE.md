@@ -19,3 +19,14 @@ Every complex inquiry moves strictly sequentially through eight auditable layers
 - **"Underdetermined" Is a First-Class Output:** When available Tier-A/B evidence cannot uniquely resolve a state transition, Chronovisor vNext requires outputting `STATUS: UNDERDETERMINED` (`return_path = "VERIFY"`) rather than forcing a single speculative narrative.
 - **No Retroactive Contamination:** Tier-C inferences and Tier-Q quarantined claims can never overwrite Tier-A primary observations in the ledger.
 - **Provenance Traceability:** Every reconstructed node in the Atlas State must retain direct pointers back to its originating `Source` and `Evidence` IDs.
+
+ 
+## Visual Observatory projection
+
+Chronovisor historical and causal reconstructions may be projected through
+the shared LKI Visual Observatory contract
+(`docs/LKI_VISUAL_OBSERVATORY.md`, `schemas/lki_scene.v1.schema.json`).
+Each scene entity must retain its source/evidence references and epistemic
+classification. Competing scenarios remain distinct; underdetermined regions
+must remain visibly underdetermined. Cinematic presentation cannot promote
+Tier-C inference or Tier-Q quarantine into primary evidence or settled fact.
