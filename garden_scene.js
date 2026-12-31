@@ -328,7 +328,112 @@
         source_record_count: normalized.records.length
       }
     };
+    validateLkiScene(scene);
     return scene;
+  }
+
+  function validateLkiScene(scene) {
+    if (!scene || scene.schema_version !== 'LKI_SCENE_V1' ||
+        scene.domain !== 'lki_garden' ||
+        scene.reality_status !== 'institutional_representation' ||
+        !Array.isArray(scene.entities) || !Array.isArray(scene.relations) ||
+        !Array.isArray(scene.provenance) || !Array.isArray(scene.limitations)) {
+      throw new Error('Invalid LKI Garden scene envelope.');
+    }
+    const entityIds = new Set();
+    const artifactIds = new Set();
+    const relationIds = new Set();
+    for (const artifact of scene.provenance) {
+      if (!artifact || typeof artifact.artifact_id !== 'string' ||
+          !artifact.artifact_id.trim() || artifactIds.has(artifact.artifact_id)) {
+        throw new Error('Invalid or duplicate LKI scene provenance identity.');
+      }
+      artifactIds.add(artifact.artifact_id);
+    }
+    if (!artifactIds.size) throw new Error('LKI scene provenance cannot be empty.');
+    for (const entity of scene.entities) {
+      if (!entity || typeof entity.entity_id !== 'string' || !entity.entity_id.trim() ||
+          entityIds.has(entity.entity_id) || !Array.isArray(entity.provenance_refs) ||
+          !entity.provenance_refs.length ||
+          entity.provenance_refs.some(ref => !artifactIds.has(ref))) {
+        throw new Error('Invalid LKI scene entity identity or provenance.');
+      }
+      entityIds.add(entity.entity_id);
+    }
+    for (const relation of scene.relations) {
+      if (!relation || typeof relation.relation_id !== 'string' || !relation.relation_id.trim() ||
+          relationIds.has(relation.relation_id) ||
+          !entityIds.has(relation.from_entity) || !entityIds.has(relation.to_entity) ||
+          !Array.isArray(relation.provenance_refs) || !relation.provenance_refs.length ||
+          relation.provenance_refs.some(ref => !artifactIds.has(ref))) {
+        throw new Error('Invalid LKI scene relation identity, endpoint, or provenance.');
+      }
+      relationIds.add(relation.relation_id);
+    }
+    if (!scene.presentation || !scene.presentation.scientific ||
+        !scene.presentation.immersive ||
+        scene.presentation.scientific.epistemic_overlay !== true ||
+        scene.presentation.immersive.epistemic_overlay !== true ||
+        scene.presentation.scientific.source_inspection !== true ||
+        scene.presentation.immersive.source_inspection !== true ||
+        scene.presentation.scientific.uncertainty_visible !== true ||
+        scene.presentation.immersive.uncertainty_visible !== true) {
+      throw new Error('LKI scene presentation profiles must preserve epistemic and source inspection.');
+    }
+    return true;
+  }
+
+  function normalizeLkiScene(scene) {
+    validateLkiScene(scene);
+    const entitiesById = new Map(scene.entities.map(entity => [entity.entity_id, entity]));
+    const records = scene.entities.filter(entity => entity.entity_type === 'research_artifact').map(entity => {
+      const data = entity.domain_data || {};
+      const ref = data.source_ref;
+      if (!ref || ref.system !== 'hoshi-engine' || typeof ref.local_id !== 'string' ||
+          !ref.local_id.trim() || typeof data.plot !== 'string') {
+        throw new Error('LKI Garden record is missing its Hoshi-local source reference or Plot metadata.');
+      }
+      return {
+        key: ref.system + ':' + ref.local_id,
+        sourceSystem: ref.system,
+        localId: ref.local_id,
+        label: entity.label,
+        plot: data.plot,
+        stage: String(data.lifecycle_stage || 'unknown'),
+        invariant: String(data.invariant || entity.description || '')
+      };
+    });
+    const keyByEntity = new Map(records.map(record => [
+      'hoshi-record:' + stableToken(record.localId), record.key
+    ]));
+    const metadata = Array.isArray(scene.domain_data?.relationship_metadata)
+      ? scene.domain_data.relationship_metadata : [];
+    const metadataByRelation = new Map(metadata.map(item => [item.scene_relation_id, item]));
+    const relationships = [];
+    for (const relation of scene.relations) {
+      const item = metadataByRelation.get(relation.relation_id);
+      if (!item) continue;
+      const source = keyByEntity.get(relation.from_entity);
+      const target = keyByEntity.get(relation.to_entity);
+      if (!source || !target) throw new Error('LKI Garden relationship cannot resolve to source-local records.');
+      relationships.push({
+        id: String(item.source_relationship_id || ''),
+        source,
+        target,
+        type: String(item.source_relation_type || 'related'),
+        description: String(item.description || ''),
+        reviewState: String(item.review_state || 'unreviewed'),
+        evidenceRefs: Array.isArray(item.evidence_refs) ? item.evidence_refs.filter(value => typeof value === 'string') : []
+      });
+    }
+    return {
+      sourceMode: scene.domain_data.source_mode,
+      generatedAt: String(scene.domain_data.source_generated_at || ''),
+      records,
+      relationshipsAvailable: scene.domain_data.relationship_availability === 'available',
+      relationships,
+      limitations: scene.limitations.map(String)
+    };
   }
 
   function mount(root) {
@@ -484,7 +589,7 @@
     }));
     function setSnapshot(snapshot) {
       try {
-        state.scene = normalize(snapshot);
+        state.scene = normalizeLkiScene(buildLkiScene(snapshot));
         source.textContent = state.scene.sourceMode === 'backend_live' ? 'Live Hoshi backend' : 'Standalone Hoshi cache';
         status.textContent = state.scene.records.length + ' source record(s) · ' +
           (state.scene.relationshipsAvailable ? state.scene.relationships.length + ' explicit relationship(s) available' : 'relationship data unavailable in this session');
@@ -512,5 +617,5 @@
     }
     return { setSnapshot, setUnavailable };
   }
-  window.LumenGardenScene = { mount, normalize, buildLkiScene, validateBridgeSnapshot };
+  window.LumenGardenScene = { mount, normalize, buildLkiScene, validateBridgeSnapshot, validateLkiScene, normalizeLkiScene };
 })();
