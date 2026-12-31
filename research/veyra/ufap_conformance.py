@@ -145,24 +145,35 @@ def check_boundary(request, policy):
         raise ValueError("H3 request has missing or undeclared fields")
     if not isinstance(policy, dict) or set(policy) != required_policy:
         raise ValueError("H3 policy has missing or undeclared fields")
+    for key in ("allowed_actors", "allowed_operations", "allowed_data_scopes"):
+        values = policy[key]
+        if not isinstance(values, list) or any(not isinstance(v, str) or not v.strip() for v in values):
+            raise ValueError(f"H3 policy {key} must be a list of non-empty strings")
+    if not isinstance(policy["resource_limits"], dict) or not isinstance(request["resources"], dict):
+        raise ValueError("H3 resource limits and request resources must be objects")
+    for resource, limit in policy["resource_limits"].items():
+        if not isinstance(resource, str) or not resource.strip() or isinstance(limit, bool) or not isinstance(limit, (int, float)) or not isfinite(float(limit)) or limit < 0:
+            raise ValueError("H3 policy resource limits must be finite non-negative numbers")
+    if not isinstance(request["actor_id"], str) or not request["actor_id"].strip():
+        raise ValueError("H3 actor_id must be a non-empty string")
+    if not isinstance(request["operation"], str) or not request["operation"].strip():
+        raise ValueError("H3 operation must be a non-empty string")
     if request["actor_id"] not in policy["allowed_actors"]:
         return {"status": "BLOCKED", "reason": "actor_outside_boundary"}
     if request["operation"] not in policy["allowed_operations"]:
         return {"status": "BLOCKED", "reason": "operation_outside_boundary"}
     if not isinstance(request["data_scopes"], list) or any(
-        scope not in policy["allowed_data_scopes"] for scope in request["data_scopes"]
+        not isinstance(scope, str) or not scope.strip() for scope in request["data_scopes"]
     ):
+        raise ValueError("H3 data_scopes must be a list of non-empty strings")
+    if any(scope not in policy["allowed_data_scopes"] for scope in request["data_scopes"]):
         return {"status": "BLOCKED", "reason": "data_scope_outside_boundary"}
-    if not isinstance(request["resources"], dict):
-        raise ValueError("H3 resources must be an object")
     for resource, amount in request["resources"].items():
+        if not isinstance(resource, str) or not resource.strip() or isinstance(amount, bool) or not isinstance(amount, (int, float)) or not isfinite(float(amount)) or amount < 0:
+            raise ValueError("H3 request resources must be finite non-negative numbers")
         if resource not in policy["resource_limits"]:
             return {"status": "BLOCKED", "reason": "resource_not_permitted"}
-        limit = policy["resource_limits"][resource]
-        if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not isfinite(float(v)) or v < 0
-               for v in (amount, limit)):
-            raise ValueError("H3 resource amounts and limits must be finite non-negative numbers")
-        if amount > limit:
+        if amount > policy["resource_limits"][resource]:
             return {"status": "BLOCKED", "reason": "resource_limit_exceeded"}
     return {"status": "WITHIN_DECLARED_BOUNDARY", "reason": None}
 
@@ -175,6 +186,10 @@ def settle(admissibility, evidence_status, limitations=(), unresolved=(), revoke
         raise ValueError("E4 evidence_status is not recognized")
     if not isinstance(limitations, (list, tuple)) or not isinstance(unresolved, (list, tuple)):
         raise ValueError("E4 limitations and unresolved items must be lists")
+    if any(not isinstance(item, str) or not item.strip() for item in (*limitations, *unresolved)):
+        raise ValueError("E4 limitations and unresolved items must be non-empty strings")
+    if type(revoked) is not bool:
+        raise ValueError("E4 revoked must be a boolean")
     if revoked:
         disposition = "REVOKE_OR_REASSESS"
     elif admissibility == "denied":
@@ -211,13 +226,18 @@ def append_provenance(previous_digest, event):
 
 def verify_provenance(records):
     """Verify ordering and hashes for an append-only provenance sequence."""
+    if not isinstance(records, (list, tuple)):
+        return {"valid": False, "failed_index": 0}
     previous = None
     for index, record in enumerate(records):
         if not isinstance(record, dict) or set(record) != {"previous_digest", "event", "digest"}:
             return {"valid": False, "failed_index": index}
         if record["previous_digest"] != previous:
             return {"valid": False, "failed_index": index}
-        expected = append_provenance(previous, record["event"])["digest"]
+        try:
+            expected = append_provenance(previous, record["event"])["digest"]
+        except ValueError:
+            return {"valid": False, "failed_index": index}
         if record["digest"] != expected:
             return {"valid": False, "failed_index": index}
         previous = record["digest"]
