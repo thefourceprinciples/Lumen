@@ -18,7 +18,7 @@ from core.ufap_steward_review import (
 
 
 class LumenLedger:
-    """Append-only SQLite / Turso ledger with a verifiable SHA-256 record chain."""
+    """Append-only SQLite / Turso ledger with separate verifiable CUC and steward event chains."""
 
     def __init__(
         self,
