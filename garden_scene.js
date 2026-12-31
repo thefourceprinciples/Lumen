@@ -67,6 +67,270 @@
     };
   }
 
+
+  function validateBridgeSnapshot(snapshot) {
+    if (!snapshot || snapshot.contract !== CONTRACT || snapshot.authority !== 'visualization_only') {
+      throw new Error('Unsupported or unauthorised Garden scene projection.');
+    }
+    if (!snapshot.source || snapshot.source.system !== 'hoshi-engine' ||
+        !['backend_live', 'standalone_cache'].includes(snapshot.source.mode)) {
+      throw new Error('Garden source system or mode is missing or unsupported.');
+    }
+    if (!Array.isArray(snapshot.records) || snapshot.records.length > 10000) {
+      throw new Error('Garden records must be a bounded array.');
+    }
+    const recordIds = new Set();
+    for (const [index, record] of snapshot.records.entries()) {
+      const ref = record && record.source_ref;
+      if (!ref || ref.system !== 'hoshi-engine' || typeof ref.local_id !== 'string' ||
+          !ref.local_id.trim() || ref.local_id.trim().length > 128) {
+        throw new Error('Invalid Hoshi-local record reference at index ' + index + '.');
+      }
+      const id = ref.local_id.trim();
+      if (recordIds.has(id)) throw new Error('Duplicate Hoshi-local record reference: ' + id);
+      if (typeof record.label !== 'string' || typeof record.plot !== 'string' ||
+          typeof record.lifecycle_stage !== 'string') {
+        throw new Error('Incomplete Hoshi Garden record: ' + id);
+      }
+      recordIds.add(id);
+    }
+    const relationshipSource = snapshot.relationships;
+    if (!relationshipSource || !['available', 'unavailable'].includes(relationshipSource.availability)) {
+      throw new Error('Garden relationship availability must be explicit.');
+    }
+    if (relationshipSource.availability === 'unavailable') {
+      if (relationshipSource.items !== null && relationshipSource.items !== undefined) {
+        throw new Error('Unavailable relationships must not be represented as an empty or partial graph.');
+      }
+      return { recordIds, edges: [] };
+    }
+    if (!Array.isArray(relationshipSource.items) || relationshipSource.items.length > 50000) {
+      throw new Error('Available Garden relationships must be a bounded array.');
+    }
+    const relationshipIds = new Set();
+    for (const [index, edge] of relationshipSource.items.entries()) {
+      if (!edge || typeof edge.relationship_id !== 'string' || !edge.relationship_id.trim() ||
+          typeof edge.source_local_id !== 'string' || typeof edge.target_local_id !== 'string' ||
+          !recordIds.has(edge.source_local_id) || !recordIds.has(edge.target_local_id) ||
+          typeof edge.relation_type !== 'string' || !edge.relation_type.trim()) {
+        throw new Error('Invalid Garden relationship or unresolved endpoint at index ' + index + '.');
+      }
+      const id = edge.relationship_id.trim();
+      if (relationshipIds.has(id)) throw new Error('Duplicate Garden relationship identity: ' + id);
+      if (edge.evidence_refs != null &&
+          (!Array.isArray(edge.evidence_refs) || edge.evidence_refs.some(ref => typeof ref !== 'string'))) {
+        throw new Error('Malformed evidence references on Garden relationship ' + id + '.');
+      }
+      relationshipIds.add(id);
+    }
+    return { recordIds, edges: relationshipSource.items };
+  }
+
+  function stableToken(value) {
+    const token = Array.from(String(value)).map(character =>
+      character.codePointAt(0).toString(16)
+    ).join('-');
+    return token || 'empty';
+  }
+
+  function buildLkiScene(snapshot, createdAt = new Date().toISOString()) {
+    const validated = validateBridgeSnapshot(snapshot);
+    const normalized = normalize(snapshot);
+    const sourceTime = typeof snapshot.source.generated_at === 'string' &&
+      Number.isFinite(Date.parse(snapshot.source.generated_at))
+      ? new Date(snapshot.source.generated_at).toISOString()
+      : null;
+    const sceneCreatedAt = Number.isFinite(Date.parse(createdAt))
+      ? new Date(createdAt).toISOString()
+      : new Date().toISOString();
+    const snapshotArtifactId = 'hoshi-engine:garden-snapshot:' + (sourceTime || 'unversioned');
+    const provenance = [{
+      artifact_id: snapshotArtifactId,
+      role: 'other',
+      artifact_kind: 'dataset',
+      uri: null,
+      version: sourceTime,
+      notes: 'Read-only Hoshi Garden bridge snapshot. Mode: ' + normalized.sourceMode +
+        '. Generated time is transport metadata, not a canonical archive revision.'
+    }];
+    const entities = [];
+    const relations = [];
+    const relationshipMetadata = [];
+    const plotLabels = Array.from(new Set(normalized.records.map(record => record.plot))).sort();
+    const plotEntityIds = new Map();
+    const recordEntityIds = new Map();
+    const recordArtifactIds = new Map();
+
+    for (const plot of plotLabels) {
+      const entityId = 'hoshi-plot:' + stableToken(plot);
+      plotEntityIds.set(plot, entityId);
+      entities.push({
+        entity_id: entityId,
+        entity_type: 'place',
+        label: plot,
+        description: 'A presentation grouping derived from the Hoshi Garden record shelfmark.',
+        epistemic_status: 'institutional_record',
+        uncertainty: {
+          level: 'not_assessed',
+          description: 'Plot placement is organizational metadata, not a judgment about truth, quality, or importance.'
+        },
+        provenance_refs: [snapshotArtifactId],
+        geometry: { representation: 'graph_node' },
+        domain_data: { projection_role: 'plot_group', source_system: 'hoshi-engine' }
+      });
+    }
+
+    for (const record of normalized.records) {
+      const entityId = 'hoshi-record:' + stableToken(record.localId);
+      const artifactId = 'hoshi-engine:record:' + record.localId;
+      recordEntityIds.set(record.key, entityId);
+      recordArtifactIds.set(record.key, artifactId);
+      provenance.push({
+        artifact_id: artifactId,
+        role: 'research_artifact',
+        artifact_kind: 'source_record',
+        version: sourceTime,
+        notes: 'Hoshi-local framework_id reference ' + record.localId +
+          '. This is not asserted to be a canonical LKI record_id.'
+      });
+      entities.push({
+        entity_id: entityId,
+        entity_type: 'research_artifact',
+        label: record.label,
+        description: record.invariant,
+        epistemic_status: 'institutional_record',
+        uncertainty: {
+          level: 'not_assessed',
+          description: 'The record is represented as supplied by Hoshi. Its presence and lifecycle label do not independently verify its contents.'
+        },
+        provenance_refs: [artifactId, snapshotArtifactId],
+        geometry: { representation: 'graph_node' },
+        domain_data: {
+          source_ref: { system: record.sourceSystem, local_id: record.localId },
+          source_local_identity_only: true,
+          plot: record.plot,
+          lifecycle_stage: record.stage,
+          invariant: record.invariant
+        }
+      });
+      relations.push({
+        relation_id: 'hoshi-membership:' + stableToken(record.localId),
+        relation_type: 'part_of',
+        from_entity: entityId,
+        to_entity: plotEntityIds.get(record.plot),
+        directed: true,
+        epistemic_status: 'inferred',
+        provenance_refs: [artifactId, snapshotArtifactId]
+      });
+    }
+
+    const relationTypeMap = {
+      supports: 'supports',
+      contradicts: 'contradicts',
+      depends_on: 'depends_on',
+      causal: 'causes',
+      related: 'associated_with'
+    };
+    for (const edge of validated.edges) {
+      const sourceKey = 'hoshi-engine:' + edge.source_local_id;
+      const targetKey = 'hoshi-engine:' + edge.target_local_id;
+      const sourceEntity = recordEntityIds.get(sourceKey);
+      const targetEntity = recordEntityIds.get(targetKey);
+      const edgeArtifactId = 'hoshi-engine:relationship:' + edge.relationship_id.trim();
+      const reviewState = String(edge.review_state || 'unreviewed');
+      const sourceType = String(edge.relation_type);
+      provenance.push({
+        artifact_id: edgeArtifactId,
+        role: 'other',
+        artifact_kind: 'other',
+        version: sourceTime,
+        notes: 'Hoshi relationship ' + edge.relationship_id + '; source type=' + sourceType +
+          '; review state=' + reviewState + '; description=' + String(edge.description || '')
+      });
+      relations.push({
+        relation_id: 'hoshi-edge:' + stableToken(edge.relationship_id),
+        relation_type: relationTypeMap[sourceType] || 'other',
+        from_entity: sourceEntity,
+        to_entity: targetEntity,
+        directed: true,
+        epistemic_status: reviewState.toLowerCase() === 'disputed' ? 'disputed' : 'unknown',
+        provenance_refs: [edgeArtifactId]
+      });
+      relationshipMetadata.push({
+        scene_relation_id: 'hoshi-edge:' + stableToken(edge.relationship_id),
+        source_relationship_id: edge.relationship_id,
+        source_relation_type: sourceType,
+        review_state: reviewState,
+        description: String(edge.description || ''),
+        evidence_refs: Array.isArray(edge.evidence_refs) ? edge.evidence_refs.slice() : [],
+        provenance: edge.provenance && typeof edge.provenance === 'object' ? edge.provenance : {}
+      });
+    }
+
+    const limitations = normalized.limitations.slice();
+    limitations.push(
+      'Hoshi framework_id values remain source-local references and are not canonical LKI record identities.',
+      'Plot membership is a presentation projection derived from Hoshi shelfmark metadata.',
+      'Unreviewed Hoshi relationship proposals are retained as unknown-status relations; their presence does not establish endorsement or truth.',
+      'Growth-event history is not included in this bridge snapshot and no temporal replay is inferred.',
+      'Tree anatomy and visual placement are renderer representations, not evidence or measures of importance.'
+    );
+
+    const scene = {
+      schema_version: 'LKI_SCENE_V1',
+      scene_id: 'HOSHI-GARDEN-' + (sourceTime || sceneCreatedAt).replace(/[^0-9]/g, ''),
+      created_at: sceneCreatedAt,
+      title: 'Hoshi Garden — Archive Projection',
+      description: 'A read-only, provenance-preserving projection of Hoshi Garden records and explicit relationship proposals.',
+      domain: 'lki_garden',
+      reality_status: 'institutional_representation',
+      spatial_reference: {
+        coordinate_system: 'abstract_graph',
+        units: 'renderer_layout_only',
+        origin_description: 'Node placement and Plot grouping are presentation constructs, not physical or epistemic coordinates.'
+      },
+      temporal_model: {
+        model: 'static',
+        time_basis: 'source_time',
+        time_origin: sourceTime,
+        notes: 'This snapshot does not include the append-only growth-event history. Source time is not replay time.'
+      },
+      entities,
+      relations,
+      provenance,
+      limitations,
+      presentation: {
+        scientific: {
+          enabled: true,
+          epistemic_overlay: true,
+          source_inspection: true,
+          uncertainty_visible: true,
+          data_overlay: true,
+          annotation_level: 'detailed'
+        },
+        immersive: {
+          enabled: true,
+          epistemic_overlay: true,
+          source_inspection: true,
+          uncertainty_visible: true,
+          visual_style: 'ecological_archive',
+          annotation_level: 'standard'
+        }
+      },
+      domain_data: {
+        adapter: 'lumen-hoshi-garden-scene-adapter/1.0.0',
+        source_system: 'hoshi-engine',
+        source_mode: normalized.sourceMode,
+        source_generated_at: sourceTime,
+        source_local_identity_only: true,
+        relationship_availability: normalized.relationshipsAvailable ? 'available' : 'unavailable',
+        relationship_metadata: relationshipMetadata,
+        source_record_count: normalized.records.length
+      }
+    };
+    return scene;
+  }
+
   function mount(root) {
     if (!root) return null;
     root.innerHTML = [
@@ -248,5 +512,5 @@
     }
     return { setSnapshot, setUnavailable };
   }
-  window.LumenGardenScene = { mount, normalize };
+  window.LumenGardenScene = { mount, normalize, buildLkiScene, validateBridgeSnapshot };
 })();
