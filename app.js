@@ -24,12 +24,28 @@ window.LUMEN_STATE = {
   driftMode: false, allToolsOpen: false,
   vitals: { O: 0.96, E: 0.94, H: 0.92, X: 0.95, lambda: 0.12 },
   attachedContext: '', attachedFullText: '', attachedFilename: '', attachedHash: '', attachedQuarantined: false,
-  canonSpine: '', chatHistory: [], latestDossier: '',
+  canonSpine: '',
+  chatHistory: LUMEN_STORAGE.readJson('LUMEN_CHAT_HISTORY_V1', [], value =>
+    Array.isArray(value) && value.length <= 200 && value.every(message =>
+      isPlainStoredRecord(message) &&
+      (message.role === 'user' || message.role === 'assistant') &&
+      typeof message.content === 'string'
+    )
+  ),
+  latestDossier: '',
   almanac: LUMEN_STORAGE.readJson('LUMEN_ALMANAC_SEEDS', [], Array.isArray),
   docIndex: LUMEN_STORAGE.readJson('LUMEN_DOC_INDEX_V1', [], Array.isArray),
   book: savedBookState ? { ...DEFAULT_BOOK_STATE, ...savedBookState } : { ...DEFAULT_BOOK_STATE }
 };
 const state = window.LUMEN_STATE;
+
+const CHAT_HISTORY_LIMIT = 200;
+function persistChatHistory() {
+  if (state.chatHistory.length > CHAT_HISTORY_LIMIT) {
+    state.chatHistory = state.chatHistory.slice(-CHAT_HISTORY_LIMIT);
+  }
+  return LUMEN_STORAGE.set('LUMEN_CHAT_HISTORY_V1', JSON.stringify(state.chatHistory));
+}
 
 window.addEventListener?.('lumen:storage-warning', event => {
   const warning = event.detail || {};
@@ -382,7 +398,7 @@ window.toggleAllTools = function() {
 window.setPersona = function(p) {
   if (!ARCHETYPES[p]) p = 'base';
   state.persona = p;
-  state.chatHistory = [];
+  // A specialist-mode change changes the lens, not the identity or conversation.
   document.body.className = document.body.className.replace(/\bpersona-\S+/g, '').trim() + ' persona-' + p;
   const sel = document.getElementById('persona-select');
   if (sel) sel.value = p;
@@ -547,6 +563,15 @@ function appendChat(sender, text, meta, extraClass) {
   }
   log.appendChild(div);
   log.scrollTop = log.scrollHeight;
+}
+
+// Restore the latest conversation after the chat renderer is available.
+for (const message of state.chatHistory) {
+  appendChat(
+    message.role === 'assistant' ? 'lumen' : 'user',
+    message.content,
+    message.role === 'assistant' ? 'LUMEN // RESTORED' : 'YOU // RESTORED'
+  );
 }
 
 window.openLatestDossier = function() {
@@ -1469,12 +1494,7 @@ window.runArchetypePipeline = async function() {
       fullReport += '## ' + stageTitle + ' (' + engine + ')\n' + reply + '\n\n';
       state.latestDossier = fullReport;
       state.chatHistory.push({ role: 'user', content: stageTitle + ': ' + target }, { role: 'assistant', content: reply });
-      if (state.chatHistory.length > 6) {
-        while (state.chatHistory.length > 6) {
-          const removed = state.chatHistory.shift();
-          clipTextThroughTopos(removed.content, 0, 'pipeline-chat-history-eviction');
-        }
-      }
+      persistChatHistory();
       appendChat('lumen', reply, stageTitle, 'sweep');
       state.vitals.H = Math.min(1.0, +(state.vitals.H + 0.01).toFixed(2));
       updateVitalsUI(reply);
@@ -1508,12 +1528,13 @@ window.continueThought = async function() {
     ? porchSys
     : arch.prompt + '\n\nACTIVE CANON:\n' + state.canonSpine + '\n\nEXTERNAL CONTEXT:\n' + state.attachedContext;
   const contMessages = [
-    ...state.chatHistory.slice(-2),
+    ...state.chatHistory.slice(-20),
     { role: 'user', content: 'Continue directly from where your previous response left off, completing any unfinished tables, points, or deeper implications without repeating what you already said.' }
   ];
   try {
     const { reply, engine } = await queryModel(fullSystem, contMessages);
     state.chatHistory.push({ role: 'assistant', content: reply });
+    persistChatHistory();
     state.latestDossier = (state.latestDossier ? state.latestDossier + '\n\n' : '') + reply;
  if (state.persona === 'scholar') {
    state.book.fullText = (state.book.fullText || '') + '\n\n' + reply;
@@ -1638,7 +1659,7 @@ window.sendMessage = async function() {
   await new Promise(r => setTimeout(r, 80));
 
   state.chatHistory.push({ role: 'user', content: text });
-  if (state.chatHistory.length > 4) state.chatHistory = state.chatHistory.slice(-4);
+  persistChatHistory();
 
   const arch = ARCHETYPES[state.persona];
   const matchedCanon = state.porchMode ? '' : retrieveRelevantCanon(text, state.persona);
@@ -1652,8 +1673,9 @@ window.sendMessage = async function() {
     : arch.prompt + '\n\nRETRIEVED CANON:\n' + matchedCanon + '\n\nEXTERNAL CONTEXT:\n' + relevantSourceContext + liveEvidence;
 
   try {
-    const { reply, engine } = await queryModel(fullSystem, state.chatHistory, { interfaceVerdict: promptVerdict });
+    const { reply, engine } = await queryModel(fullSystem, state.chatHistory.slice(-24), { interfaceVerdict: promptVerdict });
     state.chatHistory.push({ role: 'assistant', content: reply });
+    persistChatHistory();
     state.latestDossier = reply;
     if (state.persona === 'scholar' && !state.porchMode) {
   state.book.fullText = (state.book.fullText ? state.book.fullText + '\n\n---\n\n' : '# THE ALEXANDRIAN GENESIS // CRITICAL RECONSTRUCTION\n\n') + reply;
