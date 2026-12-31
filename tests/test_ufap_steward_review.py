@@ -10,6 +10,8 @@ from core.ufap_steward_review import (
     canonical_digest,
     review_digest,
     validate_review,
+    revocation_digest,
+    validate_revocation,
 )
 from research.veyra.atelier import review_conformance
 
@@ -185,3 +187,55 @@ def test_json_schema_matches_review_contract():
     assert not list(Draft202012Validator(schema).iter_errors(review))
     review["unexpected"] = True
     assert list(Draft202012Validator(schema).iter_errors(review))
+
+
+def test_revocation_binds_exact_review_without_mutating_it():
+    from research.veyra.atelier import assess_conformance
+    report = assess_conformance(assessment_payload())
+    review = make_review(report)
+    review_sha = review_digest(review, assessment_sha256=canonical_digest(report))
+    revocation = {
+        "schema": "UFAP_STEWARD_REVOCATION_V1",
+        "kind": "UFAP_STEWARD_REVOCATION",
+        "revocation_id": "revocation-009-a",
+        "prior_review_sha256": review_sha,
+        "actor_id": "steward-1",
+        "reason": "The evidence record was superseded.",
+        "revoked_at": "2026-12-30T13:00:00Z",
+        "policy_ref": "LKI-REVIEW-POLICY-1",
+    }
+    original = copy.deepcopy(review)
+    validate_revocation(
+        revocation, prior_review=review,
+        assessment_sha256=canonical_digest(report),
+    )
+    assert len(revocation_digest(
+        revocation, prior_review=review,
+        assessment_sha256=canonical_digest(report),
+    )) == 64
+    assert review == original
+    altered = dict(revocation, prior_review_sha256="f" * 64)
+    with pytest.raises(ValueError, match="does not bind"):
+        validate_revocation(
+            altered, prior_review=review,
+            assessment_sha256=canonical_digest(report),
+        )
+
+
+def test_revocation_schema_is_strict():
+    schema_path = Path("schemas/ufap_steward_revocation.v1.schema.json")
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
+    record = {
+        "schema": "UFAP_STEWARD_REVOCATION_V1",
+        "kind": "UFAP_STEWARD_REVOCATION",
+        "revocation_id": "revocation-009-a",
+        "prior_review_sha256": "a" * 64,
+        "actor_id": "steward-1",
+        "reason": "Evidence superseded.",
+        "revoked_at": "2026-12-30T13:00:00Z",
+        "policy_ref": "LKI-REVIEW-POLICY-1",
+    }
+    assert not list(Draft202012Validator(schema).iter_errors(record))
+    record["execution_authorized"] = True
+    assert list(Draft202012Validator(schema).iter_errors(record))
