@@ -109,6 +109,109 @@ test('Garden companion can collapse and expand without replacing the existing Lu
   await expect(page.locator('#prompt-input')).toBeAttached();
 });
 
+test('Veyra Atelier renders a schema-backed 3×3 scene with scientific and immersive profiles', async ({ page }) => {
+  const cells = [];
+  for (let y = 0; y < 3; y += 1) {
+    for (let x = 0; x < 3; x += 1) {
+      cells.push({
+        entity_id: 'cell-' + x + '-' + y,
+        entity_type: 'environment',
+        label: 'World cell (' + x + ', ' + y + ')',
+        epistemic_status: 'simulated',
+        uncertainty: { level: 'not_assessed', description: 'Synthetic model values; not sensor observations.' },
+        provenance_refs: ['run', 'world'],
+        geometry: { representation: 'grid_cell' },
+        state_samples: [0, 1, 2, 3].map(index => ({
+          time_index: index,
+          time_label: ['Cycle 1 · illumination', 'Cycle 1 · warming', 'Cycle 1 · inundation', 'Cycle 1 · drainage'][index],
+          state: { depth: index, light: 80 + index * 10, temperature: 40 + index, nutrients: 50, flow: 0.4 },
+          source_ref: 'run'
+        })),
+        domain_data: { cell: [x, y], row_elevation: [75, 50, 15][y] }
+      });
+    }
+  }
+  const scene = {
+    schema_version: 'LKI_SCENE_V1',
+    scene_id: 'VEYRA-E2E-001',
+    created_at: '2026-12-31T00:00:00Z',
+    title: 'Veyra · Browser fixture',
+    description: 'Synthetic fixture for browser renderer testing.',
+    domain: 'veyra',
+    reality_status: 'computational_model',
+    spatial_reference: { coordinate_system: 'grid', units: 'cell', origin_description: 'Test grid.' },
+    temporal_model: { model: 'discrete_steps', time_basis: 'model_time', step_unit: 'phase', duration: 4 },
+    entities: [
+      {
+        entity_id: 'component-m1',
+        entity_type: 'component',
+        label: 'membrane · m1',
+        description: 'Test component.',
+        epistemic_status: 'simulated',
+        uncertainty: { level: 'not_assessed', description: 'Synthetic component.' },
+        provenance_refs: ['design', 'run'],
+        geometry: { representation: 'grid_cell' },
+        domain_data: { component_id: 'm1', kind: 'membrane', cell: [1, 1] }
+      },
+      ...cells,
+      {
+        entity_id: 'run-summary',
+        entity_type: 'experiment',
+        label: 'Veyra run · browser fixture',
+        description: 'Test run.',
+        epistemic_status: 'simulated',
+        uncertainty: { level: 'not_assessed', description: 'Synthetic model output.' },
+        provenance_refs: ['design', 'run', 'engine', 'world'],
+        geometry: { representation: 'none' },
+        state_samples: [0, 1, 2, 3].map(index => ({
+          time_index: index,
+          time_label: ['Cycle 1 · illumination', 'Cycle 1 · warming', 'Cycle 1 · inundation', 'Cycle 1 · drainage'][index],
+          state: { energy_acquired: 2, nutrients_acquired: 1 },
+          source_ref: 'run'
+        })),
+        domain_data: { novel: false, maintenance_fraction: 1, energy_acquired: 8, nutrients_acquired: 4 }
+      }
+    ],
+    relations: [{
+      relation_id: 'edge-1',
+      relation_type: 'supports',
+      from_entity: 'component-m1',
+      to_entity: 'run-summary',
+      directed: false,
+      epistemic_status: 'simulated',
+      provenance_refs: ['design', 'run']
+    }],
+    provenance: [
+      { artifact_id: 'design', role: 'simulation_input', artifact_kind: 'experiment', content_sha256: 'a'.repeat(64), version: 'test', notes: 'Fixture.' },
+      { artifact_id: 'run', role: 'simulation_output', artifact_kind: 'simulation_state', content_sha256: 'b'.repeat(64), version: 'test', notes: 'Fixture.' },
+      { artifact_id: 'engine', role: 'other', artifact_kind: 'document', uri: 'https://github.com/thefourceprinciples/Lumen', version: 'test', notes: 'Fixture.' },
+      { artifact_id: 'world', role: 'other', artifact_kind: 'document', uri: 'https://github.com/thefourceprinciples/Lumen', version: 'test', notes: 'Fixture.' }
+    ],
+    limitations: ['Synthetic browser fixture only.']
+  };
+  await page.route('http://127.0.0.1:8000/atelier/veyra/scene', route =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(scene) })
+  );
+  await page.goto('/');
+  await page.evaluate(() => window.openVeyraAtelier());
+  await page.locator('#vy-design').fill(JSON.stringify({
+    name: 'Browser fixture',
+    cycles: 1,
+    nodes: [{ id: 'm1', kind: 'membrane', cell: [1, 1] }],
+    edges: []
+  }));
+  await page.locator('#vy-visualize').click();
+  await expect(page.locator('#vy-visualization .lki-vo-cell')).toHaveCount(9);
+  await expect(page.locator('#vy-visualization .lki-vo-metric')).toHaveCount(4);
+  await expect(page.locator('#vy-visualization')).toContainText('not physical sensor observations');
+  await page.locator('#vy-visualization .lki-vo-profile-switch button').nth(1).click();
+  await expect(page.locator('#vy-visualization .lki-vo-shell')).toHaveClass(/lki-vo-profile-immersive/);
+  await page.locator('#vy-visualization .lki-vo-phase').selectOption('1');
+  await expect(page.locator('#vy-visualization .lki-vo-cell').first()).toContainText('90');
+  await page.locator('#vy-visualization .lki-vo-component').click();
+  await expect(page.locator('#vy-visualization .lki-vo-inspector')).toContainText('membrane · m1');
+});
+
 test('observatory boots with its original visual structure and all ten archetypes', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
