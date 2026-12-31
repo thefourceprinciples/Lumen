@@ -73,13 +73,10 @@ class LkiSceneSchemaTests(unittest.TestCase):
         scene["renderer_truth_score"] = 1.0
         self.assertTrue(list(self.validator.iter_errors(scene)))
 
-    def test_rejects_computational_scene_mislabeled_as_physical(self):
+    def test_rejects_veyra_scene_mislabeled_as_physical(self):
         scene = valid_scene()
         scene["reality_status"] = "physical_observation"
-        scene["entities"][0]["epistemic_status"] = "direct_observation"
-        # The schema permits physical scenes, but the Veyra adapter contract must
-        # preserve computational_model. This assertion is covered by adapter tests.
-        self.assertEqual(list(self.validator.iter_errors(scene)), [])
+        self.assertTrue(list(self.validator.iter_errors(scene)))
 
 
 if __name__ == "__main__":
