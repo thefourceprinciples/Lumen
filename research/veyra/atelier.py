@@ -278,6 +278,14 @@ def review_conformance(payload):
     """
     if type(payload) is not dict or set(payload) != {"assessment_payload", "review_record"}:
         raise ValueError("Review request requires exactly assessment_payload and review_record")
+    try:
+        request_size = len(json.dumps(
+            payload, sort_keys=True, separators=(",", ":"), allow_nan=False
+        ).encode("utf-8"))
+    except (TypeError, ValueError, UnicodeError) as exc:
+        raise ValueError("Review request must be finite JSON data") from exc
+    if request_size > 262144:
+        raise ValueError("Review request exceeds the 256 KiB limit")
     assessment = assess_conformance(payload["assessment_payload"])
     assessment_sha256 = canonical_digest(assessment)
     review = validate_review(
