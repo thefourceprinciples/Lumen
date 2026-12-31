@@ -87,6 +87,29 @@ function retrieveRelevantMemories(query, limit = 5) {
     .map(item => item.memory);
 }
 
+function buildConversationContext(history = state.chatHistory, options = {}) {
+  const maxMessages = Number.isInteger(options.maxMessages) ? Math.max(1, options.maxMessages) : 24;
+  const maxChars = Number.isInteger(options.maxChars) ? Math.max(1000, options.maxChars) : 36000;
+  const perMessageLimit = 6500;
+  const selected = [];
+  let remaining = maxChars;
+
+  for (const message of history.slice(-maxMessages).reverse()) {
+    if (remaining <= 0) break;
+    if (!message || !['user', 'assistant'].includes(message.role)) continue;
+    const content = String(message.content ?? '');
+    const limit = Math.min(perMessageLimit, remaining);
+    const clipped = clipTextThroughTopos(content, limit, 'conversation-context').text;
+    if (!clipped) continue;
+    selected.push({ role: message.role, content: clipped });
+    remaining -= clipped.length;
+  }
+
+  selected.reverse();
+  while (selected.length && selected[0].role === 'assistant') selected.shift();
+  return selected;
+}
+
 function buildMemoryQuery(currentText = '') {
   const recentUserContext = state.chatHistory.slice(-12)
     .filter(message => message.role === 'user')
@@ -1619,7 +1642,7 @@ window.continueThought = async function() {
     ? porchSys
     : arch.prompt + '\n\nACTIVE CANON:\n' + state.canonSpine + '\n\nEXTERNAL CONTEXT:\n' + state.attachedContext) + memoryContext;
   const contMessages = [
-    ...state.chatHistory.slice(-20),
+    ...buildConversationContext(state.chatHistory, { maxMessages: 20 }),
     { role: 'user', content: 'Continue directly from where your previous response left off, completing any unfinished tables, points, or deeper implications without repeating what you already said.' }
   ];
   try {
@@ -1766,7 +1789,7 @@ window.sendMessage = async function() {
     : arch.prompt + '\n\nRETRIEVED CANON:\n' + matchedCanon + '\n\nEXTERNAL CONTEXT:\n' + relevantSourceContext + liveEvidence + memoryContext;
 
   try {
-    const { reply, engine } = await queryModel(fullSystem, state.chatHistory.slice(-24), { interfaceVerdict: promptVerdict });
+    const { reply, engine } = await queryModel(fullSystem, buildConversationContext(), { interfaceVerdict: promptVerdict });
     state.chatHistory.push({ role: 'assistant', content: reply });
     persistChatHistory();
     state.latestDossier = reply;
