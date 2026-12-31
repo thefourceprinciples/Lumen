@@ -75,8 +75,33 @@ the referenced evidence, persist either record, promote a claim, alter
 institutional status, or authorize execution. The decision is
 `RECORD_ONLY`. An `APPROVE` value means only that the submitted record
 contains that declared decision; it is not authenticated institutional
-approval. The complete request is limited to 256 KiB. Revocation and durable
-review-history storage remain separate future work.
+approval. The complete request is limited to 256 KiB.
+
+### Durable review history and revocation
+
+The authenticated `POST /atelier/veyra/review/commit` endpoint recomputes and
+validates the assessment-bound review, then appends it to the existing
+`LumenLedger` as a typed steward event. The authenticated
+`GET /atelier/veyra/review/history` endpoint returns the event chain and
+derived current standing. The authenticated
+`POST /atelier/veyra/review/revoke` endpoint accepts a
+`UFAP_STEWARD_REVOCATION_V1` record referencing a review digest already in
+that history. Revocation is a new event; the original review is never edited
+or deleted. The ledger verifies event sequence, previous-hash links, record
+hashes, review schemas, review digests, revocation references, and duplicate
+revocations. SQLite triggers reject ordinary update/delete attempts.
+
+The typed steward event stream is stored alongside the existing ledger in the
+same configured SQLite/Turso database. It has its own SHA-256 event chain
+because steward decisions are not CUC vitals and must not be represented as
+synthetic coherence measurements. Integrity hashes detect accidental or
+unauthorized alteration when the trusted database and verification code remain
+intact; they do not provide external notarization or prove actor identity.
+
+The commit/revoke operations remain recordkeeping only. They do not
+authenticate reviewer identity, validate institutional authority or policy,
+retrieve evidence, promote claims, or authorize execution. A revoked review
+remains visible in history with current standing `REVOKED`.
 
 ## Limitations and release gate
 
