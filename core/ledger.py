@@ -512,6 +512,42 @@ class LumenLedger:
             ).fetchall()
             if not self._verify_steward_rows(rows):
                 raise ValueError("STEWARD_HISTORY_INVALID: refusing to append")
+            if event_type == "UFAP_STEWARD_REVIEW":
+                new_review = payload["review_record"]
+                for row in rows:
+                    if row[2] != "UFAP_STEWARD_REVIEW":
+                        continue
+                    prior_payload = json.loads(row[4])
+                    prior_review = prior_payload["review_record"]
+                    if prior_review["review_id"] == new_review["review_id"]:
+                        if prior_payload["review_sha256"] == payload["review_sha256"]:
+                            conn.rollback()
+                            return {
+                                "seq": row[0], "event_id": row[1],
+                                "event_type": row[2], "timestamp": row[3],
+                                "payload": prior_payload, "parent_hash": row[5],
+                                "record_hash": row[6], "idempotent": True,
+                            }
+                        raise ValueError("Review ID already exists with different content")
+            else:
+                new_revocation = payload["revocation_record"]
+                for row in rows:
+                    if row[2] != "UFAP_STEWARD_REVOCATION":
+                        continue
+                    prior_payload = json.loads(row[4])
+                    prior_record = prior_payload["revocation_record"]
+                    if prior_record["revocation_id"] == new_revocation["revocation_id"]:
+                        if prior_payload["revocation_sha256"] == payload["revocation_sha256"]:
+                            conn.rollback()
+                            return {
+                                "seq": row[0], "event_id": row[1],
+                                "event_type": row[2], "timestamp": row[3],
+                                "payload": prior_payload, "parent_hash": row[5],
+                                "record_hash": row[6], "idempotent": True,
+                            }
+                        raise ValueError("Revocation ID already exists with different content")
+                    if prior_record["prior_review_sha256"] == new_revocation["prior_review_sha256"]:
+                        raise ValueError("Review has already been revoked")
             latest = rows[-1] if rows else None
             seq = (int(latest[0]) + 1) if latest else 1
             parent_hash = latest[6] if latest else None
