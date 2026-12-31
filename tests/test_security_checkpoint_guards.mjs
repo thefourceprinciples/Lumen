@@ -140,7 +140,7 @@ test("quarantined prompts stop before command dispatch and provider execution", 
   const quarantineStop = send.indexOf("if (promptQuarantined) return;");
   const pushDispatch = send.indexOf("await window.pushToGardenRepo()");
   const gardenDispatch = send.indexOf("const gardenCmd =");
-  const providerDispatch = send.indexOf("await queryModel(fullSystem, state.chatHistory");
+  const providerDispatch = send.indexOf("await queryModel(fullSystem, buildConversationContext()");
   assert.ok(start >= 0 && quarantineStop > 0);
   assert.ok(quarantineStop < pushDispatch);
   assert.ok(quarantineStop < gardenDispatch);
@@ -155,7 +155,7 @@ test("quarantined attached sources stop before every sendMessage dispatch path",
   assert.ok(attachedStop > 0);
   assert.ok(attachedStop < send.indexOf("await window.pushToGardenRepo()"));
   assert.ok(attachedStop < send.indexOf("const gardenCmd ="));
-  assert.ok(attachedStop < send.indexOf("await queryModel(fullSystem, state.chatHistory"));
+  assert.ok(attachedStop < send.indexOf("await queryModel(fullSystem, buildConversationContext()"));
 });
 
 test("direct and intercepted CAD generation enforce ToposGuard quarantine", () => {
