@@ -46,7 +46,7 @@
       '<section class="lumen-scene-shell" aria-label="Native Garden visualization">',
       '<div class="lumen-scene-toolbar"><div class="lumen-scene-toolbar-copy"><strong>THE LIVING GARDEN</strong><span id="lumen-scene-source">Waiting for Hoshi archive…</span></div>',
       '<div class="lumen-scene-controls"><label class="lumen-scene-search-label" for="lumen-scene-search">Find a Tree</label><input id="lumen-scene-search" type="search" placeholder="Search subjects or record IDs…" autocomplete="off" />',
-      '<div class="lumen-scene-view-switch" role="group" aria-label="Garden view"><button type="button" data-scene-view="canopy" aria-pressed="true">Canopy</button><button type="button" data-scene-view="mycelium" aria-pressed="false" disabled>Mycelium</button></div></div></div>',
+      '<div class="lumen-scene-view-switch" role="group" aria-label="Garden view"><button type="button" data-scene-view="canopy" aria-pressed="true">Canopy</button><button type="button" data-scene-view="mycelium" aria-pressed="false" disabled>Mycelium</button></div></div>',
       '<div class="lumen-scene-status" id="lumen-scene-status" role="status" aria-live="polite">Connecting to the Hoshi Garden source.</div>',
       '<div class="lumen-scene-viewport" id="lumen-scene-viewport"><svg id="lumen-scene-svg" viewBox="0 0 1200 360" role="img" aria-label="Garden plots and knowledge trees"><text x="600" y="170" text-anchor="middle" fill="#a7b8aa" font-size="16">Waiting for the Garden archive…</text></svg></div>',
       '<div class="lumen-scene-lower"><section class="lumen-scene-records" aria-label="Garden records"><div class="lumen-scene-section-title">TREES IN THIS VIEW</div><div id="lumen-scene-record-list" class="lumen-scene-record-list"></div></section>',
@@ -102,7 +102,7 @@
         }
         const slider=el('input',{type:'range',min:0,max:Math.max(0,events.length-1),value:Math.max(0,state.selectedEvent),'aria-label':'Navigate Tree history'});
         slider.disabled=events.length<2;
-        slider.addEventListener('input',()=>{state.selectedEvent=Number(slider.value);renderInspector();});
+        slider.addEventListener('input',()=>{state.selectedEvent=Number(slider.value);renderInspector();inspector.querySelector('input[aria-label="Navigate Tree history"]')?.focus();});
         inspector.appendChild(el('label',{className:'lumen-scene-timeline-slider'},'Earlier  '+(events.length>1?'— move through recorded moments —':'')+'  Latest'));
         inspector.appendChild(slider);
       }
