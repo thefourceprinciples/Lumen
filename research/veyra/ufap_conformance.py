@@ -29,6 +29,15 @@ def _canonical(value):
         raise ValueError("Value must be finite, JSON-serializable data") from exc
 
 
+def _finite_nonnegative(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return isfinite(float(value)) and value >= 0
+    except (OverflowError, ValueError):
+        return False
+
+
 def recognize_state(snapshot):
     """O1: require explicit, non-overlapping epistemic classifications."""
     required = {"state_id", *_STATE_CLASSES}
@@ -101,9 +110,7 @@ def define_vector(vector):
     for name, amount in vector["resources"].items():
         if not isinstance(name, str) or not name.strip():
             raise ValueError("O3 resource names must be non-empty strings")
-        if isinstance(amount, bool) or not isinstance(amount, (int, float)):
-            raise ValueError("O3 resource bounds must be finite non-negative numbers")
-        if not isfinite(float(amount)) or amount < 0:
+        if not _finite_nonnegative(amount):
             raise ValueError("O3 resource bounds must be finite non-negative numbers")
     for key in ("constraints", "permitted_operations", "completion_conditions", "replanning_conditions"):
         if not isinstance(vector[key], list) or any(
@@ -152,7 +159,7 @@ def check_boundary(request, policy):
     if not isinstance(policy["resource_limits"], dict) or not isinstance(request["resources"], dict):
         raise ValueError("H3 resource limits and request resources must be objects")
     for resource, limit in policy["resource_limits"].items():
-        if not isinstance(resource, str) or not resource.strip() or isinstance(limit, bool) or not isinstance(limit, (int, float)) or not isfinite(float(limit)) or limit < 0:
+        if not isinstance(resource, str) or not resource.strip() or not _finite_nonnegative(limit):
             raise ValueError("H3 policy resource limits must be finite non-negative numbers")
     if not isinstance(request["actor_id"], str) or not request["actor_id"].strip():
         raise ValueError("H3 actor_id must be a non-empty string")
@@ -169,7 +176,7 @@ def check_boundary(request, policy):
     if any(scope not in policy["allowed_data_scopes"] for scope in request["data_scopes"]):
         return {"status": "BLOCKED", "reason": "data_scope_outside_boundary"}
     for resource, amount in request["resources"].items():
-        if not isinstance(resource, str) or not resource.strip() or isinstance(amount, bool) or not isinstance(amount, (int, float)) or not isfinite(float(amount)) or amount < 0:
+        if not isinstance(resource, str) or not resource.strip() or not _finite_nonnegative(amount):
             raise ValueError("H3 request resources must be finite non-negative numbers")
         if resource not in policy["resource_limits"]:
             return {"status": "BLOCKED", "reason": "resource_not_permitted"}
@@ -180,9 +187,9 @@ def check_boundary(request, policy):
 
 def settle(admissibility, evidence_status, limitations=(), unresolved=(), revoked=False):
     """E4: produce a disposition; never grants execution authority."""
-    if admissibility not in {"allowed", "denied", "unknown"}:
+    if not isinstance(admissibility, str) or admissibility not in {"allowed", "denied", "unknown"}:
         raise ValueError("E4 admissibility must be allowed, denied, or unknown")
-    if evidence_status not in {"sufficient", "limited", "insufficient", "not_supplied"}:
+    if not isinstance(evidence_status, str) or evidence_status not in {"sufficient", "limited", "insufficient", "not_supplied"}:
         raise ValueError("E4 evidence_status is not recognized")
     if not isinstance(limitations, (list, tuple)) or not isinstance(unresolved, (list, tuple)):
         raise ValueError("E4 limitations and unresolved items must be lists")
