@@ -87,6 +87,13 @@ function retrieveRelevantMemories(query, limit = 5) {
     .map(item => item.memory);
 }
 
+function buildMemoryQuery(currentText = '') {
+  const recentUserContext = state.chatHistory.slice(-12)
+    .filter(message => message.role === 'user')
+    .map(message => message.content);
+  return [...recentUserContext, currentText].filter(Boolean).join('\n');
+}
+
 function formatMemoryContext(query) {
   const memories = retrieveRelevantMemories(query);
   if (!memories.length) return '';
@@ -1607,9 +1614,10 @@ window.continueThought = async function() {
   const porchSys = state.driftMode
     ? "You are Lumen on the Porch with [DRIFT / SANDBOX — TIER H] active: warm, imaginative co-ideation proposing novel cross-domain hypotheses clearly marked [HYPOTHESIS — TIER H]."
     : "You are Lumen on the Porch: relaxed, warm, grounded everyday conversation without doctrine pressure or archive logging.";
-  const fullSystem = state.porchMode
+  const memoryContext = formatMemoryContext(buildMemoryQuery());
+  const fullSystem = (state.porchMode
     ? porchSys
-    : arch.prompt + '\n\nACTIVE CANON:\n' + state.canonSpine + '\n\nEXTERNAL CONTEXT:\n' + state.attachedContext;
+    : arch.prompt + '\n\nACTIVE CANON:\n' + state.canonSpine + '\n\nEXTERNAL CONTEXT:\n' + state.attachedContext) + memoryContext;
   const contMessages = [
     ...state.chatHistory.slice(-20),
     { role: 'user', content: 'Continue directly from where your previous response left off, completing any unfinished tables, points, or deeper implications without repeating what you already said.' }
@@ -1752,7 +1760,7 @@ window.sendMessage = async function() {
     ? "You are Lumen in Porch Mode [DRIFT / SANDBOX — TIER H]: warm, lateral brainstorming partner proposing novel hypotheses and cross-domain connections clearly tagged [HYPOTHESIS — TIER H]."
     : "You are Lumen in Porch Mode (FR-030): warm, grounded, natural everyday conversation with zero doctrine pressure, zero jargon, and zero archive logging.";
   const relevantSourceContext = window.LumenWorkspace?.selectRelevantContext(text, state.attachedFullText) || state.attachedContext;
-  const memoryContext = formatMemoryContext(text);
+  const memoryContext = formatMemoryContext(buildMemoryQuery());
   const fullSystem = state.porchMode
     ? porchSys + memoryContext
     : arch.prompt + '\n\nRETRIEVED CANON:\n' + matchedCanon + '\n\nEXTERNAL CONTEXT:\n' + relevantSourceContext + liveEvidence + memoryContext;
