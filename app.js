@@ -1796,8 +1796,9 @@ window.openVeyraAtelier = function() {
     <label>Design JSON<textarea id="vy-design" rows="12" style="width:100%"></textarea></label>
     <label>Design objective <input id="vy-goal" placeholder="Optional design objective"></label>
     <p><button id="vy-propose">Propose with Architect</button>
-    <button id="vy-run">Evaluate design</button> <button id="vy-actions">Open GitHub Actions runner</button> <button id="vy-close">Close</button></p>
-    <pre id="vy-result" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>`;
+    <button id="vy-run">Evaluate design</button> <button id="vy-visualize">Visualize scene</button> <button id="vy-actions">Open GitHub Actions runner</button> <button id="vy-close">Close</button></p>
+    <pre id="vy-result" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+    <div id="vy-visualization" aria-label="Veyra Visual Observatory scene"></div>`;
   document.body.appendChild(dialog);
   const el = id => dialog.querySelector('#vy-' + id);
   const request = async (path, body) => {
@@ -1824,6 +1825,14 @@ window.openVeyraAtelier = function() {
   el('run').onclick = action(async () => {
     const result = await request('/atelier/veyra/evaluate', JSON.parse(el('design').value));
     el('result').textContent = JSON.stringify(result, null, 2);
+  });
+  el('visualize').onclick = action(async () => {
+    const scene = await request('/atelier/veyra/scene', JSON.parse(el('design').value));
+    if (!window.LumenVisualObservatory?.renderVeyraScene) {
+      throw new Error('Visual Observatory renderer is unavailable. Reload Lumen and try again.');
+    }
+    window.LumenVisualObservatory.renderVeyraScene(scene, el('visualization'));
+    el('result').textContent = 'Veyra scene rendered from the deterministic engine output. No archive records were changed.';
   });
   el('propose').onclick = action(async () => {
     const goal = el('goal').value.trim();
