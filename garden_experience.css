@@ -186,3 +186,10 @@ body.lumen-companion-collapsed .lumen-garden-layout { min-height:0; }
   .lumen-garden-frame,.lumen-garden-frame iframe { min-height:370px; }
   .lumen-garden-state { white-space:normal; }
 }
+
+.lumen-garden-scene-head a {
+  color:#c4e4ca; font:.64rem var(--font-mono,ui-monospace,monospace);
+  text-decoration:none; border-bottom:1px solid rgba(167,217,181,.35); padding-bottom:2px;
+}
+.lumen-garden-scene-head a:hover { color:#f0fff2; border-color:#f0fff2; }
+.lumen-garden-frame-note { pointer-events:auto; max-width:calc(100% - 28px); }
