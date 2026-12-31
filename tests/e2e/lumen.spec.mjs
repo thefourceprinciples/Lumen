@@ -50,10 +50,10 @@ test('Garden-first landing renders a native provenance-aware Hoshi scene and pre
   await expect(page.locator('#lumen-garden-renderer')).toBeVisible();
   await expect(page.locator('#lumen-hoshi-garden-frame')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Open full Garden ↗' })).toHaveAttribute('target', '_blank');
-  await expect(page.locator('#lumen-garden-record-grid .lumen-garden-record')).toHaveCount(2);
+  await expect(page.locator('.lumen-garden-record-grid .lumen-garden-record')).toHaveCount(2);
   await expect(page.locator('#lumen-garden-scene-status')).toContainText('2 records');
-  await expect(page.getByText('ZONE-200 — Research & Models')).toBeVisible();
-  await expect(page.getByText('ZONE-300 — Governance & Market')).toBeVisible();
+  await expect(page.locator('.lumen-garden-plot-title').filter({ hasText: 'ZONE-200 — Research & Models' })).toBeVisible();
+  await expect(page.locator('.lumen-garden-plot-title').filter({ hasText: 'ZONE-300 — Governance & Market' })).toBeVisible();
   await expect(page.locator('#garden-xss-proof')).toHaveCount(0);
   await page.getByRole('button', { name: /ALM-TEST-001/ }).click();
   await expect(page.locator('.lumen-garden-record-detail')).toContainText('Hoshi synthesis');
@@ -92,7 +92,7 @@ test('Garden snapshot failure is explicit and retry recovers without claiming ar
   await expect(page.locator('.lumen-garden-fallback')).toContainText('snapshot could not be loaded');
   await expect(page.locator('.lumen-garden-fallback')).toContainText('does not establish whether Hoshi');
   await page.getByRole('button', { name: 'Retry loading snapshot' }).click();
-  await expect(page.locator('#lumen-garden-record-grid .lumen-garden-record')).toHaveCount(1);
+  await expect(page.locator('.lumen-garden-record-grid .lumen-garden-record')).toHaveCount(1);
   await expect(page.locator('#lumen-garden-scene-status')).toContainText('1 records');
   expect(attempts).toBe(2);
 });
