@@ -1,11 +1,13 @@
 import json
+import subprocess
 import unittest
 from pathlib import Path
 
 from jsonschema import Draft202012Validator
 
 
-SCHEMA_PATH = Path(__file__).resolve().parents[1] / "schemas" / "lki_scene.v1.schema.json"
+ROOT = Path(__file__).resolve().parents[1]
+SCHEMA_PATH = ROOT / "schemas" / "lki_scene.v1.schema.json"
 
 
 def valid_scene():
@@ -54,6 +56,91 @@ class LkiSceneSchemaTests(unittest.TestCase):
         cls.schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
         Draft202012Validator.check_schema(cls.schema)
         cls.validator = Draft202012Validator(cls.schema)
+
+    def test_hoshi_bridge_projection_conforms_to_lki_scene_v1(self):
+        payload = {
+            "contract": "HOSHI_GARDEN_SCENE_BRIDGE_V1",
+            "authority": "visualization_only",
+            "source": {
+                "system": "hoshi-engine",
+                "mode": "backend_live",
+                "generated_at": "2026-12-31T03:45:00Z"
+            },
+            "records": [
+                {
+                    "source_ref": {"system": "hoshi-engine", "local_id": "FR-TEST-001"},
+                    "label": "Coastal Ecosystem Research",
+                    "plot": "ALMANAC::ZONE-200::RESEARCH",
+                    "lifecycle_stage": "rooted",
+                    "invariant": "A schema fixture, not a factual claim."
+                },
+                {
+                    "source_ref": {"system": "hoshi-engine", "local_id": "FR-TEST-002"},
+                    "label": "Governance Record",
+                    "plot": "ALMANAC::ZONE-300::GOVERNANCE",
+                    "lifecycle_stage": "quarantined",
+                    "invariant": "A second schema fixture."
+                }
+            ],
+            "relationships": {
+                "availability": "available",
+                "items": [
+                    {
+                        "relationship_id": "rel-test-001",
+                        "source_local_id": "FR-TEST-001",
+                        "target_local_id": "FR-TEST-002",
+                        "relation_type": "supports",
+                        "description": "Unreviewed fixture relationship.",
+                        "review_state": "unreviewed",
+                        "evidence_refs": ["fixture:evidence-1"],
+                        "provenance": {"origin": "test"}
+                    }
+                ]
+            },
+            "limitations": ["Fixture only."]
+        }
+        completed = subprocess.run(
+            ["node", str(ROOT / "tests" / "garden_scene_schema_bridge.mjs"), json.dumps(payload)],
+            check=True, capture_output=True, text=True, cwd=ROOT, timeout=15
+        )
+        scene = json.loads(completed.stdout)
+        errors = list(self.validator.iter_errors(scene))
+        self.assertEqual([(list(error.absolute_path), error.message) for error in errors], [])
+        self.assertTrue(scene["domain_data"]["source_local_identity_only"])
+        self.assertEqual(scene["domain_data"]["relationship_availability"], "available")
+        explicit = [edge for edge in scene["relations"] if edge["relation_id"] == "hoshi-edge:72-65-6c-2d-74-65-73-74-2d-30-30-31"]
+        self.assertEqual(len(explicit), 1)
+        self.assertEqual(explicit[0]["epistemic_status"], "unknown")
+        self.assertTrue(any("not canonical LKI record identities" in item for item in scene["limitations"]))
+
+    def test_hoshi_bridge_rejects_relationships_with_unknown_endpoints(self):
+        payload = {
+            "contract": "HOSHI_GARDEN_SCENE_BRIDGE_V1",
+            "authority": "visualization_only",
+            "source": {"system": "hoshi-engine", "mode": "backend_live", "generated_at": "2026-12-31T03:45:00Z"},
+            "records": [{
+                "source_ref": {"system": "hoshi-engine", "local_id": "FR-TEST-001"},
+                "label": "Only record", "plot": "Plot A", "lifecycle_stage": "rooted", "invariant": ""
+            }],
+            "relationships": {
+                "availability": "available",
+                "items": [{
+                    "relationship_id": "rel-invalid",
+                    "source_local_id": "FR-TEST-001",
+                    "target_local_id": "MISSING",
+                    "relation_type": "related",
+                    "review_state": "unreviewed",
+                    "evidence_refs": []
+                }]
+            },
+            "limitations": []
+        }
+        completed = subprocess.run(
+            ["node", str(ROOT / "tests" / "garden_scene_schema_bridge.mjs"), json.dumps(payload)],
+            capture_output=True, text=True, cwd=ROOT, timeout=15
+        )
+        self.assertNotEqual(completed.returncode, 0)
+        self.assertIn("unresolved endpoint", completed.stderr)
 
     def test_valid_veyra_scene(self):
         self.assertEqual(list(self.validator.iter_errors(valid_scene())), [])

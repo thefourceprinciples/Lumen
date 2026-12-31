@@ -1,9 +1,9 @@
 # LKI Visual Observatory — Architecture & Integration Specification
 
-**Status:** Proposed, first integration increment  
+**Status:** Approved architecture baseline; shared scene contract merged; native Garden implementation in staged delivery  
 **Contract:** `LKI_SCENE_V1`  
 **Architectural home:** Lumen → Atelier / Visual Observatory  
-**Primary integration target:** Veyra; subsequent adapters: Chronovisor and LKI Garden
+**First native projection:** Hoshi Garden; subsequent adapters: Veyra and Chronovisor
 
 ## 1. Purpose
 
@@ -117,27 +117,37 @@ An export manifest must distinguish source scene artifacts from derived media as
 
 ## 9. Initial delivery sequence
 
-### Increment 1 — Contract and governance (this change)
+### Increment 1 — Contract and governance (merged)
 - Publish this architecture specification.
-- Add the Draft 2020-12 `LKI_SCENE_V1` schema.
-- Add schema conformance tests.
+- Add the Draft 2020-12 `LKI_SCENE_V1` schema and schema conformance tests.
 - Link Veyra, Chronovisor, and Garden documentation to the common contract.
 
-### Increment 2 — Veyra scene adapter
-- Map actual Veyra world metadata and recorded engine states into the scene contract.
-- Preserve model assumptions, synthetic units, limitations, and simulation status.
-- Add deterministic adapter tests and fixture scenes.
+### Increment 2 — Hoshi Garden adapter and native projection (current implementation phase)
+- Consume the read-only Hoshi Garden bridge, preserving source-local identity and source mode.
+- Project Garden records, Plot groupings, and explicit relationship proposals into `LKI_SCENE_V1`.
+- Preserve relationship type, review state, evidence references, and provenance without implying endorsement.
+- Validate adapter output against the shared schema and reject unresolved relationship endpoints.
+- Keep Hoshi as source owner and Lumen as the read-only presentation/coordination surface.
 
-### Increment 3 — Browser renderer
-- Build the read-only interactive viewport, entity inspector, timeline, and scientific/immersive profiles.
-- Keep the first interface inside the existing Lumen Atelier rather than creating a separate application.
+### Increment 3 — Temporal Garden navigation
+- Expose Hoshi's append-only growth-event history through a bounded read-only bridge.
+- Add Tree-ring/history inspection while distinguishing source time, event time, and presentation time.
+- Do not infer pre-migration history or treat a snapshot as a complete event sequence.
 
-### Increment 4 — Chronovisor and Garden adapters
-- Add evidence-layered historical scenes and competing scenario views.
-- Add navigable institutional knowledge graph scenes.
+### Increment 4 — Veyra and Chronovisor adapters
+- Map Veyra design inputs and deterministic engine outputs, preserving synthetic units, assumptions, and simulation status.
+- Map Chronovisor reconstruction outputs while preserving primary witness, derived synthesis, inference, dispute, and underdetermined states.
+- Add deterministic adapter tests and schema-validated fixtures for both domains.
 
-### Increment 5 — Optional high-fidelity rendering and video
+### Increment 5 — Shared renderer and presentation profiles
+- Consolidate domain projections behind a common renderer lifecycle.
+- Add source/entity inspection, timeline/state controls, and scientific/immersive profiles over the same scene data.
+- Keep rendering and replay read-only with respect to canonical domain stores.
+
+### Increment 6 — Optional high-fidelity rendering and video
 - Add a replaceable render backend, camera sequencing, narration, and export manifests.
+- Preserve scene/source digests and distinguish source evidence from derived media.
+- Add replay and export reproducibility checks before release.
 
 ## 10. Non-goals for this increment
 
