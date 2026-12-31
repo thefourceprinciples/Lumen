@@ -20,6 +20,7 @@ test('Garden-first landing mounts Hoshi visualization and preserves Lumen compan
   await expect(page.locator('#lumen-garden-experience')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'A place for knowledge to grow.' })).toBeVisible();
   await expect(page.locator('#lumen-hoshi-garden-frame')).toHaveAttribute('src', /hoshi-engine\/hoshi\/index\.html/);
+  await expect(page.getByRole('link', { name: 'Open full Garden ↗' })).toHaveAttribute('target', '_blank');
   await expect(page.locator('#lumen-garden-companion-content #lumen-research-desk')).toBeVisible();
   await expect(page.locator('#lumen-garden-companion-content #chat-log')).toBeAttached();
   await expect(page.locator('#lumen-legacy-observatory')).not.toHaveAttribute('open', '');
