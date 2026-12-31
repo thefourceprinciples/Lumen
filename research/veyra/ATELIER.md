@@ -1,7 +1,11 @@
-# Atelier · Veyra v0.1
+# Atelier · Veyra v0.2
 
-## Entry point
-In the Lumen Observatory select Architect-Artisan (6), then Atelier · Veyra.
+## Architectural home
+
+Veyra is part of the existing Lumen Observatory architecture: select **Architect-Artisan (6) → Atelier · Veyra**. The canonical implementation lives in `research/veyra/`. This is an extension of that instrument, not a separate Veyra platform or parallel interface.
+
+## Entry point and operation
+
 Start the Lumen FastAPI runtime from the repository root with
 `uvicorn api.server:app --host 127.0.0.1 --port 8000` (install the repository's
 Python dependencies first). Enter the runtime URL in the dialog; if
@@ -14,21 +18,41 @@ using the existing Architect model route. Review the proposed JSON before
 explicitly evaluating it. Model access uses the existing Observatory provider
 configuration. The adapter does not automatically run generated proposals.
 
+## Fource foundations and UFAP
+
+Read `FOURCE_FOUNDATIONS_V1.md` for the foundational definitions, two separate
+Fource research tracks, UFAP's twelve parameters, the coherence equation,
+research principles, and Veyra's epistemic boundaries.
+
+The existing adapter exposes the current Experiment 009 world metadata. UFAP
+is reported as `not_assessed` unless all four normalized layer scores
+(O, E, H, X) are explicitly supplied in `ufap_assessment`. Missing values
+are never inferred from organism metrics. The coherence product is an
+operational alignment score, not a probability of truth or physical validation.
+
+The Draft 2020-12 World Specification contract is
+`world_spec.schema.json`. The current Experiment 009 metadata is a draft;
+it does not claim that every required world detail has been frozen or validated.
+
 ## Boundary
+
 The browser is the interface; the Python adapter runs the deterministic world.
-The API provides example and evaluation endpoints under /atelier/veyra.
+The API provides example and evaluation endpoints under `/atelier/veyra`.
 Evaluation accepts at most eight nodes and twelve cycles, validates the design,
-and returns metrics against the three fixed seeds. Invalid designs return errors.
+and returns descriptive metrics. Invalid designs return errors.
 No evaluation writes the ledger, pushes to GitHub, or starts a research sweep.
-The design digest identifies the submitted ordered JSON representation, not a
-canonical graph identity. Graph novelty is a separate metric.
+The design digest identifies the submitted normalized JSON representation, not
+a canonical graph identity. Graph novelty is a separate metric.
 
 ## Limitations and release gate
-The engine is a synthetic model, not evidence of consciousness or imagination.
-Routing depends on node IDs; nutrients are not consumed; mortality and feedback
-are absent. The model proposal is not an independent evaluator. The deterministic
-metrics are descriptive and do not constitute independent scientific review.
-Experiment 009 still requires frozen splits, baselines, scoring, and a review.
-Verify CI, browser/runtime connectivity, model proposal behavior and failure
-handling before merging. The separate Python cognitive kernel is not yet
-automatically dispatching this instrument. No autonomous loop is enabled.
+
+The engine is a synthetic model, not evidence of consciousness, imagination,
+or a new physical principle. Routing is greedy and node-ID dependent; nutrients
+are acquired but not consumed; mortality and environmental feedback are absent.
+The model proposal is not an independent evaluator. Deterministic metrics are
+descriptive and do not constitute independent scientific review.
+
+Experiment 009 still requires frozen splits, baselines, scoring, invariance
+review, and a reproducibility manifest. Verify CI, browser/runtime connectivity,
+model proposal behavior, schema validation, and failure handling before
+merging. No autonomous loop is enabled.
