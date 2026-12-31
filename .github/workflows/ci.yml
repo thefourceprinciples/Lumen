@@ -35,6 +35,7 @@ jobs:
         run: |
           node --test tests/test_layer_b_lumen.mjs
           node --test tests/test_cad_spec_contract.mjs
+          node --test tests/test_garden_scene_adapter.mjs
 
       - name: Run security and checkpoint regression tests
         run: node --test tests/test_security_checkpoint_guards.mjs
