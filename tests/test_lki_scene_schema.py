@@ -6,7 +6,8 @@ from pathlib import Path
 from jsonschema import Draft202012Validator
 
 
-SCHEMA_PATH = Path(__file__).resolve().parents[1] / "schemas" / "lki_scene.v1.schema.json"
+ROOT = Path(__file__).resolve().parents[1]
+SCHEMA_PATH = ROOT / "schemas" / "lki_scene.v1.schema.json"
 
 
 def valid_scene():
