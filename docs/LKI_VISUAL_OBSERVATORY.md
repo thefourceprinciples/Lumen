@@ -1,9 +1,9 @@
 # LKI Visual Observatory — Architecture & Integration Specification
 
-**Status:** Proposed, first integration increment  
+**Status:** Approved architecture baseline; shared contract merged; domain adapters and renderer in staged implementation  
 **Contract:** `LKI_SCENE_V1`  
 **Architectural home:** Lumen → Atelier / Visual Observatory  
-**Primary integration target:** Veyra; subsequent adapters: Chronovisor and LKI Garden
+**First native projection:** Hoshi Garden; subsequent adapters: Veyra and Chronovisor
 
 ## 1. Purpose
 
@@ -100,7 +100,7 @@ The renderer interface should expose a small stable lifecycle:
 
 The browser renderer is the first implementation target. The high-fidelity backend is optional and replaceable. No domain engine should import renderer-specific APIs.
 
-Three.js is already present in the Lumen repository and is a candidate browser adapter, subject to an implementation audit. The contract does not mandate Three.js or any specific cinematic engine.
+The browser renderer may use DOM, SVG, Canvas, or Three.js according to the needs of each scene. Three.js is already present in the Lumen repository and remains a candidate for geometry-heavy views, subject to an implementation audit. The contract does not mandate Three.js or any specific cinematic engine. The first Hoshi Garden projection is a read-only DOM-based view over the published Almanac JSON snapshot; it is not a live SQLite connection and does not fabricate missing Tree anatomy or Mycelial edges.
 
 ## 8. Video and export model
 
@@ -117,27 +117,41 @@ An export manifest must distinguish source scene artifacts from derived media as
 
 ## 9. Initial delivery sequence
 
-### Increment 1 — Contract and governance (this change)
+### Increment 1 — Contract and governance (merged)
 - Publish this architecture specification.
-- Add the Draft 2020-12 `LKI_SCENE_V1` schema.
+- Add the Draft 2020-12 LKI_SCENE_V1 schema.
 - Add schema conformance tests.
 - Link Veyra, Chronovisor, and Garden documentation to the common contract.
 
-### Increment 2 — Veyra scene adapter
-- Map actual Veyra world metadata and recorded engine states into the scene contract.
-- Preserve model assumptions, synthetic units, limitations, and simulation status.
-- Add deterministic adapter tests and fixture scenes.
+### Increment 2 — Hoshi Garden adapter and native projection (current implementation phase)
+- Consume the published Hoshi Almanac snapshot.
+- Preserve record identity, source metadata, source status, timestamps, declared digest strings, synthesis, and witness metadata.
+- Render a read-only Garden projection with explicit loading, failure, retry, and direct-open behavior.
+- Do not fabricate missing Plot/Tree anatomy or canonical Mycelial relationships.
+- Validate generated scenes against LKI_SCENE_V1 and test provenance resolution.
 
-### Increment 3 — Browser renderer
-- Build the read-only interactive viewport, entity inspector, timeline, and scientific/immersive profiles.
-- Keep the first interface inside the existing Lumen Atelier rather than creating a separate application.
+### Increment 3 — Veyra scene adapter
+- Map actual Veyra design inputs and deterministic engine outputs into the scene contract.
+- Include the 3×3 world grid, environmental phase states, component topology, and recorded metrics.
+- Preserve synthetic units, engine/world-spec versions, limitations, and simulation status.
+- Add deterministic adapter tests and schema-validated fixture scenes.
 
-### Increment 4 — Chronovisor and Garden adapters
-- Add evidence-layered historical scenes and competing scenario views.
-- Add navigable institutional knowledge graph scenes.
+### Increment 4 — Chronovisor scene adapter
+- Map structured reconstruction outputs, source/evidence references, temporal anchors, and competing scenarios.
+- Preserve primary witness, derived synthesis, inference, dispute, and underdetermined states.
+- Do not present heuristic token extraction or unreferenced hypotheses as verified historical events.
+- Add negative tests for missing provenance and unsupported certainty.
 
-### Increment 5 — Optional high-fidelity rendering and video
+### Increment 5 — Shared browser renderer and profiles
+- Consolidate the domain projections behind a common renderer lifecycle.
+- Add entity/source inspection, timeline/state controls, and scientific/immersive profiles.
+- Ensure both profiles consume the same scene data and preserve epistemic overlays.
+- Keep renderer actions read-only with respect to canonical domain stores.
+
+### Increment 6 — Optional high-fidelity rendering and video
 - Add a replaceable render backend, camera sequencing, narration, and export manifests.
+- Preserve exact scene/source digests and distinguish source evidence from derived media.
+- Add replay and export reproducibility checks before release.
 
 ## 10. Non-goals for this increment
 

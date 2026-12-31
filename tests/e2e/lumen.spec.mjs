@@ -13,14 +13,52 @@ test.beforeEach(async ({ page }) => {
 });
 
 
-test('Garden-first landing mounts Hoshi visualization and preserves Lumen companion and advanced observatory', async ({ page }) => {
+test('Garden-first landing renders a native provenance-aware Hoshi scene and preserves Lumen capabilities', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
+  await page.route('**/hoshi-engine/data/almanac.json*', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      updated_at: '2026-12-30T20:00:00Z',
+      entries: [
+        {
+          id: 'ALM-TEST-001',
+          timestamp: '2026-12-29T10:00:00Z',
+          source: 'hoshi-autonomous',
+          topic: 'Coastal archive <img id="garden-xss-proof" src=x onerror="window.__gardenXss=true">',
+          sha256: 'a'.repeat(64),
+          status: 'VERIFIED',
+          synthesis: 'A test synthesis with <script>window.__gardenXss=true</script> kept as literal text.',
+          witnesses: [{ catalog: 'OpenAlex-T1', title: 'Test witness', year: '2025', url: 'https://example.org/source' }]
+        },
+        {
+          id: 'ALM-TEST-002',
+          timestamp: '2026-12-28T10:00:00Z',
+          source: 'civic-sweep',
+          topic: 'Civic stewardship record',
+          status: 'QUARANTINED',
+          synthesis: 'Quarantined source status must remain visible.',
+          witnesses: []
+        }
+      ]
+    })
+  }));
   await page.goto('/');
   await expect(page.locator('#lumen-garden-experience')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'A place for knowledge to grow.' })).toBeVisible();
-  await expect(page.locator('#lumen-hoshi-garden-frame')).toHaveAttribute('src', /hoshi-engine\/hoshi\/index\.html/);
+  await expect(page.locator('#lumen-garden-renderer')).toBeVisible();
+  await expect(page.locator('#lumen-hoshi-garden-frame')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Open full Garden ↗' })).toHaveAttribute('target', '_blank');
+  await expect(page.locator('#lumen-garden-record-grid .lumen-garden-record')).toHaveCount(2);
+  await expect(page.locator('#lumen-garden-scene-status')).toContainText('2 records');
+  await expect(page.getByText('ZONE-200 — Research & Models')).toBeVisible();
+  await expect(page.getByText('ZONE-300 — Governance & Market')).toBeVisible();
+  await expect(page.locator('#garden-xss-proof')).toHaveCount(0);
+  await page.getByRole('button', { name: /ALM-TEST-001/ }).click();
+  await expect(page.locator('.lumen-garden-record-detail')).toContainText('Hoshi synthesis');
+  await expect(page.locator('.lumen-garden-record-detail')).toContainText('Open source');
+  await expect(page.locator('.lumen-garden-synthesis')).toContainText('<script>');
   await expect(page.locator('#lumen-garden-companion-content #lumen-research-desk')).toBeVisible();
   await expect(page.locator('#lumen-garden-companion-content #chat-log')).toBeAttached();
   await expect(page.locator('#lumen-legacy-observatory')).not.toHaveAttribute('open', '');
@@ -28,6 +66,35 @@ test('Garden-first landing mounts Hoshi visualization and preserves Lumen compan
   await expect(page.locator('#lumen-legacy-observatory')).toHaveAttribute('open', '');
   await expect(page.locator('#avatar-stage')).toBeVisible();
   expect(pageErrors).toEqual([]);
+});
+
+test('Garden snapshot failure is explicit and retry recovers without claiming archive state', async ({ page }) => {
+  let attempts = 0;
+  await page.route('**/hoshi-engine/data/almanac.json*', route => {
+    attempts += 1;
+    if (attempts === 1) return route.fulfill({ status: 503, body: 'Unavailable' });
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        updated_at: '2026-12-30T20:00:00Z',
+        entries: [{
+          id: 'ALM-RETRY-001',
+          topic: 'Recovered Garden record',
+          status: 'VERIFIED',
+          synthesis: 'Recovered from the published snapshot.',
+          witnesses: []
+        }]
+      })
+    });
+  });
+  await page.goto('/');
+  await expect(page.locator('.lumen-garden-fallback')).toContainText('snapshot could not be loaded');
+  await expect(page.locator('.lumen-garden-fallback')).toContainText('does not establish whether Hoshi');
+  await page.getByRole('button', { name: 'Retry loading snapshot' }).click();
+  await expect(page.locator('#lumen-garden-record-grid .lumen-garden-record')).toHaveCount(1);
+  await expect(page.locator('#lumen-garden-scene-status')).toContainText('1 records');
+  expect(attempts).toBe(2);
 });
 
 test('Garden companion can collapse and expand without replacing the existing Lumen conversation', async ({ page }) => {

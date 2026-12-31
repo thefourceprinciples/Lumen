@@ -78,8 +78,8 @@
               <a href="${GARDEN_URL}" target="_blank" rel="noopener noreferrer">Open full Garden ↗</a>
             </div>
             <div class="lumen-garden-frame">
-              <iframe id="lumen-hoshi-garden-frame" title="Hoshi Garden knowledge visualization" src="${GARDEN_URL}" loading="eager" referrerpolicy="strict-origin-when-cross-origin"></iframe>
-              <div class="lumen-garden-frame-note">Hoshi owns the Garden view and reports its own archive connection status.</div>
+              <div id="lumen-garden-scene-status" class="lumen-garden-frame-note" role="status" aria-live="polite">LOADING HOSHI ALMANAC SNAPSHOT…</div>
+              <div id="lumen-garden-renderer" class="lumen-garden-renderer" aria-label="Native LKI Garden scene"></div>
             </div>
           </section>
           <div class="lumen-garden-shortcuts" aria-label="Explore the institute">
@@ -118,6 +118,14 @@
     const companionMount = $('lumen-garden-companion-content');
     companionMount.appendChild(companion);
 
+    if (window.LumenGardenScene) {
+      window.LumenGardenScene.mount({
+        container: $('lumen-garden-renderer'),
+        status: $('lumen-garden-scene-status'),
+        gardenUrl: GARDEN_URL
+      });
+    }
+
     document.body.classList.add('lumen-garden-mode');
     if (matchMedia('(max-width: 820px)').matches) {
       document.body.classList.add('lumen-companion-collapsed');
@@ -147,7 +155,7 @@
       });
       switch (destination) {
         case 'garden':
-          $('lumen-hoshi-garden-frame')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          $('lumen-garden-renderer')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
           break;
         case 'knowledge':
           if (window.LumenNavigation?.activate) window.LumenNavigation.activate('knowledge');
