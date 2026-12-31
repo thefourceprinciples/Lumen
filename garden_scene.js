@@ -109,7 +109,7 @@
     }
     function selectRecord(key){
       const changed=state.selected!==key; state.selected=key;
-      if(changed){state.history=[];state.selectedEvent=-1;state.historyStatus='loading';}
+      if(changed){state.history=[];state.selectedEvent=-1;state.historyStatus=state.scene?.sourceMode==='backend_live'?'loading':'unavailable';}
       renderInspector(); render();
       const record=selectedRecord();
       if(record&&changed&&typeof requestHistory==='function') requestHistory(record.localId);
