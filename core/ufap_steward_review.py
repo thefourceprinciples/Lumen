@@ -90,3 +90,41 @@ def review_digest(record, *, assessment_sha256):
     return canonical_digest(validate_review(
         record, assessment_sha256=assessment_sha256
     ))
+
+
+REVOCATION_SCHEMA = "UFAP_STEWARD_REVOCATION_V1"
+
+
+def validate_revocation(record, *, prior_review, assessment_sha256):
+    """Validate a new revocation event against the exact persisted review."""
+    required = {
+        "schema", "kind", "revocation_id", "prior_review_sha256",
+        "actor_id", "reason", "revoked_at", "policy_ref",
+    }
+    if type(record) is not dict or set(record) != required:
+        raise ValueError("Revocation has missing or undeclared fields")
+    if record["schema"] != REVOCATION_SCHEMA or record["kind"] != "UFAP_STEWARD_REVOCATION":
+        raise ValueError("Invalid UFAP steward revocation type")
+    expected = review_digest(prior_review, assessment_sha256=assessment_sha256)
+    if type(record["prior_review_sha256"]) is not str or record["prior_review_sha256"] != expected:
+        raise ValueError("Revocation does not bind to the exact prior review")
+    for field, limit in (("revocation_id", 128), ("actor_id", 200),
+                         ("reason", 4000), ("policy_ref", 200)):
+        value = record[field]
+        if type(value) is not str or not value.strip() or len(value) > limit:
+            raise ValueError(f"Invalid revocation field: {field}")
+    timestamp = record["revoked_at"]
+    if type(timestamp) is not str or not _UTC.fullmatch(timestamp):
+        raise ValueError("Revocation timestamp must be UTC with second precision")
+    try:
+        datetime.strptime(timestamp, "%Y-%m-%dT%H:%M:%SZ")
+    except ValueError as exc:
+        raise ValueError("Invalid revocation timestamp") from exc
+    return record
+
+
+def revocation_digest(record, *, prior_review, assessment_sha256):
+    return canonical_digest(validate_revocation(
+        record, prior_review=prior_review,
+        assessment_sha256=assessment_sha256,
+    ))
