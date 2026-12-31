@@ -5,6 +5,9 @@ No persistence, model calls, autonomous loop, or physical validation.
 from dataclasses import asdict
 import hashlib
 import json
+from pathlib import Path
+
+from jsonschema import Draft202012Validator
 from .engine import Node, Organism, seeds, validate, evaluate
 from .ufap import assess as assess_ufap, unassessed
 
@@ -30,7 +33,13 @@ WORLD_SPEC = {
         "type": "discrete deterministic phases",
         "phase_order": ["illumination", "warming", "inundation", "drainage"],
         "phase_count_per_cycle": 4,
-        "maximum_cycles_per_atelier_run": 12
+        "maximum_cycles_per_atelier_run": 12,
+        "environmental_cycle": [
+            {"phase": "illumination", "water_level": 20, "light": 80, "temperature": 40, "nutrient_concentration": 50},
+            {"phase": "warming", "water_level": 20, "light": 90, "temperature": 55, "nutrient_concentration": 45},
+            {"phase": "inundation", "water_level": 85, "light": 65, "temperature": 45, "nutrient_concentration": 70},
+            {"phase": "drainage", "water_level": 45, "light": 55, "temperature": 35, "nutrient_concentration": 55}
+        ]
     },
     "governing_rules": [
         {"id": "support-locality", "description": "Support edges connect components in the same or orthogonally adjacent cells."},
@@ -71,6 +80,26 @@ WORLD_SPEC = {
     ]
 }
 
+_SCHEMA_PATH = Path(__file__).with_name("world_spec.schema.json")
+with _SCHEMA_PATH.open(encoding="utf-8") as _schema_file:
+    _WORLD_SPEC_SCHEMA = json.load(_schema_file)
+Draft202012Validator.check_schema(_WORLD_SPEC_SCHEMA)
+_WORLD_SPEC_VALIDATOR = Draft202012Validator(_WORLD_SPEC_SCHEMA)
+
+
+def validate_world_spec(spec=None):
+    """Return structural schema errors for a world specification."""
+    candidate = WORLD_SPEC if spec is None else spec
+    errors = sorted(
+        _WORLD_SPEC_VALIDATOR.iter_errors(candidate),
+        key=lambda error: (list(map(str, error.absolute_path)), error.message),
+    )
+    return [
+        f"{'.'.join(map(str, error.absolute_path)) or '<root>'}: {error.message}"
+        for error in errors
+    ]
+
+
 
 def example():
     org = seeds()["Sunweft"]
@@ -82,6 +111,9 @@ def run_design(payload):
     """Evaluate one explicit design against fixed seed references; never write state."""
     if not isinstance(payload, dict):
         raise ValueError("Design must be an object")
+    spec_errors = validate_world_spec()
+    if spec_errors:
+        raise RuntimeError("Bundled Veyra world specification is invalid: " + "; ".join(spec_errors))
     name = payload.get("name", "Untitled")
     if not isinstance(name, str) or not name.strip() or len(name) > 100:
         raise ValueError("Name must be 1–100 characters")
