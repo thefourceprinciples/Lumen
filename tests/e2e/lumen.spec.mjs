@@ -72,6 +72,59 @@ test('native Garden scene renders source-backed records through the read-only Ho
   expect(pageErrors).toEqual([]);
 });
 
+test('native Garden Tree Inspector navigates append-only history snapshots', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  const snapshot = {
+    contract: 'HOSHI_GARDEN_SCENE_BRIDGE_V1',
+    authority: 'visualization_only',
+    source: { system: 'hoshi-engine', mode: 'backend_live', generated_at: '2026-12-31T00:00:00Z' },
+    records: [{
+      source_ref: { system: 'hoshi-engine', local_id: 'FR-TEMPORAL-001' },
+      label: 'Temporal Test Tree',
+      plot: 'Research Plot',
+      lifecycle_stage: 'rooted',
+      invariant: 'Recorded state changes remain inspectable.'
+    }],
+    relationships: { availability: 'available', items: [] },
+    limitations: []
+  };
+  const history = {
+    availability: 'available',
+    framework_id: 'FR-TEMPORAL-001',
+    history_semantics: 'Append-only snapshots.',
+    events: [
+      { event_id: 'event-1', event_type: 'baseline_snapshot', actor: 'migration', rationale: 'Initial captured state.', created_at: '2026-12-29 10:00:00', snapshot_sha256: 'a'.repeat(64), snapshot: { name: 'Temporal Test Tree', status: 'seed', notes: 'First recorded state.' } },
+      { event_id: 'event-2', event_type: 'watered', actor: 'steward', rationale: 'New evidence was attached.', created_at: '2026-12-30 10:00:00', snapshot_sha256: 'b'.repeat(64), snapshot: { name: 'Temporal Test Tree', status: 'rooted', notes: 'Later recorded state.' } }
+    ]
+  };
+  const bridgePage = `<!doctype html><html><body><script>
+    const snapshot = ${JSON.stringify(snapshot)};
+    const history = ${JSON.stringify(history)};
+    window.addEventListener('message', event => {
+      if (event.source !== window.parent) return;
+      if (event.data?.type === 'LKI_GARDEN_SNAPSHOT_REQUEST_V1') {
+        window.parent.postMessage({ type: 'HOSHI_GARDEN_SNAPSHOT_RESPONSE_V1', request_id: event.data.request_id, snapshot }, event.origin);
+      }
+      if (event.data?.type === 'LKI_GARDEN_HISTORY_REQUEST_V1') {
+        window.parent.postMessage({ type: 'HOSHI_GARDEN_HISTORY_RESPONSE_V1', request_id: event.data.request_id, local_id: event.data.local_id, history }, event.origin);
+      }
+    });
+  <\/script></body></html>`;
+  await page.route('https://thefourceprinciples.github.io/hoshi-engine/hoshi/index.html', route =>
+    route.fulfill({ status: 200, contentType: 'text/html', body: bridgePage })
+  );
+  await page.goto('/');
+  const inspector = page.locator('#lumen-scene-inspector-content');
+  await expect(inspector).toContainText('2 append-only event(s)');
+  await expect(inspector).toContainText('baseline snapshot');
+  await expect(inspector).toContainText('Later recorded state.');
+  await inspector.getByRole('button', { name: /baseline snapshot/ }).click();
+  await expect(inspector).toContainText('First recorded state.');
+  await expect(inspector.locator('input[type="range"]')).toBeEnabled();
+  expect(pageErrors).toEqual([]);
+});
+
 test('native Garden scene rejects unsupported projection contracts', async ({ page }) => {
   await page.goto('/');
   const result = await page.evaluate(() => {
