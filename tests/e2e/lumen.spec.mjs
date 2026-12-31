@@ -13,14 +13,15 @@ test.beforeEach(async ({ page }) => {
 });
 
 
-test('Garden-first landing mounts Hoshi visualization and preserves Lumen companion and advanced observatory', async ({ page }) => {
+test('Garden-first landing mounts the native scene and preserves Lumen companion and advanced observatory', async ({ page }) => {
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   await page.goto('/');
   await expect(page.locator('#lumen-garden-experience')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'A place for knowledge to grow.' })).toBeVisible();
   await expect(page.locator('#lumen-hoshi-garden-frame')).toHaveAttribute('src', /hoshi-engine\/hoshi\/index\.html/);
-  await expect(page.getByRole('link', { name: 'Open full Garden ↗' })).toHaveAttribute('target', '_blank');
+  await expect(page.getByRole('link', { name: 'Open full Hoshi Garden ↗' })).toHaveAttribute('target', '_blank');
+  await expect(page.locator('#lumen-garden-native-scene')).toBeVisible();
   await expect(page.locator('#lumen-garden-companion-content #lumen-research-desk')).toBeVisible();
   await expect(page.locator('#lumen-garden-companion-content #chat-log')).toBeAttached();
   await expect(page.locator('#lumen-legacy-observatory')).not.toHaveAttribute('open', '');
@@ -28,6 +29,60 @@ test('Garden-first landing mounts Hoshi visualization and preserves Lumen compan
   await expect(page.locator('#lumen-legacy-observatory')).toHaveAttribute('open', '');
   await expect(page.locator('#avatar-stage')).toBeVisible();
   expect(pageErrors).toEqual([]);
+});
+
+
+test('native Garden scene renders source-backed records through the read-only Hoshi bridge', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  const snapshot = {
+    contract: 'HOSHI_GARDEN_SCENE_BRIDGE_V1',
+    authority: 'visualization_only',
+    source: { system: 'hoshi-engine', mode: 'standalone_cache', generated_at: '2026-12-31T00:00:00Z' },
+    records: [{
+      source_ref: { system: 'hoshi-engine', local_id: 'FR-TEST-001' },
+      label: 'Coastal Ecosystem Research',
+      plot: 'ALMANAC::ZONE-200::RESEARCH::FR-TEST-001',
+      lifecycle_stage: 'rooted',
+      invariant: 'A test-only source record for renderer validation.'
+    }],
+    relationships: { availability: 'unavailable', items: null },
+    limitations: ['Test fixture only.']
+  };
+  const bridgePage = `<!doctype html><html><body><script>
+    const snapshot = ${JSON.stringify(snapshot)};
+    window.addEventListener('message', event => {
+      if (event.source !== window.parent || event.data?.type !== 'LKI_GARDEN_SNAPSHOT_REQUEST_V1') return;
+      window.parent.postMessage({
+        type: 'HOSHI_GARDEN_SNAPSHOT_RESPONSE_V1',
+        request_id: event.data.request_id,
+        snapshot
+      }, event.origin);
+    });
+  <\/script></body></html>`;
+  await page.route('https://thefourceprinciples.github.io/hoshi-engine/hoshi/index.html', route =>
+    route.fulfill({ status: 200, contentType: 'text/html', body: bridgePage })
+  );
+  await page.goto('/');
+  await expect(page.locator('#lumen-scene-source')).toHaveText('Standalone archive cache');
+  await expect(page.locator('#lumen-scene-record-list')).toContainText('Coastal Ecosystem Research');
+  await expect(page.locator('#lumen-scene-inspector-content')).toContainText('FR-TEST-001');
+  await expect(page.locator('[data-scene-view="mycelium"]')).toBeDisabled();
+  await expect(page.locator('#lumen-scene-status')).toContainText('relationship data unavailable');
+  expect(pageErrors).toEqual([]);
+});
+
+test('native Garden scene rejects unsupported projection contracts', async ({ page }) => {
+  await page.goto('/');
+  const result = await page.evaluate(() => {
+    try {
+      window.LumenGardenScene.normalize({ contract: 'UNRECOGNIZED', authority: 'visualization_only' });
+      return 'accepted';
+    } catch (_) {
+      return 'rejected';
+    }
+  });
+  expect(result).toBe('rejected');
 });
 
 test('Garden companion can collapse and expand without replacing the existing Lumen conversation', async ({ page }) => {
