@@ -1,4 +1,6 @@
 """Veyra 1.1: deterministic, synthetic world; no Lumen dependencies."""
+
+ENGINE_VERSION = "veyra-engine/1.1"
 from dataclasses import dataclass
 from collections import deque
 from itertools import permutations
