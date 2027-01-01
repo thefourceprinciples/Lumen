@@ -38,12 +38,35 @@ Experiment 009 remains unchanged and independently subject to review.
 Future extensions require separate controls for stored resources, surviving
 rules, structural information, and reconstruction mechanisms.
 
-## Run
-From the repository root:
+## Run through GitHub Actions
 
-```sh
-python -m unittest discover -s tests -p "test_veyra_experiment_010.py" -v
+Open **Actions → Veyra Research Run → Run workflow** and select
+`experiment_010`. The existing `design` input becomes the Experiment 010
+configuration field. Leave it blank to run the no-removal Sunweft control,
+or provide a JSON object with exactly these two keys:
+
+```json
+{
+  "seed": "Sunweft",
+  "removed_ids": ["m"]
+}
 ```
 
-The existing Veyra test workflow covers this module and its tests on PRs.
-The module is intentionally not exposed through the browser or API yet.
+Supported seeds are `Sunweft`, `Siltbell`, and `Threadroot`.
+Use `"removed_ids": []` for the no-removal control. Node IDs must exist in
+the selected seed. Unknown IDs, duplicate IDs or keys, non-finite JSON values,
+extra keys, and oversized input fail closed. The workflow uploads
+`result.json` and `report.md` as a run artifact.
+
+Select `atelier` to retain the original Veyra research workflow behavior.
+The workflow input is configuration, not a natural-language prompt.
+
+## Local tests
+
+```sh
+python -m unittest discover -s tests -p "test_veyra*.py" -v
+```
+
+No physical cosmology, energy withdrawal, entropy, spacetime, or spontaneous
+regeneration is simulated. No conclusion about consciousness, theology, or
+Fource follows from this prototype.
